@@ -9,7 +9,9 @@
 import areaAuthProfile from "./fragments/auth-profile";
 import areaCeremony from "./fragments/ceremony";
 import areaChallenge from "./fragments/challenge";
+import areaCourses from "./fragments/courses";
 import areaHomeSessions from "./fragments/home-sessions";
+import areaLearning from "./fragments/learning";
 import areaParityA from "./fragments/parity-a";
 import areaParityB from "./fragments/parity-b";
 import areaParityC from "./fragments/parity-c";
@@ -19,6 +21,7 @@ import areaSessionsBooking from "./fragments/sessions-booking";
 import areaSessionLifecycle from "./fragments/session-lifecycle";
 import areaStart from "./fragments/start";
 import areaTeacherPanel from "./fragments/teacher-panel";
+import areaTeacherV2 from "./fragments/teacher-v2";
 import areaWalletMisc from "./fragments/wallet-misc";
 import { hasPersianScript, localizeCityName, transliterateFa } from "./transliterate";
 
@@ -39,6 +42,12 @@ const fragments: Array<Record<string, string>> = [
   areaChallenge,
   // چرخهٔ کامل جلسه (فاز ۱) — جابجایی، لغو پلکانی، اعتراض‌ها، نظرسنجی چندعاملی و تسویه
   areaSessionLifecycle,
+  // فاز دو — بند ۴ آزمون تعیین سطح و پروفایل یادگیری
+  areaLearning,
+  // فاز دو — بند ۳ ساختار دوره‌ها
+  areaCourses,
+  // فاز دو — بند ۵ پروفایل استاد نسخهٔ ۲
+  areaTeacherV2,
 ];
 
 export const phraseMap: Map<string, string> = new Map(

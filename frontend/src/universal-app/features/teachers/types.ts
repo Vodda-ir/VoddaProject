@@ -34,6 +34,18 @@ export type TeacherRatingBreakdown = {
   ratedFactors: number;
 };
 
+/** فاز دو — بند ۵: آمار و اعتبار استاد (میانگین سه عامل، نرخ تکمیل جلسات، عضویت از).
+ *  در پاسخ‌های قدیمی بک‌اند ممکن است نباشد — نمایش‌ها شرطی‌اند. */
+export type TeacherProfileStats = {
+  factorAverages: {
+    quality: number;
+    punctuality: number;
+    interaction: number;
+  };
+  memberSince: string;
+  completionRate: number;
+};
+
 export type Teacher = {
   id: number;
   userId: number;
@@ -68,6 +80,21 @@ export type Teacher = {
   followers: number;
   /** امتیاز چندعاملی (کیفیت/وقت/تعامل) — فقط وقتی بک‌اند ارسال کند و ratedFactors>۰ نمایش داده می‌شود. */
   ratingBreakdown?: TeacherRatingBreakdown;
+  /* ── فاز دو — بند ۵: پروفایل استاد نسخهٔ ۲ (پاسخ‌های قدیمی = مقادیر خالی/۰ و بدون بخش) ── */
+  /** تحصیلات — متن آزاد. */
+  education: string;
+  /** مدارک و افتخارات — فهرست چیپ. */
+  certificates: string[];
+  /** سابقهٔ تدریس به سال — ۰ یعنی ثبت نشده/نمایش داده نمی‌شود. */
+  experienceYears: number;
+  /** زبان‌های تدریس — کد: "fa" | "ar" | "en" | "ur" | متن دیگر. */
+  languages: string[];
+  /** ویدئوی معرفی — فقط لینک https پخش می‌شود. */
+  introVideoUrl: string;
+  /** سبک تدریس — متن آزاد. */
+  teachingStyle: string;
+  /** آمار و اعتبار — فقط وقتی بک‌اند stats بفرستد نمایش داده می‌شود. */
+  profileStats?: TeacherProfileStats;
   services: TeacherService[];
   samples: TeacherSample[];
   createdAt: string;
@@ -143,6 +170,24 @@ export function parseTeacher(value: unknown): Teacher {
   const samples = Array.isArray(data.samples) ? data.samples.map(parseTeacherSample) : [];
   const breakdown = record(data.rating_breakdown);
   const hasBreakdown = "quality" in breakdown || "rated_factors" in breakdown;
+  /* فاز دو — بند ۵: آمار و اعتبار (stats.factor_averages / member_since / completion_rate) —
+     پاسخ‌های قدیمی stats ندارند → profileStats تعریف‌نشده می‌ماند. */
+  const stats = record(data.stats);
+  const averages = record(stats.factor_averages);
+  const hasStats =
+    "factor_averages" in stats || "member_since" in stats || "completion_rate" in stats;
+  const certificates = Array.isArray(data.certificates)
+    ? data.certificates
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : [];
+  const languages = Array.isArray(data.languages)
+    ? data.languages
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : [];
 
   return {
     id: numberValue(data.id),
@@ -178,6 +223,23 @@ export function parseTeacher(value: unknown): Teacher {
           punctuality: numberValue(breakdown.punctuality),
           interaction: numberValue(breakdown.interaction),
           ratedFactors: numberValue(breakdown.rated_factors),
+        }
+      : undefined,
+    education: stringValue(data.education),
+    certificates,
+    experienceYears: Math.max(0, Math.trunc(numberValue(data.experience_years))),
+    languages,
+    introVideoUrl: stringValue(data.intro_video_url),
+    teachingStyle: stringValue(data.teaching_style),
+    profileStats: hasStats
+      ? {
+          factorAverages: {
+            quality: numberValue(averages.quality),
+            punctuality: numberValue(averages.punctuality),
+            interaction: numberValue(averages.interaction),
+          },
+          memberSince: stringValue(stats.member_since),
+          completionRate: numberValue(stats.completion_rate),
         }
       : undefined,
     services,

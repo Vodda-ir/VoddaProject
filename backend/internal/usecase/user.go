@@ -104,6 +104,13 @@ type BecomeTeacherInput struct {
 	// leave the stored value untouched.
 	InstantEnabled *bool
 	FreeEnabled    *bool
+	// ── بند ۵ — پروفایل استاد نسخهٔ دو ──
+	Education       string
+	Certificates    []string
+	ExperienceYears int
+	Languages       []string
+	IntroVideoURL   string
+	TeachingStyle   string
 }
 
 // BecomeTeacher promotes a learner to a pending teacher profile. In production,
@@ -137,20 +144,39 @@ func (uc *UserUsecase) BecomeTeacher(ctx context.Context, userID uint, in Become
 			cleanSkills = append(cleanSkills, value)
 		}
 	}
+	// ── بند ۵ — پروفایل استاد نسخهٔ دو ── گواهی‌ها و زبان‌ها CSV ذخیره می‌شوند.
+	cleanCertificates := make([]string, 0, len(in.Certificates))
+	for _, item := range in.Certificates {
+		if value := strings.TrimSpace(item); value != "" {
+			cleanCertificates = append(cleanCertificates, value)
+		}
+	}
+	cleanLanguages := make([]string, 0, len(in.Languages))
+	for _, item := range in.Languages {
+		if value := strings.TrimSpace(item); value != "" {
+			cleanLanguages = append(cleanLanguages, value)
+		}
+	}
 	t := &domain.Teacher{
-		UserID:    userID,
-		Field:     in.Field,
-		Tag:       in.Tag,
-		Level:     in.Level,
-		City:      in.City,
-		Bio:       in.Bio,
-		Skills:    strings.Join(cleanSkills, ","),
-		Price30:   in.Price30,
-		Price60:   in.Price60,
-		Female:    in.Female,
-		Status:    domain.TeacherPending,
-		Verified:  false,
-		Available: true,
+		UserID:          userID,
+		Field:           in.Field,
+		Tag:             in.Tag,
+		Level:           in.Level,
+		City:            in.City,
+		Bio:             in.Bio,
+		Skills:          strings.Join(cleanSkills, ","),
+		Price30:         in.Price30,
+		Price60:         in.Price60,
+		Female:          in.Female,
+		Education:       strings.TrimSpace(in.Education),
+		Certificates:    strings.Join(cleanCertificates, ","),
+		ExperienceYears: in.ExperienceYears,
+		Languages:       strings.Join(cleanLanguages, ","),
+		IntroVideoURL:   strings.TrimSpace(in.IntroVideoURL),
+		TeachingStyle:   strings.TrimSpace(in.TeachingStyle),
+		Status:          domain.TeacherPending,
+		Verified:        false,
+		Available:       true,
 	}
 
 	if uc.onboarding != nil {

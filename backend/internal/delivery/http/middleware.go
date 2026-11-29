@@ -66,6 +66,43 @@ func RequireRole(roles ...domain.Role) gin.HandlerFunc {
 	}
 }
 
+// AuthOptional like AuthRequired, but برای مسیرهای عمومی با پیشرفت اختیاری:
+// اگر توکن معتبر باشد هویت در context می‌نشیند و در غیر این صورت درخواست
+// بدون هویت (userID=0) ادامه می‌یابد — هیچ‌گاه رد نمی‌شود.
+func AuthOptional(tm *token.Manager, repositories ...domain.UserRepository) gin.HandlerFunc {
+	var users domain.UserRepository
+	if len(repositories) > 0 {
+		users = repositories[0]
+	}
+
+	return func(c *gin.Context) {
+		header := c.GetHeader("Authorization")
+		if !strings.HasPrefix(header, "Bearer ") {
+			c.Next()
+			return
+		}
+		claims, err := tm.Verify(strings.TrimPrefix(header, "Bearer "))
+		if err != nil {
+			c.Next()
+			return
+		}
+
+		role := claims.Role
+		if users != nil {
+			user, err := users.ByID(c, claims.UserID)
+			if err != nil || user == nil || !user.Active {
+				c.Next()
+				return
+			}
+			role = user.Role
+		}
+
+		c.Set(ctxUserID, claims.UserID)
+		c.Set(ctxRole, role)
+		c.Next()
+	}
+}
+
 // StaffRequired admits admins and appointed support agents
 // (کارشناس پشتیبانی). AuthRequired must run before it; the repository is
 // consulted so a freshly granted/revoked agent flag applies immediately.

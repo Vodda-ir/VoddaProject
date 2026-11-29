@@ -20,7 +20,7 @@ import {
   typography,
 } from "../../ui";
 import { useAppearance } from "../../ui/appearance";
-import { formatAppDateTime } from "../../ui/jalali";
+import { formatAppDate, formatAppDateTime } from "../../ui/jalali";
 import { localizedDigits } from "../../ui/persian";
 import { TierBadge } from "./TierBadge";
 import { TeacherBioBlocks } from "./BioBlocks";
@@ -34,6 +34,23 @@ import { InPersonWizardSheet, type InPersonWizardResult } from "../booking/InPer
 function reviewDate(value: string, lang: "fa" | "en") {
   if (!value) return "";
   return formatAppDateTime(value, lang, { withTime: false });
+}
+
+/* ─── فاز دو — بند ۵: پروفایل استاد نسخهٔ ۲ ───
+   برچسب زبان‌های تدریس (کد بک‌اند → متن چیپ)؛ کدهای ناشناخته همان‌طور که هستند نمایش داده می‌شوند. */
+const TEACHING_LANGUAGE_LABELS: Record<string, string> = {
+  fa: "فارسی",
+  ar: "عربی",
+  en: "انگلیسی",
+  ur: "اردو",
+};
+
+/** «عضویت از» — هم ISO datetime و هم تاریخ محلی YYYY-MM-DD را شمسی/محلی می‌کند. */
+function memberSinceLabel(value: string, lang: "fa" | "en") {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return formatAppDate(trimmed, lang, { withYear: true });
+  return formatAppDateTime(trimmed, lang, { withTime: false });
 }
 
 function ServiceCard({ service, onSelect }: { service: TeacherService; onSelect: (service: TeacherService) => void }) {
@@ -289,6 +306,30 @@ export function LearnerTeacherProfileScreen({
     ? teacher.rating.toLocaleString(lang === "en" ? "en-US" : "fa-IR", { maximumFractionDigits: 1 })
     : "—";
 
+  /* ── فاز دو — بند ۵: داده‌های بخش‌های جدید (همه با گارد پیش‌فرض؛ پاسخ‌های قدیمی خالی می‌مانند) ── */
+  const introVideoUrl = /^https:\/\/\S+/.test(teacher.introVideoUrl.trim()) ? teacher.introVideoUrl.trim() : "";
+  const certificates = teacher.certificates;
+  const teachingLanguages = teacher.languages;
+  const formatFactorValue = (value: number) =>
+    Math.max(0, Math.min(5, value)).toLocaleString(lang === "en" ? "en-US" : "fa-IR", { maximumFractionDigits: 1 });
+  const stats = teacher.profileStats;
+  const completionLabel =
+    stats && stats.completionRate > 0
+      ? `${localizedDigits(Math.round(stats.completionRate), lang)}${lang === "en" ? "%" : "٪"}`
+      : "";
+  const memberSince = memberSinceLabel(stats?.memberSince || teacher.createdAt, lang);
+  const statTiles = (() => {
+    const tiles: Array<{ icon: "star" | "clock" | "users" | "checkCircle" | "calendar"; value: string; label: string; compactValue?: boolean }> = [];
+    if (stats) {
+      if (stats.factorAverages.quality > 0) tiles.push({ icon: "star", value: formatFactorValue(stats.factorAverages.quality), label: "کیفیت آموزش" });
+      if (stats.factorAverages.punctuality > 0) tiles.push({ icon: "clock", value: formatFactorValue(stats.factorAverages.punctuality), label: "رعایت وقت" });
+      if (stats.factorAverages.interaction > 0) tiles.push({ icon: "users", value: formatFactorValue(stats.factorAverages.interaction), label: "تعامل و برخورد" });
+      if (completionLabel) tiles.push({ icon: "checkCircle", value: completionLabel, label: "نرخ تکمیل جلسات" });
+    }
+    if (memberSince) tiles.push({ icon: "calendar", value: memberSince, label: "عضویت از", compactValue: true });
+    return tiles;
+  })();
+
   async function handleFollowToggle() {
     if (followBusy) return;
     setFollowBusy(true);
@@ -522,6 +563,143 @@ export function LearnerTeacherProfileScreen({
         <h3 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: colors.ink }}>{L("دربارهٔ استاد")}</h3>
         <TeacherBioBlocks bio={teacher.bio} />
       </section>
+
+      {/* فاز دو — بند ۵.۱: معرفی ویدئویی — فقط وقتی لینک https ثبت شده باشد */}
+      {introVideoUrl ? (
+        <section>
+          <h3 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: colors.ink }}>{L("معرفی ویدئویی")}</h3>
+          <Card style={{ padding: spacing.md, marginTop: spacing.md, borderRadius: 22 }}>
+            <video
+              controls
+              preload="metadata"
+              playsInline
+              src={introVideoUrl}
+              aria-label={L("ویدئوی معرفی استاد")}
+              style={{
+                width: "100%",
+                aspectRatio: "16 / 9",
+                display: "block",
+                borderRadius: 14,
+                background: colors.sand100,
+                objectFit: "contain",
+              }}
+            />
+          </Card>
+        </section>
+      ) : null}
+
+      {/* فاز دو — بند ۵.۲: تحصیلات و مدارک — متن + چیپ‌های مدارک؛ هر دو خالی = بدون بخش */}
+      {teacher.education.trim() || certificates.length ? (
+        <section>
+          <h3 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: colors.ink }}>{L("تحصیلات و مدارک")}</h3>
+          {teacher.education.trim() ? (
+            <p style={{ ...typography.bodySmall, margin: `${spacing.md}px 0 0`, color: colors.inkSecondary, lineHeight: 1.9, overflowWrap: "anywhere" }}>
+              {teacher.education.trim()}
+            </p>
+          ) : null}
+          {certificates.length ? (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: spacing.md }}>
+              {certificates.map((certificate) => (
+                <span
+                  key={certificate}
+                  style={{
+                    display: "inline-flex",
+                    padding: "5px 10px",
+                    borderRadius: 999,
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    color: colors.goldInk,
+                    background: colors.goldBackground,
+                    border: "1px solid rgba(191,149,64,.35)",
+                  }}
+                >
+                  {certificate}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {/* فاز دو — بند ۵.۳: سابقهٔ تدریس — همان الگوی ردیف آمار بالای صفحه */}
+      {teacher.experienceYears > 0 ? (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+          <div style={{ minWidth: 0, padding: "14px 8px", textAlign: "center", borderRadius: 18, background: colors.surface }}>
+            <Icon name="clock" size={22} style={{ color: colors.olive500 }} />
+            <strong style={{ display: "block", marginTop: 6, fontSize: 18, fontWeight: 800, color: colors.ink }}>
+              {localizedDigits(teacher.experienceYears, lang)}
+            </strong>
+            <span style={{ fontSize: 12, color: colors.inkMuted }}>{L("سال سابقهٔ تدریس")}</span>
+          </div>
+        </div>
+      ) : null}
+
+      {/* فاز دو — بند ۵.۴: زبان‌های تدریس — چیپ‌های زیتونی هم‌سبک با چیپ‌های بیو */}
+      {teachingLanguages.length ? (
+        <section>
+          <h3 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: colors.ink }}>{L("زبان‌ها")}</h3>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: spacing.md }}>
+            {teachingLanguages.map((code) => (
+              <span
+                key={code}
+                style={{
+                  display: "inline-flex",
+                  padding: "5px 10px",
+                  borderRadius: 999,
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  color: colors.olive700,
+                  background: colors.olive50,
+                  border: `1px solid ${colors.olive200}`,
+                }}
+              >
+                {L(TEACHING_LANGUAGE_LABELS[code] ?? code)}
+              </span>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* فاز دو — بند ۵.۵: سبک تدریس — کارت متن، فقط وقتی متن ثبت شده باشد */}
+      {teacher.teachingStyle.trim() ? (
+        <section>
+          <h3 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: colors.ink }}>{L("سبک تدریس")}</h3>
+          <Card style={{ padding: spacing.lg, marginTop: spacing.md }}>
+            <p style={{ ...typography.bodySmall, margin: 0, color: colors.inkSecondary, lineHeight: 1.9, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
+              {teacher.teachingStyle.trim()}
+            </p>
+          </Card>
+        </section>
+      ) : null}
+
+      {/* فاز دو — بند ۵.۶: آمار و اعتبار — همان الگوی ردیف آمار؛ خالی = بدون بخش */}
+      {statTiles.length ? (
+        <section>
+          <h3 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: colors.ink }}>{L("آمار و اعتبار")}</h3>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: spacing.md }}>
+            {statTiles.map((tile) => (
+              <div key={tile.label} style={{ minWidth: 0, padding: "14px 8px", textAlign: "center", borderRadius: 18, background: colors.surface }}>
+                <Icon name={tile.icon} size={22} style={{ color: colors.olive500 }} />
+                <strong
+                  style={{
+                    display: "block",
+                    marginTop: 6,
+                    fontSize: tile.compactValue ? 14 : 18,
+                    fontWeight: 800,
+                    color: colors.ink,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {tile.value}
+                </strong>
+                <span style={{ fontSize: 12, color: colors.inkMuted }}>{L(tile.label)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section>
         <h3 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: colors.ink }}>{L("خدمات تأییدشده")}</h3>

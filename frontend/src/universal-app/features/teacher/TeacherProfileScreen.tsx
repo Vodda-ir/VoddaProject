@@ -9,6 +9,7 @@ import {
   Avatar,
   Button,
   Card,
+  digitsOnly,
   ErrorState,
   Icon,
   Input,
@@ -43,6 +44,13 @@ type TeacherProfile = {
   city: string;
   bio: string;
   skills: string[];
+  /* فاز دو — بند ۵: فیلدهای جدید پروفایل استاد نسخهٔ ۲ (پاسخ قدیمی = مقادیر خالی/۰) */
+  education: string;
+  certificates: string[];
+  experienceYears: number;
+  languages: string[];
+  introVideoUrl: string;
+  teachingStyle: string;
   price30: number;
   price60: number;
   available: boolean;
@@ -62,9 +70,24 @@ type TeacherForm = {
   city: string;
   bio: string;
   skills: string;
+  /* فاز دو — بند ۵: فیلدهای جدید فرم */
+  education: string;
+  certificates: string;
+  experienceYears: string;
+  languages: string[];
+  introVideoUrl: string;
+  teachingStyle: string;
   price30: string;
   price60: string;
 };
+
+/* فاز دو — بند ۵: زبان‌های تدریس قابل انتخاب — کد ارسالی به بک‌اند + برچسب چیپ */
+const LANGUAGE_OPTIONS = [
+  { code: "fa", label: "فارسی" },
+  { code: "ar", label: "عربی" },
+  { code: "en", label: "انگلیسی" },
+  { code: "ur", label: "اردو" },
+] as const;
 
 function parseUser(value: unknown): UserProfile | null {
   const record = asRecord(value);
@@ -86,6 +109,15 @@ function parseTeacher(value: unknown): TeacherProfile | null {
     .filter((item): item is string => typeof item === "string")
     .map((item) => item.trim())
     .filter(Boolean);
+  /* فاز دو — بند ۵: فیلدهای جدید با گارد پیش‌فرض تا پاسخ قدیمی صفحه را نشکند */
+  const certificates = asArray(record.certificates)
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const languages = asArray(record.languages)
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter(Boolean);
 
   return {
     id: asNumber(record.id),
@@ -95,6 +127,12 @@ function parseTeacher(value: unknown): TeacherProfile | null {
     city: asString(record.city),
     bio: asString(record.bio),
     skills,
+    education: asString(record.education),
+    certificates,
+    experienceYears: Math.max(0, Math.trunc(asNumber(record.experience_years ?? record.experienceYears))),
+    languages,
+    introVideoUrl: asString(record.intro_video_url ?? record.introVideoUrl),
+    teachingStyle: asString(record.teaching_style ?? record.teachingStyle),
     price30: asNumber(record.price30),
     price60: asNumber(record.price60),
     available: record.available === true,
@@ -116,6 +154,13 @@ function toForm(teacher: TeacherProfile): TeacherForm {
     city: teacher.city,
     bio: teacher.bio,
     skills: teacher.skills.join("، "),
+    /* فاز دو — بند ۵: فیلدهای جدید؛ زبان‌های ناشناخته از انتخاب چیپ‌ها حذف می‌شوند */
+    education: teacher.education,
+    certificates: teacher.certificates.join("، "),
+    experienceYears: teacher.experienceYears > 0 ? String(teacher.experienceYears) : "",
+    languages: teacher.languages.filter((code) => LANGUAGE_OPTIONS.some((option) => option.code === code)),
+    introVideoUrl: teacher.introVideoUrl,
+    teachingStyle: teacher.teachingStyle,
     price30: teacher.price30 > 0 ? String(teacher.price30) : "",
     price60: teacher.price60 > 0 ? String(teacher.price60) : "",
   };
@@ -135,6 +180,19 @@ function validate(form: TeacherForm): string | null {
   const skills = form.skills.split(/[،,]/).map((item) => item.trim()).filter(Boolean);
   if (skills.length > 20) return "حداکثر ۲۰ مهارت قابل ثبت است.";
   if (skills.some((skill) => skill.length > 50)) return "هر مهارت حداکثر ۵۰ کاراکتر است.";
+
+  /* فاز دو — بند ۵: اعتبارسنجی فیلدهای جدید */
+  if (form.education.trim().length > 255) return "تحصیلات حداکثر ۲۵۵ کاراکتر است.";
+  const certificates = form.certificates.split(/[،,]/).map((item) => item.trim()).filter(Boolean);
+  if (certificates.length > 20) return "حداکثر ۲۰ مدرک قابل ثبت است.";
+  if (certificates.some((certificate) => certificate.length > 50)) return "هر مدرک حداکثر ۵۰ کاراکتر است.";
+  if (form.experienceYears.trim()) {
+    const years = Number(form.experienceYears); // onChange با digitsOnly نرمال شده است
+    if (!Number.isInteger(years) || years < 0 || years > 70) return "سابقهٔ تدریس باید عددی بین ۰ تا ۷۰ باشد.";
+  }
+  const videoUrl = form.introVideoUrl.trim();
+  if (videoUrl && !/^https:\/\/\S{1,500}$/i.test(videoUrl)) return "لینک ویدئوی معرفی باید با https:// شروع شود.";
+  if (form.teachingStyle.trim().length > 500) return "سبک تدریس حداکثر ۵۰۰ کاراکتر است.";
 
   for (const [label, raw] of [["تعرفه ۳۰ دقیقه", form.price30], ["تعرفه ۶۰ دقیقه", form.price60]] as const) {
     if (!raw.trim()) continue;
@@ -242,6 +300,9 @@ export function TeacherProfileScreen({ config }: { config: UniversalAppConfig })
     }
 
     const skills = form.skills.split(/[،,]/).map((item) => item.trim()).filter(Boolean);
+    /* فاز دو — بند ۵: فیلدهای جدید در همان PUT موجود — فقط مقادیر پرشده ارسال می‌شوند */
+    const certificates = form.certificates.split(/[،,]/).map((item) => item.trim()).filter(Boolean);
+    const videoUrl = form.introVideoUrl.trim();
     const payload: Record<string, unknown> = {};
     if (form.field.trim()) payload.field = form.field.trim();
     if (form.tag.trim()) payload.tag = form.tag.trim();
@@ -249,6 +310,12 @@ export function TeacherProfileScreen({ config }: { config: UniversalAppConfig })
     if (form.city.trim()) payload.city = form.city.trim();
     if (form.bio.trim()) payload.bio = form.bio.trim();
     if (skills.length) payload.skills = skills;
+    if (form.education.trim()) payload.education = form.education.trim();
+    if (certificates.length) payload.certificates = certificates;
+    if (form.experienceYears.trim()) payload.experience_years = Number(form.experienceYears);
+    if (form.languages.length) payload.languages = form.languages;
+    if (videoUrl) payload.intro_video_url = videoUrl;
+    if (form.teachingStyle.trim()) payload.teaching_style = form.teachingStyle.trim();
     if (form.price30.trim()) payload.price30 = Number(form.price30);
     if (form.price60.trim()) payload.price60 = Number(form.price60);
 
@@ -651,6 +718,87 @@ export function TeacherProfileScreen({ config }: { config: UniversalAppConfig })
             ) : null}
           </label>
           <Input label={L("مهارت‌ها")} hint={L("با ویرگول جدا کنید؛ حداکثر ۲۰ مورد")} value={form.skills} onChange={(event) => setForm({ ...form, skills: event.target.value })} />
+
+          {/* فاز دو — بند ۵: فیلدهای جدید پروفایل استاد نسخهٔ ۲ — همان الگوی فیلدهای موجود */}
+          <Input label={L("تحصیلات")} maxLength={255} value={form.education} onChange={(event) => setForm({ ...form, education: event.target.value })} />
+          <Input
+            label={L("مدارک و افتخارات")}
+            hint={L("با ویرگول جدا کنید؛ حداکثر ۲۰ مورد")}
+            value={form.certificates}
+            onChange={(event) => setForm({ ...form, certificates: event.target.value })}
+          />
+          <Input
+            label={L("سابقهٔ تدریس (سال)")}
+            hint={L("بین ۰ تا ۷۰")}
+            inputMode="numeric"
+            value={form.experienceYears}
+            onChange={(event) => setForm({ ...form, experienceYears: digitsOnly(event.target.value, 2) })}
+          />
+          <div style={{ display: "grid", gap: 7 }}>
+            <span style={{ ...typography.bodySmall, fontWeight: 800, color: colors.inkSecondary }}>{L("زبان‌ها")}</span>
+            <div role="group" aria-label={L("زبان‌ها")} style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {LANGUAGE_OPTIONS.map((option) => {
+                const selected = form.languages.includes(option.code);
+                return (
+                  <button
+                    key={option.code}
+                    type="button"
+                    aria-pressed={selected}
+                    className="vodda-tappable"
+                    onClick={() => {
+                      setForm({
+                        ...form,
+                        languages: selected
+                          ? form.languages.filter((code) => code !== option.code)
+                          : [...form.languages, option.code],
+                      });
+                    }}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      minHeight: 40,
+                      padding: "8px 14px",
+                      borderRadius: radii.pill,
+                      border: `1px solid ${selected ? colors.olive600 : colors.sand200}`,
+                      background: selected ? colors.olive50 : colors.surface,
+                      color: selected ? colors.olive700 : colors.inkSecondary,
+                      fontSize: 12.5,
+                      fontWeight: selected ? 800 : 600,
+                      cursor: "pointer",
+                      fontFamily: typography.fontFamily,
+                    }}
+                  >
+                    {selected ? <Icon name="check" size={13} stroke={2.4} /> : null}
+                    {L(option.label)}
+                  </button>
+                );
+              })}
+            </div>
+            <span style={{ ...typography.caption, color: colors.inkMuted }}>{L("زبان‌هایی که با آن‌ها تدریس می‌کنید")}</span>
+          </div>
+          <Input
+            label={L("ویدئوی معرفی")}
+            hint={L("لینک باید با https:// شروع شود.")}
+            inputMode="url"
+            value={form.introVideoUrl}
+            onChange={(event) => setForm({ ...form, introVideoUrl: event.target.value })}
+          />
+          <label style={{ display: "grid", gap: spacing.xs }}>
+            <span style={{ ...typography.bodySmall, color: colors.inkSecondary }}>{L("سبک تدریس")}</span>
+            <textarea
+              value={form.teachingStyle}
+              maxLength={500}
+              rows={4}
+              onChange={(event) => setForm({ ...form, teachingStyle: event.target.value })}
+              className="vodda-textarea"
+              style={{ width: "100%", resize: "vertical", padding: spacing.md, borderRadius: radii.md, border: `1px solid ${colors.line}`, outline: "none", boxShadow: shadows.xs, font: "inherit", background: colors.surface, color: colors.ink, lineHeight: 1.9 }}
+            />
+            <span style={{ ...typography.caption, color: colors.inkFaint }}>
+              {L("{n}/۵۰۰").replace("{n}", localizedDigits(String(form.teachingStyle.length), lang))}
+            </span>
+          </label>
+
           <AmountPicker
             label={L("تعرفهٔ جلسهٔ ۳۰ دقیقه‌ای")}
             hint={L("تومان")}

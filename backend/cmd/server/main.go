@@ -53,6 +53,10 @@ func main() {
 	if err := seed.RunRequired(db); err != nil {
 		log.Fatalf("required seed: %v", err)
 	}
+	// بند ۴ — بانک سؤال تعیین‌سطح باید در هر محیطی موجود باشد (idempotent).
+	if err := seed.RunPlacement(db); err != nil {
+		log.Fatalf("placement seed: %v", err)
+	}
 
 	userRepo := repository.NewUserRepository(db)
 	teacherRepo := repository.NewTeacherRepository(db)
@@ -106,12 +110,20 @@ func main() {
 		&usecase.NoShowConfig{CompensationPercent: cfg.NoShowCompensationPercent},
 	)
 
+	// بند ۴ — آزمون تعیین‌سطح و پروفایل یادگیری + بند ۳ — ساختار دوره.
+	learningRepo := repository.NewLearningRepository(db)
+	courseRepo := repository.NewCourseRepository(db)
+	learningUsecase := usecase.NewLearningUsecase(learningRepo, sessionRepo)
+	courseUsecase := usecase.NewCourseUsecase(courseRepo, teacherRepo, userRepo).WithNotifier(notifRepo)
+
 	h := &delivery.Handler{
 		Auth:         usecase.NewAuthUsecase(userRepo, otpRepo, sender, tm, cfg).WithObservers(notifRepo, settingsRepo),
 		User:         usecase.NewUserUsecase(userRepo, teacherRepo, onboardingRepo),
 		LearnerStats: usecase.NewLearnerAnalyticsUsecase(analyticsRepo),
-		Teacher:      usecase.NewTeacherUsecase(teacherRepo, reviewRepo, userRepo).WithNotifier(notifRepo),
+		Teacher:      usecase.NewTeacherUsecase(teacherRepo, reviewRepo, userRepo).WithNotifier(notifRepo).WithSessions(sessionRepo),
 		Session:      sessionUsecase,
+		Learning:     learningUsecase,
+		Course:       courseUsecase,
 		Dispatch:     dispatchUsecase,
 		Ceremony:     ceremonyUsecase,
 		Wallet: usecase.NewWalletUsecaseWithFinancial(

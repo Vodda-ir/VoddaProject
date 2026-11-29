@@ -110,5 +110,13 @@ func Migrate(db *gorm.DB) error {
 		&domain.PointLedger{},
 		&domain.ContentReport{},
 		&domain.SessionDispute{},
+		// بند ۴ — آزمون تعیین‌سطح و پروفایل یادگیری.
+		&domain.PlacementQuestion{},
+		&domain.PlacementAttempt{},
+		&domain.LearnerLearningProfile{},
+		// بند ۳ — ساختار دوره، درس‌ها و ثبت‌نام.
+		&domain.Course{},
+		&domain.CourseLesson{},
+		&domain.CourseEnrollment{},
 	)
 }

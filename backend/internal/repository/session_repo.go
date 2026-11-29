@@ -159,3 +159,33 @@ func (r *sessionRepo) SessionMessages(ctx context.Context, sessionID uint, limit
 func (r *sessionRepo) CreateSessionMessage(ctx context.Context, m *domain.SessionMessage) error {
 	return r.db.WithContext(ctx).Create(m).Error
 }
+
+// DoneStats شمار و مجموع دقیقه‌های جلسات انجام‌شدهٔ قرآن‌آموز را می‌دهد
+// (بند ۴ — گزارش یادگیری).
+func (r *sessionRepo) DoneStats(ctx context.Context, learnerID uint) (int64, int64, error) {
+	var res struct {
+		Done      int64
+		TotalTime int64
+	}
+	err := r.db.WithContext(ctx).Model(&domain.Session{}).
+		Select("COUNT(*) as done, COALESCE(SUM(duration), 0) as total_time").
+		Where("learner_id = ? AND status = ?", learnerID, domain.SessionDone).
+		Scan(&res).Error
+	return res.Done, res.TotalTime, err
+}
+
+// CompletionStats شمار جلسات انجام‌شده و کل جلسات چرخهٔ فعال استاد را می‌دهد
+// (بند ۵ — نرخ تکمیل؛ awaiting_payment و canceled کنار گذاشته می‌شوند).
+func (r *sessionRepo) CompletionStats(ctx context.Context, teacherID uint) (int64, int64, error) {
+	var res struct {
+		Done       int64
+		Considered int64
+	}
+	err := r.db.WithContext(ctx).Model(&domain.Session{}).
+		Select("COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as done, "+
+			"COALESCE(SUM(CASE WHEN status IN (?, ?, ?) THEN 1 ELSE 0 END), 0) as considered",
+			domain.SessionDone, domain.SessionPending, domain.SessionConfirmed, domain.SessionDone).
+		Where("teacher_id = ?", teacherID).
+		Scan(&res).Error
+	return res.Done, res.Considered, err
+}

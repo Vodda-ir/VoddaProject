@@ -19,6 +19,11 @@ export const fa = {
   sessions_mine: "جلسات من",
   wallet_title: "کیف پول",
   search_title: "جستجوی استاد",
+  learning_title: "پروفایل یادگیری",
+  placement_title: "آزمون تعیین سطح",
+  courses_title: "دوره‌ها",
+  course_title: "جزئیات دوره",
+  teacher_courses_title: "دوره‌های من",
   not_found_title: "صفحه پیدا نشد",
 
   // ── مشترک ──

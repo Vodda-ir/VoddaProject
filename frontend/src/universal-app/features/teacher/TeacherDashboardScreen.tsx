@@ -894,6 +894,48 @@ export function TeacherDashboardScreen({ config }: { config: UniversalAppConfig 
         </div>
       </section>
 
+      {/* فاز ۲ — بند ۳: ورودی «دوره‌های من» — ساخت درس‌نامه و پیگیری یادگیرندگان */}
+      <button
+        type="button"
+        className="vodda-tappable vodda-enter"
+        onClick={() => navigateApp("/t/courses", config)}
+        aria-label={L("دوره‌های من")}
+        style={{
+          width: "100%",
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          padding: "14px 16px",
+          borderRadius: 20,
+          border: `1px solid ${colors.sand150}`,
+          background: colors.surface,
+          boxShadow: shadows.sm,
+          cursor: "pointer",
+          fontFamily: typography.fontFamily,
+          textAlign: "right",
+        }}
+      >
+        <span
+          aria-hidden="true"
+          style={{
+            display: "grid", placeItems: "center", width: 42, height: 42,
+            borderRadius: 14, flex: "0 0 42px",
+            background: colors.olive100, color: colors.olive700,
+          }}
+        >
+          <Icon name="book" size={20} stroke={1.9} />
+        </span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <strong style={{ display: "block", fontSize: 14, fontWeight: 800, color: colors.ink }}>
+            {L("دوره‌های من")}
+          </strong>
+          <span style={{ display: "block", fontSize: 11.5, color: colors.inkMuted, marginTop: 2, lineHeight: 1.7 }}>
+            {L("ساخت درس‌نامه و پیگیری یادگیرندگان")}
+          </span>
+        </span>
+        <Icon name="chevronL" size={16} style={{ flex: "0 0 auto", color: colors.inkFaint }} />
+      </button>
+
         </>
       )}
 

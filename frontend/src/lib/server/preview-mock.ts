@@ -131,6 +131,18 @@ function mockTeacher(
     rating,
     /* بند ۷ — تفکیک سه‌عاملی امتیاز جلسه‌ها (کیفیت آموزش، رعایت وقت، تعامل) — فقط mock */
     rating_breakdown: { quality: 4.9, punctuality: 4.7, interaction: 4.8, rated_factors: 41 },
+    /* فاز دو — بند ۵: پروفایل استاد نسخهٔ ۲ — فقط mock؛ در تولید از API واقعی می‌آید */
+    education: id % 4 === 3 ? '' : 'کارشناس علوم قرآنی — حوزهٔ علمیه',
+    certificates: id % 3 === 2 ? [] : ['اجازهٔ روایت حفص از عاصم', 'مربی‌گری تجوید — سازمان تبلیغات اسلامی'],
+    experience_years: id % 4 === 3 ? 0 : 6 + (id % 9),
+    languages: id % 2 === 0 ? ['fa', 'ar', 'en'] : ['fa', 'ar'],
+    intro_video_url: id === 1 ? 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' : '',
+    teaching_style: id % 4 === 3 ? '' : 'تدریس مبتنی بر تکرار شنیداری و تصحیح لحظه‌ای تلاوت؛ هر جلسه با مرور جلسهٔ پیش آغاز می‌شود.',
+    stats: {
+      factor_averages: { quality: 4.9, punctuality: 4.7, interaction: 4.8 },
+      member_since: '2025-01-10T00:00:00Z',
+      completion_rate: id === 3 ? 0 : 96 - id,
+    },
     reviews,
     sessions: reviews * 4,
     followers: reviews * 2,
@@ -261,6 +273,241 @@ const MOCK_ECONOMICS = {
     { min_hours_before: 0, refund_percent: 0, title: 'بدون بازگشت — کل مبلغ به استاد' },
   ],
 };
+
+/* ═══ فاز دو — بند ۴: آزمون تعیین سطح — بانک سؤال نمونهٔ پیش‌نمایش (تطابق seed بک‌اند) ═══ */
+type MockPlacementQuestion = {
+  id: number;
+  skill: 'recitation' | 'tajweed' | 'memorization' | 'comprehension';
+  difficulty: number;
+  prompt: string;
+  options: string[];
+  correct: number;
+};
+
+const MOCK_PLACEMENT_QUESTIONS: MockPlacementQuestion[] = [
+  { id: 1, skill: 'recitation', difficulty: 1, prompt: 'واژهٔ «قَالَ» چگونه خوانده می‌شود؟', options: ['قا-اِل', 'قائِل', 'قالَ (با فتحه)', 'قِيلَ'], correct: 2 },
+  { id: 2, skill: 'recitation', difficulty: 2, prompt: 'حرف مشدَّد (دارای « ّ ») چگونه خوانده می‌شود؟', options: ['یک بار آرام', 'دو بار با تأکید', 'حذف می‌شود', 'کشیده خوانده می‌شود'], correct: 1 },
+  { id: 3, skill: 'recitation', difficulty: 2, prompt: 'در واژهٔ «مِنْ» حرف «ن» چه حالتی دارد؟', options: ['متحرک است', 'ساکن است', 'مشدَّد است', 'بلند خوانده می‌شود'], correct: 1 },
+  { id: 4, skill: 'tajweed', difficulty: 1, prompt: 'قاعدهٔ «إقلاب» هنگام چه چیزی رخ می‌دهد؟', options: ['نون ساکن پیش از حرف «ب»', 'میم پیش از نون', 'لام پیش از ر', 'الف پس از همزه'], correct: 0 },
+  { id: 5, skill: 'tajweed', difficulty: 2, prompt: 'حروف قلقله کدام‌اند؟', options: ['ق ط ب ج د', 'س ش ص ض', 'ه ی و ن', 'ا ل م ر'], correct: 0 },
+  { id: 6, skill: 'tajweed', difficulty: 3, prompt: 'إخفای حقیقی به چند حرف تعلق می‌گیرد؟', options: ['۶ حرف', '۱۵ حرف', '۴ حرف', '۷ حرف'], correct: 1 },
+  { id: 7, skill: 'memorization', difficulty: 1, prompt: 'ادامهٔ آیه: «إِنَّ مَعَ الْعُسْرِ...»', options: ['يُسْرًا', 'بَلَاغًا', 'فَرَحًا', 'عَذَابًا'], correct: 0 },
+  { id: 8, skill: 'memorization', difficulty: 2, prompt: 'سورهٔ «الفاتحه» چند آیه دارد؟', options: ['۵', '۶', '۷', '۹'], correct: 2 },
+  { id: 9, skill: 'memorization', difficulty: 3, prompt: 'آیهٔ «فَاذْكُرُونِي أَذْكُرْكُمْ» در کدام سوره است؟', options: ['بقره', 'انفال', 'طه', 'مائده'], correct: 0 },
+  { id: 10, skill: 'comprehension', difficulty: 1, prompt: '«الرَّحْمَٰن» به چه معناست؟', options: ['صاحب رحمت عام برای همهٔ آفریدگان', 'خداوند حسابگر', 'پادشاه روز جزا', 'یکتای بی‌همتا'], correct: 0 },
+  { id: 11, skill: 'comprehension', difficulty: 2, prompt: 'مفهوم «تزکیه» در قرآن چیست؟', options: ['پاک‌سازی نفس', 'روزه گرفتن', 'گردآوری مال', 'سجدهٔ طولانی'], correct: 0 },
+  { id: 12, skill: 'comprehension', difficulty: 3, prompt: 'کدام سوره «قلب قرآن» خوانده می‌شود؟', options: ['یس', 'الرحمن', 'کوثر', 'ملک'], correct: 0 },
+];
+
+const MOCK_SKILL_LABELS: Record<string, string> = {
+  recitation: 'روخوانی',
+  tajweed: 'تجوید',
+  memorization: 'حفظ',
+  comprehension: 'مفاهیم',
+};
+
+type MockSkillScore = { skill: string; correct: number; total: number; percent: number };
+type MockPlacementAttempt = {
+  level: string;
+  score: number;
+  total: number;
+  percent: number;
+  skill_scores: MockSkillScore[];
+  created_at: string;
+};
+
+/* تلاش‌های تعیین سطحِ بینندهٔ پیش‌نمایش — سطح یا هدف ذخیره‌شده */
+const mockPlacementAttempts: MockPlacementAttempt[] = [];
+const mockLearningPrefs = {
+  goals: ['روخوانی', 'حفظ'] as string[],
+  interests: ['روخوانی قرآن کریم'] as string[],
+  weekly_target_minutes: 120,
+};
+
+/* همان نگاشت سطحِ بک‌اند: ۸۵+ خبره، ۷۰+ پیشرفته، ۵۵+ متوسط، ۴۰+ بنیادی، پایین‌تر مبتدی */
+function mockPlacementLevel(percent: number): string {
+  if (percent >= 85) return 'expert';
+  if (percent >= 70) return 'advanced';
+  if (percent >= 55) return 'intermediate';
+  if (percent >= 40) return 'elementary';
+  return 'beginner';
+}
+
+/* تصحیح سمت سرور mock — مانند بک‌اند: پاسخ‌های ناشناس نادیده، تکراری آخرین است */
+function mockGradePlacement(answers: Array<{ question_id?: unknown; choice?: unknown }>): MockPlacementAttempt {
+  const graded = new Map<number, number>();
+  for (const row of answers ?? []) {
+    const id = Number(row?.question_id) || 0;
+    if (id > 0) graded.set(id, Number(row?.choice) || 0);
+  }
+  const perSkill = new Map<string, { correct: number; total: number }>();
+  let score = 0;
+  for (const question of MOCK_PLACEMENT_QUESTIONS) {
+    const bucket = perSkill.get(question.skill) ?? { correct: 0, total: 0 };
+    bucket.total += 1;
+    if (graded.get(question.id) === question.correct) {
+      bucket.correct += 1;
+      score += 1;
+    }
+    perSkill.set(question.skill, bucket);
+  }
+  const total = MOCK_PLACEMENT_QUESTIONS.length;
+  const percent = Math.round((score / total) * 100);
+  const skill_scores: MockSkillScore[] = [...perSkill.entries()].map(([skill, bucket]) => ({
+    skill,
+    correct: bucket.correct,
+    total: bucket.total,
+    percent: Math.round((bucket.correct / bucket.total) * 100),
+  }));
+  return {
+    level: mockPlacementLevel(percent),
+    score,
+    total,
+    percent,
+    skill_scores,
+    created_at: new Date().toISOString(),
+  };
+}
+
+/* ═══ فاز دو — بند ۳: دوره‌های نمونهٔ پیش‌نمایش ═══ */
+type MockLesson = { id: number; title: string; description: string; duration_minutes: number; sort_order: number };
+type MockCourse = {
+  id: number;
+  teacher_id: number;
+  title: string;
+  description: string;
+  category: string;
+  level: 'beginner' | 'intermediate' | 'advanced';
+  published: boolean;
+  price: number;
+  lessons: MockLesson[];
+  created_at: string;
+};
+
+function mockLessons(courseId: number, titles: string[], duration: number): MockLesson[] {
+  return titles.map((title, index) => ({
+    id: courseId * 100 + index + 1,
+    title,
+    description: index === 0
+      ? 'آشنایی با مسیر دوره، هدف‌گذاری و شروع تمرین'
+      : index === titles.length - 1
+        ? 'جمع‌بندی آموخته‌ها و نقشهٔ راه ادامهٔ یادگیری'
+        : 'تمرین عملی همراه با اصلاح و بازخورد استاد',
+    duration_minutes: duration,
+    sort_order: index + 1,
+  }));
+}
+
+const MOCK_COURSES: MockCourse[] = [
+  {
+    id: 1,
+    teacher_id: 6,
+    title: 'دورهٔ حفظ جزء سی قرآن',
+    description: 'حفظ گام‌به‌گام جزء سی با روش شنیداری-تکراری و مرور اسبوع؛ همراه با آزمون‌های کوتاه هر درس.',
+    category: 'حفظ قرآن',
+    level: 'beginner',
+    published: true,
+    price: 0,
+    lessons: mockLessons(1, ['آشنایی با روش حفظ و هدف‌گذاری', 'سورهٔ نبا — آیات ۱ تا ۱۰', 'سورهٔ نبا — آیات ۱۱ تا ۲۲', 'سورهٔ نزلات — آیات ۱ تا ۱۴', 'سورهٔ نزلات — آیات ۱۵ تا ۲۷', 'سورهٔ نزلات — آیات ۲۸ تا ۴۰', 'سورهٔ عبس — آیات ۱ تا ۲۴', 'سورهٔ عبس — آیات ۲۵ تا ۴۲', 'مرور اسبوع نیمهٔ اول', 'ادامهٔ جزء و مرور اسبوع دوم', 'تثبیت کل جزء با روخوانی', 'جمع‌بندی و مسیر ادامهٔ حفظ'], 45),
+    created_at: '2026-10-02T09:00:00Z',
+  },
+  {
+    id: 2,
+    teacher_id: 4,
+    title: 'دورهٔ تجوید عملی و قرائت',
+    description: 'از قواعد پایهٔ نون ساکن و تنوین تا کاربردهای پیشرفته در تلاوت؛ هر درس با تمرین روی آیات واقعی.',
+    category: 'تجوید و علوم قرائت',
+    level: 'intermediate',
+    published: true,
+    price: 0,
+    lessons: mockLessons(2, ['جایگاه تجوید و خطاهای رایج', 'نون ساکن و تنوین — اظهار و إخفا', 'نون ساکن و تنوین — إقلاب و إدغام', 'میم ساکن و لب‌های مشبه', 'قلقله و حروف مستثنیات', 'مدهای طبیعی و فرعی', 'وقف و ابتدا — نشانه‌ها و قواعد', 'جمع‌بندی و تلاوت ارزیابی'], 60),
+    created_at: '2026-10-11T11:30:00Z',
+  },
+  {
+    id: 3,
+    teacher_id: 1,
+    title: 'روخوانی از الفبا تا روان‌خوانی',
+    description: 'مسیر کامل قرآن‌آموزی پایه: از حروف و حركات تا روان‌خوانی سوره‌های کوتاه با تصحیح لحظه‌ای.',
+    category: 'قرآن‌آموزی پایه',
+    level: 'beginner',
+    published: true,
+    price: 0,
+    lessons: mockLessons(3, ['حروف، حركات و تمرین شنیداری', 'کلمه‌سازی و جمله‌خوانی پایه', 'تنوین، شدّه و سکون', 'سورهٔ فاتحه — تمرین دقیق', 'سوره‌های کوتاه ۱ (اخلاص و کافرون)', 'سوره‌های کوتاه ۲ (نصر و کوثرو مسد)', 'سوره‌های کوتاه ۳ (فیل و قریش)', 'روان‌خوانی و ریتم تلاوت', 'اصلاح خطاهای رایج روخوانی', 'جمع‌بندی و مسیر ادامه'], 40),
+    created_at: '2026-09-21T08:15:00Z',
+  },
+  {
+    id: 4,
+    teacher_id: 10,
+    title: 'آشنایی با تفسیر سوره‌های کوتاه',
+    description: 'مفاهیم و پیام‌های سوره‌های کوتاه قرآن با نگاه کاربردی به زندگی روزمره.',
+    category: 'تفسیر و مفاهیم',
+    level: 'advanced',
+    published: true,
+    price: 0,
+    lessons: mockLessons(4, ['روش تفسیر موضوعی', 'فاتحه — نقشهٔ زندگی مؤمن', 'اخلاص — توحید در عمل', 'عصر — جادهٔ سعادت و خسران', 'همزه و فجر — آزادشده‌ها', 'جمع‌بندی پیام‌ها'], 50),
+    created_at: '2026-11-05T14:00:00Z',
+  },
+  /* پیش‌نویس — فقط در پنل استاد پیش‌نمایش دیده می‌شود */
+  {
+    id: 5,
+    teacher_id: 7,
+    title: 'بنیان‌های حفظ کل قرآن',
+    description: 'در حال تکمیل درس‌نامه — هنوز منتشر نشده است.',
+    category: 'حفظ قرآن',
+    level: 'advanced',
+    published: false,
+    price: 0,
+    lessons: mockLessons(5, ['طراحی نقشهٔ ۵ ساله', 'روش مرور اسبوع و سبع'], 60),
+    created_at: '2026-11-26T18:20:00Z',
+  },
+];
+
+/* ثبت‌نام‌های بینندهٔ پیش‌نمایش — شناسهٔ درس تیک‌خورده به‌ازای هر دوره */
+const mockLearnerId = 1;
+const mockEnrollments = new Map<number, { ticks: Set<number>; enrolled_at: string }>();
+let mockEnrollmentSeq = 300;
+
+function mockCourseTeacher(course: MockCourse) {
+  const teacher = MOCK_TEACHERS.find((row) => row.id === course.teacher_id) ?? MOCK_TEACHERS[0];
+  return {
+    id: teacher.id,
+    name: teacher.user.name,
+    avatar_url: teacher.user.avatar_url,
+    tier: teacher.tier,
+    rating: teacher.rating,
+    level: teacher.level,
+    city: teacher.city,
+  };
+}
+
+function mockCourseSummary(course: MockCourse, enrolledCount: number) {
+  return {
+    id: course.id,
+    title: course.title,
+    description: course.description,
+    category: course.category,
+    level: course.level,
+    published: course.published,
+    price: course.price,
+    lessons_count: course.lessons.length,
+    enrolled_count: enrolledCount,
+    teacher: mockCourseTeacher(course),
+  };
+}
+
+function mockEnrollmentView(courseId: number) {
+  const enrollment = mockEnrollments.get(courseId);
+  if (!enrollment) return null;
+  const course = MOCK_COURSES.find((row) => row.id === courseId);
+  if (!course) return null;
+  const completed = enrollment.ticks.size;
+  return {
+    course_id: course.id,
+    completed_lesson_ids: [...enrollment.ticks],
+    completed_lessons: completed,
+    percent: course.lessons.length ? Math.round((completed / course.lessons.length) * 100) : 0,
+  };
+}
 
 /* نقش توکن پیش‌نمایش — از کوکی یا هدر Authorization خوانده می‌شود (شبیه شاخهٔ GET /me) */
 function mockTokenRole(request: NextRequest): string {
@@ -613,6 +860,117 @@ export async function previewMockResponse(request: NextRequest, path: string[]):
     }
     return jsonResponse({ data: { session: { id: 9002, status: 'awaiting_confirmation', price: 360_000 }, paid_via_wallet: true } });
   }
+  /* ═══ فاز دو — بند ۴: ثبت نتیجهٔ آزمون تعیین سطح در پیش‌نمایش ═══ */
+  if (request.method === 'POST' && head === 'me' && path[1] === 'placement' && path.length === 2) {
+    let body: Record<string, unknown> = {};
+    try {
+      body = JSON.parse(await request.text()) as Record<string, unknown>;
+    } catch { /* بدنهٔ خالی مجاز است */ }
+    const answers = Array.isArray(body.answers) ? (body.answers as Array<{ question_id?: unknown; choice?: unknown }>) : [];
+    const attempt = mockGradePlacement(answers);
+    mockPlacementAttempts.unshift(attempt);
+    return jsonResponse({ data: { level: attempt.level, score: attempt.score, total: attempt.total, percent: attempt.percent, skill_scores: attempt.skill_scores } });
+  }
+  /* ═══ فاز دو — بند ۴: به‌روزرسانی اهداف پروفایل یادگیری در پیش‌نمایش ═══ */
+  if (request.method === 'PUT' && head === 'me' && path[1] === 'learning-profile' && path.length === 2) {
+    let body: Record<string, unknown> = {};
+    try {
+      body = JSON.parse(await request.text()) as Record<string, unknown>;
+    } catch { /* بدون بدنه هم مجاز */ }
+    if (Array.isArray(body.goals)) mockLearningPrefs.goals = (body.goals as unknown[]).map(String).slice(0, 10);
+    if (Array.isArray(body.interests)) mockLearningPrefs.interests = (body.interests as unknown[]).map(String).slice(0, 10);
+    const weekly = Number(body.weekly_target_minutes);
+    if (Number.isFinite(weekly) && weekly >= 0) mockLearningPrefs.weekly_target_minutes = Math.min(1440, Math.round(weekly));
+    return jsonResponse({ data: { ok: true } });
+  }
+  /* ═══ فاز دو — بند ۳: ثبت‌نام / خروج / پیشرفت دوره در پیش‌نمایش ═══ */
+  if (request.method === 'POST' && head === 'courses' && path.length === 3 && path[2] === 'enroll') {
+    const courseId = Number(path[1]) || 0;
+    if (!MOCK_COURSES.some((course) => course.id === courseId && course.published)) {
+      return new Response(JSON.stringify({ error: 'دوره یافت نشد یا منتشر نشده است.' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    }
+    if (!mockEnrollments.has(courseId)) {
+      mockEnrollmentSeq += 1;
+      mockEnrollments.set(courseId, { ticks: new Set(), enrolled_at: new Date().toISOString() });
+    }
+    return jsonResponse({ data: { enrollment: mockEnrollmentView(courseId) } });
+  }
+  if (request.method === 'DELETE' && head === 'courses' && path.length === 3 && path[2] === 'enroll') {
+    mockEnrollments.delete(Number(path[1]) || 0);
+    return jsonResponse({ data: { ok: true } });
+  }
+  if (request.method === 'PUT' && head === 'courses' && path.length === 4 && path[2] === 'enrollments' && path[3] === 'progress') {
+    const courseId = Number(path[1]) || 0;
+    const enrollment = mockEnrollments.get(courseId);
+    if (!enrollment) return new Response(JSON.stringify({ error: 'شما در این دوره ثبت‌نام نکرده‌اید.' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    let body: Record<string, unknown> = {};
+    try {
+      body = JSON.parse(await request.text()) as Record<string, unknown>;
+    } catch { /* بدون بدنه هم مجاز */ }
+    const lessonId = Number(body.lesson_id) || 0;
+    if (body.done === true) enrollment.ticks.add(lessonId);
+    else enrollment.ticks.delete(lessonId);
+    return jsonResponse({ data: { enrollment: mockEnrollmentView(courseId) } });
+  }
+  /* ═══ فاز دو — بند ۳: CRUD دورهٔ استاد در پیش‌نمایش ═══ */
+  if (request.method === 'POST' && head === 't' && path[1] === 'courses' && path.length === 2) {
+    let body: Record<string, unknown> = {};
+    try {
+      body = JSON.parse(await request.text()) as Record<string, unknown>;
+    } catch { /* بدون بدنه هم مجاز */ }
+    const courseId = 900 + MOCK_COURSES.length + 1;
+    const rawLessons = Array.isArray(body.lessons) ? (body.lessons as Array<Record<string, unknown>>) : [];
+    const course: MockCourse = {
+      id: courseId,
+      teacher_id: 7,
+      title: String(body.title ?? 'دورهٔ تازه'),
+      description: String(body.description ?? ''),
+      category: String(body.category ?? 'قرآن‌آموزی پایه'),
+      level: (['beginner', 'intermediate', 'advanced'].includes(String(body.level)) ? String(body.level) : 'beginner') as MockCourse['level'],
+      published: body.published === true,
+      price: 0,
+      lessons: rawLessons.map((lesson, index) => ({
+        id: courseId * 100 + index + 1,
+        title: String(lesson.title ?? `درس ${index + 1}`),
+        description: String(lesson.description ?? ''),
+        duration_minutes: Number(lesson.duration_minutes) || 45,
+        sort_order: index + 1,
+      })),
+      created_at: new Date().toISOString(),
+    };
+    MOCK_COURSES.push(course);
+    return jsonResponse({ data: { course: { ...mockCourseSummary(course, 0), lessons: course.lessons } } });
+  }
+  if (request.method === 'PUT' && head === 't' && path[1] === 'courses' && path.length === 3) {
+    const course = MOCK_COURSES.find((row) => row.id === Number(path[2]));
+    if (!course) return new Response(JSON.stringify({ error: 'دوره یافت نشد.' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    let body: Record<string, unknown> = {};
+    try {
+      body = JSON.parse(await request.text()) as Record<string, unknown>;
+    } catch { /* بدون بدنه هم مجاز */ }
+    if (typeof body.title === 'string' && body.title) course.title = body.title;
+    if (typeof body.description === 'string') course.description = body.description;
+    if (typeof body.category === 'string' && body.category) course.category = body.category;
+    if (['beginner', 'intermediate', 'advanced'].includes(String(body.level))) course.level = String(body.level) as MockCourse['level'];
+    if (typeof body.published === 'boolean') course.published = body.published;
+    if (Array.isArray(body.lessons)) {
+      const rawLessons = body.lessons as Array<Record<string, unknown>>;
+      course.lessons = rawLessons.map((lesson, index) => ({
+        id: course.id * 100 + index + 1,
+        title: String(lesson.title ?? `درس ${index + 1}`),
+        description: String(lesson.description ?? ''),
+        duration_minutes: Number(lesson.duration_minutes) || 45,
+        sort_order: index + 1,
+      }));
+    }
+    return jsonResponse({ data: { course: { ...mockCourseSummary(course, mockEnrollments.get(course.id)?.ticks.size ?? 0), lessons: course.lessons } } });
+  }
+  if (request.method === 'DELETE' && head === 't' && path[1] === 'courses' && path.length === 3) {
+    const index = MOCK_COURSES.findIndex((row) => row.id === Number(path[2]));
+    if (index >= 0) MOCK_COURSES.splice(index, 1);
+    mockEnrollments.delete(Number(path[2]) || 0);
+    return jsonResponse({ data: { ok: true } });
+  }
   if (request.method !== 'GET') return null;
 
   /* GET وضعیت فعلی فراخوان — صفحهٔ انتظار با polling هر ۲.۵ ثانیه این را می‌خواند */
@@ -669,6 +1027,126 @@ export async function previewMockResponse(request: NextRequest, path: string[]):
   if (head === 'disputes' && path.length === 1) {
     const limit = Math.min(100, Math.max(1, Number(request.nextUrl.searchParams.get('limit') ?? '30')));
     return jsonResponse({ data: mockDisputes.slice(0, limit) });
+  }
+  /* ═══ فاز دو — بند ۴: وضعیت و سؤال‌های آزمون تعیین سطح در پیش‌نمایش ═══ */
+  if (head === 'me' && path[1] === 'placement' && path.length === 2) {
+    const latest = mockPlacementAttempts[0] ?? null;
+    let eligible = true;
+    let nextAllowedAt: string | null = null;
+    if (latest) {
+      const elapsed = Date.now() - new Date(latest.created_at).getTime();
+      if (elapsed < 7 * 86_400_000) {
+        eligible = false;
+        nextAllowedAt = new Date(new Date(latest.created_at).getTime() + 7 * 86_400_000).toISOString();
+      }
+    }
+    return jsonResponse({
+      data: {
+        eligible,
+        next_allowed_at: nextAllowedAt,
+        questions: eligible
+          ? MOCK_PLACEMENT_QUESTIONS.map(({ id, skill, difficulty, prompt, options }) => ({ id, skill, difficulty, prompt, options }))
+          : null,
+        last_attempt: latest
+          ? { level: latest.level, score: latest.score, total: latest.total, percent: latest.percent, skill_scores: latest.skill_scores, created_at: latest.created_at }
+          : null,
+      },
+    });
+  }
+  /* ═══ فاز دو — بند ۴: کارنامهٔ پروفایل یادگیری در پیش‌نمایش ═══ */
+  if (head === 'me' && path[1] === 'learning-profile' && path.length === 2) {
+    const latest = mockPlacementAttempts[0] ?? null;
+    const attemptView = latest
+      ? { level: latest.level, score: latest.score, total: latest.total, percent: latest.percent, skill_scores: latest.skill_scores, created_at: latest.created_at }
+      : null;
+    return jsonResponse({
+      data: {
+        profile: {
+          level: latest?.level ?? '',
+          level_source: mockPlacementAttempts.length ? 'placement' : '',
+          goals: mockLearningPrefs.goals,
+          interests: mockLearningPrefs.interests,
+          weekly_target_minutes: mockLearningPrefs.weekly_target_minutes,
+        },
+        latest_attempt: attemptView,
+        history: mockPlacementAttempts.slice(0, 10).map((attempt) => ({ level: attempt.level, percent: attempt.percent, created_at: attempt.created_at })),
+        stats: { sessions_done: 6, total_minutes: 270 },
+      },
+    });
+  }
+  /* ═══ فاز دو — بند ۳: فهرست عمومی دوره‌ها با فیلترها ═══ */
+  if (head === 'courses' && path.length === 1) {
+    const category = request.nextUrl.searchParams.get('category') ?? '';
+    const level = request.nextUrl.searchParams.get('level') ?? '';
+    const teacherId = Number(request.nextUrl.searchParams.get('teacher_id') ?? '') || 0;
+    const rows = MOCK_COURSES
+      .filter((course) => course.published)
+      .filter((course) => (category ? course.category === category : true))
+      .filter((course) => (level ? course.level === level : true))
+      .filter((course) => (teacherId ? course.teacher_id === teacherId : true))
+      .map((course) => mockCourseSummary(course, 18 + course.id * 7));
+    return jsonResponse({ data: { courses: rows } });
+  }
+  /* ═══ فاز دو — بند ۳: جزئیات دوره + وضعیت ثبت‌نام بیننده ═══ */
+  if (head === 'courses' && path.length === 2) {
+    const course = MOCK_COURSES.find((row) => row.id === Number(path[1]));
+    if (!course) return new Response(JSON.stringify({ error: 'دوره یافت نشد.' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    return jsonResponse({
+      data: {
+        course: { ...mockCourseSummary(course, 18 + course.id * 7), lessons: course.lessons },
+        enrollment: mockEnrollmentView(course.id),
+      },
+    });
+  }
+  /* ═══ فاز دو — بند ۳: دوره‌های ثبت‌نام‌شدهٔ قرآن‌آموز ═══ */
+  if (head === 'me' && path[1] === 'enrollments' && path.length === 2) {
+    const rows = [...mockEnrollments.entries()].flatMap(([courseId]) => {
+      const course = MOCK_COURSES.find((row) => row.id === courseId);
+      if (!course) return [];
+      const view = mockEnrollmentView(courseId);
+      const teacher = mockCourseTeacher(course);
+      return [{
+        course: {
+          id: course.id,
+          title: course.title,
+          category: course.category,
+          level: course.level,
+          lessons_count: course.lessons.length,
+          teacher_name: teacher.name,
+          teacher_avatar_url: teacher.avatar_url,
+        },
+        completed_lessons: view?.completed_lessons ?? 0,
+        lessons_count: course.lessons.length,
+        percent: view?.percent ?? 0,
+        completed_at: null,
+      }];
+    });
+    return jsonResponse({ data: { enrollments: rows } });
+  }
+  /* ═══ فاز دو — بند ۳: دوره‌های استاد در پیش‌نمایش (شامل پیش‌نویس‌ها) ═══ */
+  if (head === 't' && path[1] === 'courses' && path.length === 2) {
+    const rows = MOCK_COURSES.map((course) => ({
+      ...mockCourseSummary(course, mockEnrollments.get(course.id)?.ticks.size ?? 0),
+      lessons: course.lessons,
+    }));
+    return jsonResponse({ data: { courses: rows } });
+  }
+  /* ═══ فاز دو — بند ۳: یادگیرندگان دوره از نگاه استاد ═══ */
+  if (head === 't' && path[1] === 'courses' && path.length === 4 && path[3] === 'enrollments') {
+    const courseId = Number(path[2]) || 0;
+    const course = MOCK_COURSES.find((row) => row.id === courseId);
+    const lessonsCount = course?.lessons.length ?? 0;
+    const enrolled = mockEnrollments.get(courseId);
+    const ticked = enrolled ? [...enrolled.ticks] : [1, 2, 3];
+    const percentOf = (ids: number[]) => (lessonsCount ? Math.round((ids.length / lessonsCount) * 100) : 0);
+    return jsonResponse({
+      data: {
+        enrollments: [
+          { id: mockEnrollmentSeq, learner: { id: 1, name: 'عارف رضائی', avatar_url: '' }, completed_lesson_ids: ticked, percent: percentOf(ticked), enrolled_at: enrolled?.enrolled_at ?? '2026-11-20T10:00:00Z' },
+          { id: mockEnrollmentSeq - 1, learner: { id: 2, name: 'سارا محمدی', avatar_url: '' }, completed_lesson_ids: [], percent: 0, enrolled_at: '2026-11-22T16:40:00Z' },
+        ],
+      },
+    });
   }
   /* بند ۷ — دفتر تراکنش‌ها در پیش‌نمایش — نقش‌آگاه (استاد: درآمد/کارمزد/برداشت، قرآن‌آموز: شارژ/پرداخت/بازگشت) */
   if (head === 'wallet' && path[1] === 'transactions' && path.length === 2) {

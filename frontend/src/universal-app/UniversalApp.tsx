@@ -28,6 +28,11 @@ import { SessionDetailScreen } from "./features/session-detail/SessionDetailScre
 import { TeacherDashboardScreen } from "./features/teacher/TeacherDashboardScreen";
 import { TeacherDispatchScreen } from "./features/teacher/TeacherDispatchScreen";
 import { TeacherProfileScreen } from "./features/teacher/TeacherProfileScreen";
+import { PlacementTestScreen } from "./features/learning/PlacementTestScreen";
+import { LearningProfileScreen } from "./features/learning/LearningProfileScreen";
+import { CoursesBrowseScreen } from "./features/courses/CoursesBrowseScreen";
+import { CourseDetailScreen } from "./features/courses/CourseDetailScreen";
+import { TeacherCoursesScreen } from "./features/courses/TeacherCoursesScreen";
 import { AdminDashboardScreen } from "./features/admin/AdminDashboardScreen";
 import { TeacherReviewsScreen } from "./features/teacher/TeacherReviewsScreen";
 import { TeacherServicesScreen } from "./features/teacher/TeacherServicesScreen";
@@ -76,6 +81,10 @@ const routeTitleKeys: Record<AppRouteName, string> = {
   "presence-provider": "dispatch_title",
   challenges: "challenge_title",
   challenge: "challenge_title",
+  placement: "placement_title",
+  learning: "learning_title",
+  courses: "courses_title",
+  course: "course_title",
   "teacher-home": "nav_teacher_home",
   "teacher-requests": "session_accept",
   "teacher-sessions": "nav_sessions",
@@ -88,6 +97,7 @@ const routeTitleKeys: Record<AppRouteName, string> = {
   "teacher-dispatch": "dispatch_title",
   "teacher-ceremony": "dispatch_title",
   "teacher-presence": "dispatch_title",
+  "teacher-courses": "teacher_courses_title",
   "admin-home": "admin_title",
   "not-found": "not_found_title",
 };
@@ -111,6 +121,7 @@ const teacherRoutes = new Set<AppRouteName>([
   "teacher-dispatch",
   "teacher-ceremony",
   "teacher-presence",
+  "teacher-courses",
 ]);
 
 function RoutePlaceholder({
@@ -205,6 +216,14 @@ function UniversalAppShellContent({
     <ChallengeListScreen config={config} />
   ) : route.name === "challenge" ? (
     <ChallengeDetailScreen challengeId={route.params.id ?? ""} config={config} />
+  ) : route.name === "placement" ? (
+    <PlacementTestScreen config={config} />
+  ) : route.name === "learning" ? (
+    <LearningProfileScreen config={config} />
+  ) : route.name === "courses" ? (
+    <CoursesBrowseScreen config={config} />
+  ) : route.name === "course" ? (
+    <CourseDetailScreen courseId={route.params.id ?? ""} config={config} />
   ) : route.name === "teacher-home" ? (
     <TeacherDashboardScreen config={config} />
   ) : route.name === "teacher-requests" ? (
@@ -229,6 +248,8 @@ function UniversalAppShellContent({
     <TeacherDispatchScreen config={config} initialTab="ceremony" />
   ) : route.name === "teacher-presence" ? (
     <TeacherPresenceScreen config={config} />
+  ) : route.name === "teacher-courses" ? (
+    <TeacherCoursesScreen config={config} />
   ) : route.name === "admin-home" ? (
     <AdminDashboardScreen config={config} />
   ) : (

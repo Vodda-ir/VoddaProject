@@ -129,6 +129,10 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 	api.GET("/teachers/:id", publicLimiter.Middleware("teacher-detail"), h.GetTeacher)
 	api.GET("/teachers/:id/work-times", publicLimiter.Middleware("teacher-work-times"), h.TeacherWorkTimes)
 	api.GET("/teachers/:id/availability", publicLimiter.Middleware("teacher-availability"), teacherAvailabilityHandler(h.Session))
+	// بند ۳ — ساختار دوره — فهرست و صفحهٔ عمومی دوره‌های منتشرشده.
+	// صفحهٔ دوره احراز اختیاری دارد تا پیشرفت کاربرِ واردشده هم نشان داده شود.
+	api.GET("/courses", publicLimiter.Middleware("course-list"), h.ListCourses)
+	api.GET("/courses/:id", publicLimiter.Middleware("course-detail"), AuthOptional(tm, operations.Users), h.CourseDetail)
 	blogLimiter := NewRateLimiter(90, time.Minute)
 	api.GET("/blog/posts", blogLimiter.Middleware("blog-list"), h.BlogList)
 	api.GET("/blog/posts/:slug", blogLimiter.Middleware("blog-detail"), h.BlogPostBySlug)
@@ -160,6 +164,16 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 		authed.GET("/me/analytics", h.MeAnalytics)
 		authed.PUT("/me", mutationLimiter.Middleware("profile-update"), ValidateAvatarUpload(5<<20), h.UpdateMe)
 		authed.POST("/me/become-teacher", mutationLimiter.Middleware("become-teacher"), h.BecomeTeacher)
+		// بند ۴ — آزمون تعیین‌سطح و پروفایل یادگیری.
+		authed.GET("/me/placement", h.PlacementStatus)
+		authed.POST("/me/placement", mutationLimiter.Middleware("placement"), h.SubmitPlacement)
+		authed.GET("/me/learning-profile", h.LearningProfile)
+		authed.PUT("/me/learning-profile", mutationLimiter.Middleware("learning-profile"), h.UpdateLearningProfile)
+		// بند ۳ — ثبت‌نام، ترک دوره و پیشرفت از سمت قرآن‌آموز.
+		authed.GET("/me/enrollments", h.MyEnrollments)
+		authed.POST("/courses/:id/enroll", mutationLimiter.Middleware("course-enroll"), h.EnrollCourse)
+		authed.DELETE("/courses/:id/enroll", mutationLimiter.Middleware("course-enroll"), h.LeaveCourse)
+		authed.PUT("/courses/:id/enrollments/progress", mutationLimiter.Middleware("course-progress"), h.ToggleLessonProgress)
 		authed.GET("/notifications", h.Notifications)
 		authed.POST("/notifications/:id/read", mutationLimiter.Middleware("notification-read"), h.ReadNotification)
 		authed.POST("/sessions", financialLimiter.Middleware("financial"), h.Book)
@@ -318,6 +332,17 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 		teacher.POST("/presence-services", mutationLimiter.Middleware("teacher-presence"), h.AddPresenceService)
 		teacher.PUT("/presence-services/:id", mutationLimiter.Middleware("teacher-presence"), h.UpdatePresenceService)
 		teacher.DELETE("/presence-services/:id", mutationLimiter.Middleware("teacher-presence"), h.DeletePresenceService)
+	}
+
+	// بند ۳ — ساختار دوره — مدیریت دوره‌ها فقط از سمت استاد (یا ادمین).
+	tCourses := api.Group("/t/courses")
+	tCourses.Use(AuthRequired(tm, operations.Users), RequireRole(domain.RoleTeacher, domain.RoleAdmin), authedLimiter.Middleware("teacher"))
+	{
+		tCourses.GET("", h.TeacherCourses)
+		tCourses.POST("", mutationLimiter.Middleware("course-write"), h.CreateCourse)
+		tCourses.PUT("/:id", mutationLimiter.Middleware("course-write"), h.UpdateCourse)
+		tCourses.DELETE("/:id", mutationLimiter.Middleware("course-write"), h.DeleteCourse)
+		tCourses.GET("/:id/enrollments", h.CourseEnrollees)
 	}
 
 	api.GET("/settings", h.PublicSettings)

@@ -87,20 +87,31 @@ type User struct {
 
 // Teacher is the professional profile attached to a teacher-role user.
 type Teacher struct {
-	ID        uint     `gorm:"primaryKey" json:"id"`
-	UserID    uint     `gorm:"uniqueIndex" json:"user_id"`
-	Field     string   `gorm:"size:60" json:"field"`
-	Tag       string   `gorm:"size:60" json:"tag"`
-	Level     string   `gorm:"size:30" json:"level"`
-	City      string   `gorm:"size:80;index" json:"city"`
-	Bio       string   `gorm:"size:1000" json:"bio"`
-	Skills    string   `gorm:"size:500" json:"-"`
-	SkillList []string `gorm:"-" json:"skills"`
-	Price30   int64    `json:"price30"`
-	Price60   int64    `json:"price60"`
-	Female    bool     `json:"female"`
-	Verified  bool     `json:"verified"`
-	Available bool     `gorm:"default:true" json:"available"`
+	ID     uint   `gorm:"primaryKey" json:"id"`
+	UserID uint   `gorm:"uniqueIndex" json:"user_id"`
+	Field  string `gorm:"size:60" json:"field"`
+	Tag    string `gorm:"size:60" json:"tag"`
+	Level  string `gorm:"size:30" json:"level"`
+	City   string `gorm:"size:80;index" json:"city"`
+	Bio    string `gorm:"size:1000" json:"bio"`
+	// ── بند ۵ — پروفایل استاد نسخهٔ دو ──
+	// Education/Certificates/Languages به‌صورت CSV ذخیره می‌شوند و با
+	// Normalize به لیست باز می‌گردند (همان الگوی Skills/SkillList).
+	Education       string   `gorm:"size:255;default:''" json:"education"`
+	Certificates    string   `gorm:"size:500;default:''" json:"-"`
+	CertificateList []string `gorm:"-" json:"certificates"`
+	ExperienceYears int      `gorm:"default:0" json:"experience_years"`
+	Languages       string   `gorm:"size:120;default:''" json:"-"`
+	LanguageList    []string `gorm:"-" json:"languages"`
+	IntroVideoURL   string   `gorm:"size:255;default:''" json:"intro_video_url"`
+	TeachingStyle   string   `gorm:"size:500;default:''" json:"teaching_style"`
+	Skills          string   `gorm:"size:500" json:"-"`
+	SkillList       []string `gorm:"-" json:"skills"`
+	Price30         int64    `json:"price30"`
+	Price60         int64    `json:"price60"`
+	Female          bool     `json:"female"`
+	Verified        bool     `json:"verified"`
+	Available       bool     `gorm:"default:true" json:"available"`
 	// InstantEnabled اجازهٔ رزرو فوری (همین لحظه) را می‌دهد؛ وقتی خاموش باشد
 	// درخواست‌های فوری و فراخوان‌های فوری به این استاد نمی‌رسند.
 	InstantEnabled bool `gorm:"default:false" json:"instant_enabled"`
@@ -140,6 +151,19 @@ func (t *Teacher) Normalize() {
 	for _, skill := range strings.Split(t.Skills, ",") {
 		if skill = strings.TrimSpace(skill); skill != "" {
 			t.SkillList = append(t.SkillList, skill)
+		}
+	}
+	// بند ۵ — پروفایل استاد نسخهٔ دو: گواهی‌ها و زبان‌ها هم CSV هستند.
+	t.CertificateList = nil
+	for _, item := range strings.Split(t.Certificates, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			t.CertificateList = append(t.CertificateList, item)
+		}
+	}
+	t.LanguageList = nil
+	for _, item := range strings.Split(t.Languages, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			t.LanguageList = append(t.LanguageList, item)
 		}
 	}
 }

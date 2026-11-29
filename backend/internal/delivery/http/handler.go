@@ -42,6 +42,10 @@ type Handler struct {
 	BBB *usecase.BbbUsecase
 	// Dispute صف اختلاف جلسات (بند ۱۰) — ثبت از سمت طرفین و رسیدگی ادمین.
 	Dispute *usecase.DisputeUsecase
+	// Learning آزمون تعیین‌سطح و پروفایل یادگیری (بند ۴).
+	Learning *usecase.LearningUsecase
+	// Course ساختار دوره، ثبت‌نام و پیشرفت (بند ۳).
+	Course *usecase.CourseUsecase
 	// FrontendBase is the public frontend origin the Google login callback
 	// redirects into (normally FRONTEND_BASE_URL).
 	FrontendBase string
@@ -196,6 +200,13 @@ func (h *Handler) BecomeTeacher(c *gin.Context) {
 		Price30 int64    `json:"price30" binding:"required"`
 		Price60 int64    `json:"price60"`
 		Female  bool     `json:"female"`
+		// ── بند ۵ — پروفایل استاد نسخهٔ دو ──
+		Education       string   `json:"education"`
+		Certificates    []string `json:"certificates"`
+		ExperienceYears int      `json:"experience_years"`
+		Languages       []string `json:"languages"`
+		IntroVideoURL   string   `json:"intro_video_url"`
+		TeachingStyle   string   `json:"teaching_style"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		fail(c, domain.ErrValidation)
@@ -204,7 +215,10 @@ func (h *Handler) BecomeTeacher(c *gin.Context) {
 	t, err := h.User.BecomeTeacher(c, userID(c), usecase.BecomeTeacherInput{
 		Field: in.Field, Tag: in.Tag, Level: in.Level, City: in.City,
 		Bio: in.Bio, Skills: in.Skills, Price30: in.Price30, Price60: in.Price60,
-		Female: in.Female,
+		Female:    in.Female,
+		Education: in.Education, Certificates: in.Certificates,
+		ExperienceYears: in.ExperienceYears, Languages: in.Languages,
+		IntroVideoURL: in.IntroVideoURL, TeachingStyle: in.TeachingStyle,
 	})
 	if err != nil {
 		fail(c, err)
@@ -247,7 +261,13 @@ func (h *Handler) GetTeacher(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	ok(c, gin.H{"teacher": t, "reviews": reviews, "rating_breakdown": breakdown})
+	// بند ۵ — آمار زندهٔ پروفایل استاد: میانگین عوامل، عضویت از و نرخ تکمیل.
+	stats, err := h.Teacher.ProfileStats(c, t)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, gin.H{"teacher": t, "reviews": reviews, "rating_breakdown": breakdown, "stats": stats})
 }
 
 func (h *Handler) TeacherWorkTimes(c *gin.Context) {
@@ -282,6 +302,13 @@ func (h *Handler) UpdateMyTeacher(c *gin.Context) {
 		// کلیدهای سریع داشبورد استاد — جلسهٔ فوری و جلسات رایگان.
 		InstantEnabled *bool `json:"instant_enabled"`
 		FreeEnabled    *bool `json:"free_enabled"`
+		// ── بند ۵ — پروفایل استاد نسخهٔ دو ──
+		Education       string   `json:"education"`
+		Certificates    []string `json:"certificates"`
+		ExperienceYears int      `json:"experience_years"`
+		Languages       []string `json:"languages"`
+		IntroVideoURL   string   `json:"intro_video_url"`
+		TeachingStyle   string   `json:"teaching_style"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		fail(c, domain.ErrValidation)
@@ -291,6 +318,9 @@ func (h *Handler) UpdateMyTeacher(c *gin.Context) {
 		Field: in.Field, Tag: in.Tag, Level: in.Level, City: in.City,
 		Bio: in.Bio, Skills: in.Skills, Price30: in.Price30, Price60: in.Price60,
 		Available: in.Available, InstantEnabled: in.InstantEnabled, FreeEnabled: in.FreeEnabled,
+		Education: in.Education, Certificates: in.Certificates,
+		ExperienceYears: in.ExperienceYears, Languages: in.Languages,
+		IntroVideoURL: in.IntroVideoURL, TeachingStyle: in.TeachingStyle,
 	})
 	if err != nil {
 		fail(c, err)

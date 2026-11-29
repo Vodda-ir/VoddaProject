@@ -27,6 +27,11 @@ export type AppRouteName =
   | "presence-provider"
   | "challenges"
   | "challenge"
+  | "course"
+  | "placement"
+  | "learning"
+  | "courses"
+  | "teacher-courses"
   | "teacher-home"
   | "teacher-requests"
   | "teacher-sessions"
@@ -64,6 +69,9 @@ export const appRoutePaths = {
   "ceremony-new": "/ceremony/new",
   "ceremony-calls": "/ceremony/calls",
   "challenges": "/challenges",
+  placement: "/placement",
+  learning: "/learning",
+  courses: "/courses",
   presence: "/presence",
   "teacher-home": "/t",
   "teacher-requests": "/t/requests",
@@ -77,6 +85,7 @@ export const appRoutePaths = {
   "teacher-dispatch": "/t/dispatch",
   "teacher-ceremony": "/t/ceremony",
   "teacher-presence": "/t/presence",
+  "teacher-courses": "/t/courses",
   "admin-home": "/a",
 } as const;
 
@@ -89,7 +98,8 @@ export type DynamicAppRouteName =
   | "ceremony-call"
   | "ceremony-booking"
   | "presence-provider"
-  | "challenge";
+  | "challenge"
+  | "course";
 
 /** مسیرهای داینامیک: الگوی matching + پیشوند ساخت URL از نام مسیر. */
 const dynamicRoutes: Record<DynamicAppRouteName, { pattern: RegExp; prefix: string }> = {
@@ -101,6 +111,7 @@ const dynamicRoutes: Record<DynamicAppRouteName, { pattern: RegExp; prefix: stri
   "ceremony-booking": { pattern: /^\/ceremony\/bookings\/(?<id>[^/]+)$/, prefix: "/ceremony/bookings" },
   "presence-provider": { pattern: /^\/presence\/(?<id>[^/]+)$/, prefix: "/presence" },
   challenge: { pattern: /^\/challenge\/(?<id>[^/]+)$/, prefix: "/challenge" },
+  course: { pattern: /^\/course\/(?<id>[^/]+)$/, prefix: "/course" },
 };
 
 function isDynamicAppRouteName(name: AppRouteName): name is DynamicAppRouteName {

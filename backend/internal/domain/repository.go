@@ -129,6 +129,26 @@ type SessionRepository interface {
 	// Persisted per-session coordination chat.
 	SessionMessages(ctx context.Context, sessionID uint, limit int) ([]SessionMessage, error)
 	CreateSessionMessage(ctx context.Context, m *SessionMessage) error
+
+	// ── آمار یادگیری و پروفایل عمومی استاد ──
+	// DoneStats شمار و مجموع دقیقه‌های جلسات انجام‌شدهٔ یک قرآن‌آموز را
+	// می‌دهد (بند ۴ — گزارش یادگیری).
+	DoneStats(ctx context.Context, learnerID uint) (done int64, totalMinutes int64, err error)
+	// CompletionStats پایهٔ محاسبهٔ نرخ تکمیل جلسات استاد است (بند ۵):
+	// شمار جلسات انجام‌شده و کل جلسات چرخهٔ فعال (pending/confirmed/done).
+	CompletionStats(ctx context.Context, teacherID uint) (done int64, considered int64, err error)
+}
+
+// LearningRepository داده‌های بند ۴ را نگه می‌دارد: بانک سؤال تعیین‌سطح که
+// با seed پر می‌شود و نیازی به ذخیره‌سازی از سمت اپ ندارد، کارنامهٔ
+// آزمون‌ها و پروفایل یادگیری کاربر.
+type LearningRepository interface {
+	ActiveQuestions(ctx context.Context) ([]PlacementQuestion, error)
+	CreateAttempt(ctx context.Context, a *PlacementAttempt) error
+	LatestAttempt(ctx context.Context, userID uint) (*PlacementAttempt, error)
+	AttemptsHistory(ctx context.Context, userID uint, limit int) ([]PlacementAttempt, error)
+	ProfileByUser(ctx context.Context, userID uint) (*LearnerLearningProfile, error)
+	SaveProfile(ctx context.Context, p *LearnerLearningProfile) error
 }
 
 // ReviewRepository persists ratings.
