@@ -38,4 +38,9 @@ var (
 	ErrChallengeDuplicateVote  = errors.New("you already voted for this submission")
 	ErrChallengeDeadline       = errors.New("challenge deadline has passed")
 	ErrChallengeNoSubmission   = errors.New("submission must include text or audio")
+	// کنترل انتشار محتوا — سطح نمایش اثر و گزارش تخلف.
+	ErrChallengeInvalidVisibility = errors.New("invalid submission visibility value")
+	ErrChallengeReportReason      = errors.New("invalid content report reason")
+	ErrChallengeReportDuplicate   = errors.New("a pending report for this submission already exists")
+	ErrChallengeReportSelf        = errors.New("reporting your own submission is not allowed")
 )

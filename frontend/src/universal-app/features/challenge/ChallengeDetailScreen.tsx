@@ -15,6 +15,7 @@ import {
   ErrorState,
   Icon,
   LoadingState,
+  Sheet,
   colors,
   gradients,
   radii,
@@ -36,12 +37,16 @@ import {
   fetchChallengeDetail,
   fetchResults,
   joinChallenge,
+  reportSubmission,
   submitChallenge,
+  updateSubmissionVisibility,
   voteChallenge,
   type ChallengeDetailData,
   type ChallengeResultsData,
   type RankRowData,
+  type SubmissionReportReason,
   type SubmissionViewData,
+  type SubmissionVisibility,
 } from "./api";
 
 const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
@@ -106,6 +111,250 @@ const liveDot: CSSProperties = {
   background: colors.goldSoft,
 };
 
+/* ── سطح نمایش اثر (عمومی / فقط داوری) — فاز ۰ ── */
+
+/** برچسب وضعیت سطح نمایش — برای ردیف «اثر من» و نشان‌ها. */
+function visibilityStateLabel(visibility: SubmissionVisibility, L: (text: string) => string): string {
+  return visibility === "judges_only" ? L("فقط داوری") : L("انتشار عمومی");
+}
+
+/** نشان فشردهٔ اثر خصوصی — جای متن/پخش‌کنندهٔ اثرِ حذف‌شده (غیرمجاز) می‌نشیند. */
+function RedactedEntryBadge({ compact = false }: { compact?: boolean }) {
+  const { L } = useAppearance();
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 5,
+        width: "fit-content",
+        padding: compact ? "4px 10px" : "7px 12px",
+        borderRadius: radii.pill,
+        background: colors.sand100,
+        border: `1px solid ${colors.sand200}`,
+        color: colors.inkMuted,
+        fontSize: compact ? 10.5 : 11,
+        fontWeight: 800,
+        whiteSpace: "nowrap",
+        minWidth: 0,
+      }}
+    >
+      <Icon name="shield" size={compact ? 11 : 13} />
+      {L("اثر خصوصی — فقط داوری")}
+    </span>
+  );
+}
+
+/** انتخاب‌گر دومرحله‌ای سطح نمایش — در ویرایشگر ارسال و شیت «تغییر سطح نمایش». */
+function VisibilitySelector({
+  value,
+  onChange,
+  disabled = false,
+}: {
+  value: SubmissionVisibility;
+  onChange: (next: SubmissionVisibility) => void;
+  disabled?: boolean;
+}) {
+  const { L } = useAppearance();
+  const options: Array<{ value: SubmissionVisibility; icon: "megaphone" | "shield"; title: string }> = [
+    { value: "public", icon: "megaphone", title: L("انتشار عمومی اثر") },
+    { value: "judges_only", icon: "shield", title: L("فقط داوری و مدیریت") },
+  ];
+  return (
+    <div role="radiogroup" aria-label={L("سطح نمایش اثر")} style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, minWidth: 0 }}>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            disabled={disabled}
+            onClick={() => onChange(option.value)}
+            className="vodda-tappable"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 7,
+              minHeight: 56,
+              padding: "10px 12px",
+              textAlign: "center",
+              borderRadius: 14,
+              border: active ? `1.5px solid ${colors.olive600}` : `1px solid ${colors.sand200}`,
+              background: active ? colors.olive50 : colors.surface,
+              color: active ? colors.olive700 : colors.inkSecondary,
+              fontSize: 11.5,
+              fontWeight: 800,
+              fontFamily: typography.fontFamily,
+              cursor: disabled ? "wait" : "pointer",
+              opacity: disabled ? 0.7 : 1,
+              minWidth: 0,
+            }}
+          >
+            <Icon name={option.icon} size={15} stroke={2} />
+            {option.title}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** شیت گزارش تخلف اثر — علت‌های محدود + یادداشت اختیاری؛ خطا داخل شیت با messageOf. */
+function ReportSheet({
+  open,
+  submission,
+  busy,
+  error,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  submission: SubmissionViewData | null;
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onSubmit: (reason: SubmissionReportReason, note: string) => void;
+}) {
+  const { L, N } = useAppearance();
+  const [reason, setReason] = useState<SubmissionReportReason>("unrelated");
+  const [note, setNote] = useState("");
+
+  // با هر باز شدن، فرم پاک می‌شود تا گزارش قبلی روی گزارش تازه نمی‌ماند
+  useEffect(() => {
+    if (open) {
+      setReason("unrelated");
+      setNote("");
+    }
+  }, [open, submission?.participantId]);
+
+  const reasons: Array<{ value: SubmissionReportReason; label: string }> = [
+    { value: "unrelated", label: L("نامرتبط با موضوع") },
+    { value: "offensive", label: L("توهین یا محتوای نامناسب") },
+    { value: "copyright", label: L("نقض کپی‌رایت") },
+    { value: "privacy", label: L("نقض حریم خصوصی") },
+    { value: "other", label: L("سایر") },
+  ];
+
+  return (
+    <Sheet open={open} title={L("گزارش تخلف")} onClose={onClose}>
+      <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+        {submission ? (
+          <span style={{ fontSize: 12, fontWeight: 700, color: colors.inkSecondary }}>
+            {L("گزارش تخلف اثرِ «{name}»").replace("{name}", N(submission.name))}
+          </span>
+        ) : null}
+
+        <div role="radiogroup" aria-label={L("علت گزارش")} style={{ display: "grid", gap: 8, minWidth: 0 }}>
+          {reasons.map((item) => {
+            const active = item.value === reason;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={busy}
+                onClick={() => setReason(item.value)}
+                className="vodda-tappable"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 9,
+                  width: "100%",
+                  minHeight: 48,
+                  padding: "10px 13px",
+                  textAlign: "start",
+                  borderRadius: 13,
+                  border: active ? `1.5px solid ${colors.olive600}` : `1px solid ${colors.sand200}`,
+                  background: active ? colors.olive50 : colors.surface,
+                  color: active ? colors.olive700 : colors.ink,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  fontFamily: typography.fontFamily,
+                  cursor: busy ? "wait" : "pointer",
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    flex: "0 0 18px",
+                    width: 18,
+                    height: 18,
+                    display: "grid",
+                    placeItems: "center",
+                    borderRadius: "50%",
+                    border: active ? `1.5px solid ${colors.olive600}` : `1px solid ${colors.sand200}`,
+                    background: colors.surface,
+                    color: colors.olive600,
+                  }}
+                >
+                  {active ? <Icon name="check" size={11} stroke={2.6} /> : null}
+                </span>
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <label style={{ display: "grid", gap: 6, fontSize: 11.5, fontWeight: 800, color: colors.ink }}>
+          {L("توضیح (اختیاری)")}
+          <textarea
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            rows={3}
+            maxLength={500}
+            disabled={busy}
+            placeholder={L("اگر نکته‌ای برای داوران دارید، بنویسید…")}
+            style={{
+              minHeight: 74,
+              padding: "10px 12px",
+              border: `1px solid ${colors.sand200}`,
+              borderRadius: 12,
+              background: colors.surface,
+              color: colors.ink,
+              fontFamily: typography.fontFamily,
+              fontSize: 12.5,
+              fontWeight: 600,
+              lineHeight: 1.9,
+              resize: "vertical",
+              outline: "none",
+            }}
+          />
+        </label>
+
+        {error ? (
+          <span
+            role="alert"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "10px 13px",
+              borderRadius: 13,
+              background: colors.dangerBackground,
+              border: "1px solid rgba(166,81,81,.3)",
+              color: colors.danger,
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            <Icon name="info" size={15} />
+            {L(error)}
+          </span>
+        ) : null}
+
+        <Button fullWidth loading={busy} onClick={() => onSubmit(reason, note)}>
+          <Icon name="check" size={15} />
+          {L("ارسال گزارش")}
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
 function ScoreColumn({ label, value, lang, highlight }: { label: string; value: number; lang: "fa" | "en"; highlight?: boolean }) {
   return (
     <span
@@ -133,15 +382,23 @@ function SubmissionRow({
   submission,
   isMine,
   busy,
+  reported,
   onVote,
+  onReport,
 }: {
   submission: SubmissionViewData;
   isMine: boolean;
   busy: boolean;
+  /** گزارش قبلاً توسط من ثبت شده — دکمهٔ گزارش غیرفعال می‌شود (محدودسازی محلی). */
+  reported?: boolean;
   onVote: () => void;
+  /** فقط برای اثر دیگران؛ undefined = دکمهٔ گزارش رندر نمی‌شود. */
+  onReport?: () => void;
 }) {
   const { L, lang, N } = useAppearance();
   const audioSrc = resolveAssetUrl(submission.audioUrl);
+  /* اثر خصوصی برای بینندهٔ غیرمجاز — متن و صوت خالی می‌رسند؛ به‌جایشان نشانِ فشرده */
+  const redacted = submission.visibility === "judges_only" && !submission.text && !submission.audioUrl;
   return (
     <div
       style={{
@@ -217,12 +474,47 @@ function SubmissionRow({
           </button>
         )}
       </div>
-      {submission.text ? (
-        <span style={{ ...clampTwoLines, fontSize: 12, fontWeight: 600, color: colors.inkSecondary, lineHeight: 1.9 }}>
-          {L(submission.text)}
-        </span>
+      {redacted ? (
+        <RedactedEntryBadge />
+      ) : (
+        <>
+          {submission.text ? (
+            <span style={{ ...clampTwoLines, fontSize: 12, fontWeight: 600, color: colors.inkSecondary, lineHeight: 1.9 }}>
+              {L(submission.text)}
+            </span>
+          ) : null}
+          {audioSrc ? <audio controls preload="none" src={audioSrc} style={{ width: "100%", height: 40 }} /> : null}
+        </>
+      )}
+      {!isMine && onReport ? (
+        <div style={{ display: "flex", minWidth: 0 }}>
+          <button
+            type="button"
+            disabled={reported}
+            onClick={onReport}
+            className="vodda-tappable"
+            aria-label={L("گزارش تخلف")}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              minHeight: 44,
+              padding: reported ? "6px 12px" : "6px 0",
+              borderRadius: reported ? radii.pill : 11,
+              border: reported ? `1px solid ${colors.sand200}` : 0,
+              background: "transparent",
+              color: reported ? colors.inkFaint : colors.inkMuted,
+              fontSize: 10.5,
+              fontWeight: 700,
+              fontFamily: typography.fontFamily,
+              cursor: reported ? "default" : "pointer",
+            }}
+          >
+            {reported ? <Icon name="check" size={12} stroke={2.2} /> : null}
+            {reported ? L("گزارش شد") : L("گزارش")}
+          </button>
+        </div>
       ) : null}
-      {audioSrc ? <audio controls preload="none" src={audioSrc} style={{ width: "100%", height: 40 }} /> : null}
     </div>
   );
 }
@@ -265,6 +557,7 @@ function RankingRow({ row }: { row: RankRowData }) {
           {N(row.name)}
           {row.isMe ? <span style={{ color: colors.olive700 }}> — {L("شما")}</span> : null}
         </strong>
+        {row.visibility === "judges_only" ? <RedactedEntryBadge compact /> : null}
         <span style={{ flex: "0 0 auto", fontSize: 11.5, fontWeight: 700, color: colors.inkMuted }}>
           {challengeRankLabel(row.rank, lang, L)}
         </span>
@@ -308,6 +601,17 @@ export function ChallengeDetailScreen({
   const [votingId, setVotingId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  /* فاز ۰ — سطح نمایش اثر (عمومی/فقط داوری) + گزارش تخلف اثر دیگران */
+  const [visibility, setVisibility] = useState<SubmissionVisibility>("public");
+  const [visibilitySheetOpen, setVisibilitySheetOpen] = useState(false);
+  const [visibilityDraft, setVisibilityDraft] = useState<SubmissionVisibility>("public");
+  const [changingVisibility, setChangingVisibility] = useState(false);
+  const [visibilityError, setVisibilityError] = useState<string | null>(null);
+  const [reportTarget, setReportTarget] = useState<SubmissionViewData | null>(null);
+  const [reportedIds, setReportedIds] = useState<ReadonlySet<number>>(new Set());
+  const [reporting, setReporting] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!validId) {
@@ -386,7 +690,8 @@ export function ChallengeDetailScreen({
     setSubmitting(true);
     setActionError(null);
     try {
-      await submitChallenge(runtime, id, { text: text.trim() || undefined, audio: audioFile });
+      // سطح نمایش انتخابی همراه اثر ثبت می‌شود (پیش‌فرض عمومی است و ارسال نمی‌شود)
+      await submitChallenge(runtime, id, { text: text.trim() || undefined, audio: audioFile, visibility });
       showToast(L("ارسال شما در چالش ثبت شد"), "success");
       setText("");
       setAudioFile(null);
@@ -423,6 +728,46 @@ export function ChallengeDetailScreen({
       await load();
     } finally {
       setVotingId(null);
+    }
+  }
+
+  /** تغییر سطح نمایش اثر خودم — تا پایان مهلت ارسال مجاز؛ خطا با messageOf داخل شیت. */
+  async function saveVisibility(next: SubmissionVisibility) {
+    if (!validId || changingVisibility) return;
+    setChangingVisibility(true);
+    setVisibilityError(null);
+    try {
+      const applied = await updateSubmissionVisibility(runtime, id, next);
+      setDetail((current) =>
+        current && current.myParticipant
+          ? { ...current, myParticipant: { ...current.myParticipant, visibility: applied } }
+          : current,
+      );
+      setVisibilitySheetOpen(false);
+      showToast(L("سطح نمایش اثر تغییر کرد."), "success");
+    } catch (cause) {
+      // ۴۰۴/۴۰۰ از نسخه‌های قدیمی بک‌اند — پیام آرام داخل شیت، بدون شکستن صفحه
+      setVisibilityError(messageOf(cause, L("تغییر سطح نمایش انجام نشد.")));
+    } finally {
+      setChangingVisibility(false);
+    }
+  }
+
+  /** ثبت گزارش تخلف اثر دیگران — بعد از موفقیت برای همان شرکت‌کننده غیرفعال می‌شود. */
+  async function submitReport(reason: SubmissionReportReason, note: string) {
+    const target = reportTarget;
+    if (!validId || !target || reporting) return;
+    setReporting(true);
+    setReportError(null);
+    try {
+      await reportSubmission(runtime, id, target.participantId, reason, note);
+      setReportedIds((current) => new Set(current).add(target.participantId));
+      setReportTarget(null);
+      showToast(L("گزارش شما ثبت شد"), "success");
+    } catch (cause) {
+      setReportError(messageOf(cause, L("گزارش تخلف انجام نشد.")));
+    } finally {
+      setReporting(false);
     }
   }
 
@@ -681,24 +1026,73 @@ export function ChallengeDetailScreen({
             ) : null}
           </div>
 
-          {/* ارسال فعلی */}
+          {/* ارسال فعلی + سطح نمایش آن */}
           {myParticipant && (myParticipant.submissionText || myParticipant.submissionAudioUrl) ? (
-            <div style={{ display: "grid", gap: 7, padding: 12, borderRadius: 14, background: colors.olive50, border: `1px solid ${colors.olive100}` }}>
-              <span style={{ fontSize: 11.5, fontWeight: 800, color: colors.olive700, display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <Icon name="checkCircle" size={14} />
-                {L("ارسال شما")}
-                {myParticipant.submittedAt ? (
-                  <span style={{ fontWeight: 600, color: colors.inkMuted }}>· {formatAppDateTime(myParticipant.submittedAt, lang)}</span>
-                ) : null}
-              </span>
-              {myParticipant.submissionText ? (
-                <span style={{ fontSize: 12, fontWeight: 600, color: colors.inkSecondary, lineHeight: 1.9, whiteSpace: "pre-line" }}>
-                  {L(myParticipant.submissionText)}
+            <div style={{ display: "grid", gap: 8 }}>
+              <div style={{ display: "grid", gap: 7, padding: 12, borderRadius: 14, background: colors.olive50, border: `1px solid ${colors.olive100}` }}>
+                <span style={{ fontSize: 11.5, fontWeight: 800, color: colors.olive700, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Icon name="checkCircle" size={14} />
+                  {L("ارسال شما")}
+                  {myParticipant.submittedAt ? (
+                    <span style={{ fontWeight: 600, color: colors.inkMuted }}>· {formatAppDateTime(myParticipant.submittedAt, lang)}</span>
+                  ) : null}
                 </span>
-              ) : null}
-              {resolveAssetUrl(myParticipant.submissionAudioUrl) ? (
-                <audio controls preload="none" src={resolveAssetUrl(myParticipant.submissionAudioUrl)} style={{ width: "100%", height: 40 }} />
-              ) : null}
+                {myParticipant.submissionText ? (
+                  <span style={{ fontSize: 12, fontWeight: 600, color: colors.inkSecondary, lineHeight: 1.9, whiteSpace: "pre-line" }}>
+                    {L(myParticipant.submissionText)}
+                  </span>
+                ) : null}
+                {resolveAssetUrl(myParticipant.submissionAudioUrl) ? (
+                  <audio controls preload="none" src={resolveAssetUrl(myParticipant.submissionAudioUrl)} style={{ width: "100%", height: 40 }} />
+                ) : null}
+              </div>
+              {/* ردیف کوچک سطح نمایش — وضعیت فعلی + دکمهٔ تغییر تا پایان مهلت ارسال */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  flexWrap: "wrap",
+                  padding: "9px 12px",
+                  borderRadius: 13,
+                  border: `1px solid ${colors.sand150}`,
+                  background: colors.surfaceSoft,
+                  minWidth: 0,
+                }}
+              >
+                <Icon name="shield" size={14} style={{ color: colors.olive600 }} />
+                <span style={{ minWidth: 0, flex: "1 1 auto", fontSize: 11.5, fontWeight: 700, color: colors.inkSecondary }}>
+                  {L("سطح نمایش اثر شما: {state}").replace("{state}", visibilityStateLabel(myParticipant.visibility, L))}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVisibilityDraft(myParticipant.visibility);
+                    setVisibilityError(null);
+                    setVisibilitySheetOpen(true);
+                  }}
+                  className="vodda-tappable"
+                  style={{
+                    flex: "0 0 auto",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    minHeight: 44,
+                    padding: "8px 13px",
+                    borderRadius: radii.pill,
+                    border: `1px solid ${colors.olive200}`,
+                    background: colors.surface,
+                    color: colors.olive700,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    fontFamily: typography.fontFamily,
+                    cursor: "pointer",
+                  }}
+                >
+                  <Icon name="refresh" size={13} stroke={2} />
+                  {L("تغییر سطح نمایش")}
+                </button>
+              </div>
             </div>
           ) : null}
 
@@ -795,6 +1189,15 @@ export function ChallengeDetailScreen({
             ) : null}
           </div>
 
+          {/* فاز ۰ — سطح نمایش اثر: انتخاب دوگانه + راهنمای یک‌خطی */}
+          <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
+            <span style={{ fontSize: 11.5, fontWeight: 800, color: colors.ink }}>{L("سطح نمایش اثر")}</span>
+            <VisibilitySelector value={visibility} onChange={setVisibility} disabled={submitting} />
+            <span style={{ fontSize: 10, fontWeight: 600, color: colors.inkMuted, lineHeight: 1.7 }}>
+              {L("به‌صورت پیش‌فرض اثر شما برای همه نمایش داده می‌شود؛ با گزینهٔ دوم اثر فقط برای داوران و مدیریت نمایش داده می‌شود.")}
+            </span>
+          </div>
+
           <Button fullWidth loading={submitting} onClick={() => void submit()}>
             <Icon name="check" size={16} />
             {L("ثبت ارسال")}
@@ -872,7 +1275,12 @@ export function ChallengeDetailScreen({
                   submission={submission}
                   isMine={myParticipant !== null && submission.userId === myParticipant.userId}
                   busy={votingId === submission.participantId}
+                  reported={reportedIds.has(submission.participantId)}
                   onVote={() => void vote(submission.participantId)}
+                  onReport={() => {
+                    setReportError(null);
+                    setReportTarget(submission);
+                  }}
                 />
               ))}
             </div>
@@ -1015,6 +1423,53 @@ export function ChallengeDetailScreen({
       <span style={{ fontSize: 10, fontWeight: 600, color: colors.inkFaint, textAlign: "end" }}>
         {challengeModeLabel(challenge.mode, L)} · #{localizedDigits(challenge.id, lang)}
       </span>
+
+      {/* فاز ۰ — شیت تغییر سطح نمایش اثر (تا پایان مهلت ارسال) */}
+      <Sheet open={visibilitySheetOpen} title={L("سطح نمایش اثر")} onClose={() => setVisibilitySheetOpen(false)}>
+        <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+          <VisibilitySelector value={visibilityDraft} onChange={setVisibilityDraft} disabled={changingVisibility} />
+          <span style={{ fontSize: 10.5, fontWeight: 600, color: colors.inkMuted, lineHeight: 1.7 }}>
+            {L("سطح نمایش فقط تا پایان مهلت ارسال قابل تغییر است.")}
+          </span>
+          {visibilityError ? (
+            <span
+              role="alert"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 13px",
+                borderRadius: 13,
+                background: colors.dangerBackground,
+                border: "1px solid rgba(166,81,81,.3)",
+                color: colors.danger,
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              <Icon name="info" size={15} />
+              {L(visibilityError)}
+            </span>
+          ) : null}
+          <Button fullWidth loading={changingVisibility} onClick={() => void saveVisibility(visibilityDraft)}>
+            <Icon name="check" size={15} />
+            {L("تأیید")}
+          </Button>
+        </div>
+      </Sheet>
+
+      {/* فاز ۰ — شیت گزارش تخلف اثر دیگران */}
+      <ReportSheet
+        open={reportTarget !== null}
+        submission={reportTarget}
+        busy={reporting}
+        error={reportError}
+        onClose={() => {
+          setReportTarget(null);
+          setReportError(null);
+        }}
+        onSubmit={(reason, note) => void submitReport(reason, note)}
+      />
     </section>
   );
 }

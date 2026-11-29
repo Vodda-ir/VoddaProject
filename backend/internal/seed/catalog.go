@@ -19,11 +19,11 @@ import (
 // sciences, kids/adults specializations to competition coaching.
 var officialCatalog = []domain.OfficialService{
 	// ── قرآن‌آموزی پایه ──
-	{ID: 1, Category: "قرآن‌آموزی پایه", Title: "آموزش الفبا و قرآن‌آموزی از پایه", Description: "شروع یادگیری قرآن از صفر مطلق با قاعده نورانی و روش‌های استاندارد الفبای قرآنی", Icon: "book", SortOrder: 1, Active: true},
-	{ID: 2, Category: "قرآن‌آموزی پایه", Title: "روخوانی و درست‌خوانی قرآن کریم", Description: "آموزش خواندن صحیح آیات با رعایت مخارج حروف و قواعد پایه", Icon: "book", SortOrder: 2, Active: true},
-	{ID: 3, Category: "قرآن‌آموزی پایه", Title: "روان‌خوانی و فصالت در تلاوت", Description: "تقویت شیوایی و روانی تلاوت، رفع مکث‌ها و بریده‌بریده‌خوانی", Icon: "quran", SortOrder: 3, Active: true},
-	{ID: 4, Category: "قرآن‌آموزی پایه", Title: "تلاوت و روخوانی قرآن کریم", Description: "جلسات تلاوت و روخوانی قرآن با تصحیح مستمر توسط استاد", Icon: "quran", SortOrder: 4, Active: true},
-	{ID: 5, Category: "قرآن‌آموزی پایه", Title: "آموزش قرآن برای مبتدیان بزرگسال", Description: "برنامه مخصوص بزرگسالانی که در سنین بالاتر شروع به یادگیری قرآن می‌کنند", Icon: "book", SortOrder: 5, Active: true},
+	{ID: 1, Category: "قرآن‌آموزی پایه", Title: "آموزش الفبا و قرآن‌آموزی از پایه", Description: "آموزش الفبای قرآنی از صفر مطلق برای کودکان و تازه‌کارها با قاعده نورانی؛ از شناخت حروف و حرکت‌ها تا خواندن کلمات و آیات کوتاه", Icon: "book", SortOrder: 1, Active: true},
+	{ID: 2, Category: "قرآن‌آموزی پایه", Title: "روخوانی و درست‌خوانی قرآن کریم", Description: "درست‌خوانی آیات برای کسانی که حروف را می‌شناسند؛ تمرکز بر مخارج حروف، صفات و رعایت قواعد پایه تجوید در حین روخوانی", Icon: "book", SortOrder: 2, Active: true},
+	{ID: 3, Category: "قرآن‌آموزی پایه", Title: "روان‌خوانی و فصالت در تلاوت", Description: "پرورش شیوایی و فصالت صدای تلاوت؛ رفع تردید، مکث‌های اضافی و بریده‌بریده‌خوانی تا خوانشی پیوسته و روان شکل بگیرد", Icon: "quran", SortOrder: 3, Active: true},
+	{ID: 4, Category: "قرآن‌آموزی پایه", Title: "تلاوت و روخوانی قرآن کریم", Description: "تمرین عملی تلاوت پیوستهٔ آیات با رعایت هم‌زمان قواعد تجوید؛ اجرای مستمر زیر نظر استاد و تصحیح روخوانی در هر جلسه", Icon: "quran", SortOrder: 4, Active: true},
+	{ID: 5, Category: "قرآن‌آموزی پایه", Title: "آموزش قرآن برای مبتدیان بزرگسال", Description: "کلاس‌های قرآن‌آموزی مخصوص بزرگسالانِ بدون هیچ پیش‌زمینه‌ای؛ با سرعت و شیوهٔ آموزشی متناسب سنین بالا و فضایی بزرگ‌سالانه", Icon: "book", SortOrder: 5, Active: true},
 
 	// ── تجوید و علوم قرائت ──
 	{ID: 6, Category: "تجوید و علوم قرائت", Title: "آموزش تجوید و احکام عملی", Description: "آموزش قواعد تجوید به‌صورت عملی و کاربردی همراه با تمرین", Icon: "book", SortOrder: 6, Active: true},
@@ -39,8 +39,8 @@ var officialCatalog = []domain.OfficialService{
 	{ID: 14, Category: "حفظ قرآن", Title: "حفظ جزء به جزء با مرور منظم", Description: "حفظ جزء به جزء قرآن کریم یکی پس از دیگری همراه با برنامه مرور منظم", Icon: "star", SortOrder: 14, Active: true},
 	{ID: 15, Category: "حفظ قرآن", Title: "مرور و تثبیت محفوظات (مراجعه)", Description: "مرور آیات حفظ‌شده پیشین و تثبیت کامل محفوظات", Icon: "refresh", SortOrder: 15, Active: true},
 	{ID: 16, Category: "حفظ قرآن", Title: "حفظ موضوعی آیات قرآن", Description: "حفظ آیات موضوعی مانند آیات فضایل، دعاها و حکمت‌ها", Icon: "star", SortOrder: 16, Active: true},
-	{ID: 17, Category: "حفظ قرآن", Title: "حفظ قرآن ویژه کودکان و نوجوانان", Description: "حفظ متناسب با سن با شیوه‌های جذاب و انگیزشی", Icon: "sparkle", SortOrder: 17, Active: true},
-	{ID: 18, Category: "حفظ قرآن", Title: "آمادگی آزمون و مسابقات حفظ", Description: "آماده‌سازی تخصصی برای آزمون‌های حفظ و مسابقات قرآنی", Icon: "award", SortOrder: 18, Active: true},
+	{ID: 17, Category: "حفظ قرآن", Title: "حفظ قرآن ویژه کودکان و نوجوانان", Description: "حفظ آیات و سوره‌های قرآن متناسب با سن کودکان و نوجوانان؛ تمرین‌های شاد، مرور هدفمند و روش‌های انگیزشی برای تثبیت مهارت حفظ", Icon: "sparkle", SortOrder: 17, Active: true},
+	{ID: 18, Category: "حفظ قرآن", Title: "آمادگی آزمون و مسابقات حفظ", Description: "آماده‌سازی تخصصی آزمون‌ها و مسابقات رشتهٔ حفظ؛ تثبیت محفوظات، تندخوانی و مرور سریع همراه با شبیه‌سازی شرایط آزمون و داوری", Icon: "award", SortOrder: 18, Active: true},
 
 	// ── صوت و لحن و هنر قرآنی ──
 	{ID: 19, Category: "صوت و لحن و هنر قرآنی", Title: "آموزش صوت و لحن (مبانی و تمهید)", Description: "آشنایی با مبانی صوت، لحن، تمهید و قواعد زیباخوانی", Icon: "mic", SortOrder: 19, Active: true},
@@ -60,15 +60,15 @@ var officialCatalog = []domain.OfficialService{
 	{ID: 31, Category: "مفاهیم، تفسیر و علوم قرآن", Title: "ادعیه و زیارات قرآنی", Description: "آموزش دعاهای قرآنی و زیارات متداول با ادب و شان نزول", Icon: "quran", SortOrder: 31, Active: true},
 
 	// ── آموزش‌های ویژه ──
-	{ID: 32, Category: "آموزش‌های ویژه", Title: "قرآن‌آموزی ویژه کودکان", Description: "کلاس‌های شاد و متناسب با سن کودکان برای علاقه‌مندسازی", Icon: "sparkle", SortOrder: 32, Active: true},
+	{ID: 32, Category: "آموزش‌های ویژه", Title: "قرآن‌آموزی ویژه کودکان", Description: "آموزش پایهٔ قرآن (الفبا و روخوانی) برای کودکان با کلاس‌های شاد و بازی‌محور؛ هدف، علاقه‌مندسازی و آشنایی کودک با قرآن پیش از آغاز حفظ", Icon: "sparkle", SortOrder: 32, Active: true},
 	{ID: 33, Category: "آموزش‌های ویژه", Title: "قرآن‌آموزی ویژه نوجوانان", Description: "برنامه آموزشی متناسب با نیازها و ذائقه نوجوانان", Icon: "users", SortOrder: 33, Active: true},
 	{ID: 34, Category: "آموزش‌های ویژه", Title: "قرآن‌آموزی ویژه بانوان", Description: "جلسات آموزشی متناسب برای خواهران با محیطی امن", Icon: "heart", SortOrder: 34, Active: true},
 	{ID: 35, Category: "آموزش‌های ویژه", Title: "آموزش قرآن به زبان‌های دیگر", Description: "آموزش قرآن به زبان‌های عربی، انگلیسی و اردو برای فارسی‌زبانان و غیرفارسی‌زبانان", Icon: "grid", SortOrder: 35, Active: true},
 	{ID: 36, Category: "آموزش‌های ویژه", Title: "تربیت مدرس و معلم قرآن", Description: "آماده‌سازی مدرسان روخوانی، تجوید و حفظ برای تدریس", Icon: "award", SortOrder: 36, Active: true},
 
 	// ── آمادگی و مشاوره قرآنی ──
-	{ID: 37, Category: "آمادگی و مشاوره قرآنی", Title: "آمادگی مسابقات تلاوت و قرائت", Description: "تمرین هدفمند و آماده‌سازی تخصصی برای مسابقات تلاوت", Icon: "award", SortOrder: 37, Active: true},
-	{ID: 38, Category: "آمادگی و مشاوره قرآنی", Title: "آمادگی مسابقات اذان و صوت و لحن", Description: "تمرین تخصصی برای رشته‌های اذان و صوت و لحن مسابقات", Icon: "award", SortOrder: 38, Active: true},
+	{ID: 37, Category: "آمادگی و مشاوره قرآنی", Title: "آمادگی مسابقات تلاوت و قرائت", Description: "آماده‌سازی تخصصی رشتهٔ تلاوت و قرائت مسابقات؛ انتخاب قطعه، پالایش تجوید و صوت، و تمرین اجرای روان بر اساس آیین‌نامهٔ مسابقات", Icon: "award", SortOrder: 37, Active: true},
+	{ID: 38, Category: "آمادگی و مشاوره قرآنی", Title: "آمادگی مسابقات اذان و صوت و لحن", Description: "آماده‌سازی تخصصی رشته‌های اذان و صوت و لحن مسابقات؛ پرورش قدرت و فصالت صدا، تمهید و اجرای مقامی قطعهٔ مسابقه", Icon: "award", SortOrder: 38, Active: true},
 	{ID: 39, Category: "آمادگی و مشاوره قرآنی", Title: "مشاوره و برنامه‌ریزی مسیر قرآنی", Description: "طراحی مسیر شخصی یادگیری قرآن با ارزیابی نقاط ضعف و قوت", Icon: "list", SortOrder: 39, Active: true},
 	{ID: 40, Category: "آمادگی و مشاوره قرآنی", Title: "ارزیابی و رتبه‌بندی سطح قرآنی", Description: "ارزیابی دقیق سطح فعلی روخوانی، تجوید یا حفظ شما", Icon: "trending", SortOrder: 40, Active: true},
 	// ── خدمات حضوری قرآنی (in-person ceremonies) ──

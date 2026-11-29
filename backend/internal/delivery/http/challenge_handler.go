@@ -1,6 +1,7 @@
 package http
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -29,8 +30,9 @@ func (h *Handler) ChallengeList(c *gin.Context) {
 }
 
 // ChallengeDetail handles GET /challenges/:id — جزئیات چالش برای کاربر جاری.
+// مدیر ادمین محتوای اثرهای judges_only را هم می‌بیند؛ پالایش در usecase انجام می‌شود.
 func (h *Handler) ChallengeDetail(c *gin.Context) {
-	detail, err := h.Challenge.PublicDetail(c.Request.Context(), paramID(c), userID(c))
+	detail, err := h.Challenge.PublicDetail(c.Request.Context(), paramID(c), userID(c), callerRole(c) == domain.RoleAdmin)
 	if err != nil {
 		fail(c, err)
 		return
@@ -39,9 +41,19 @@ func (h *Handler) ChallengeDetail(c *gin.Context) {
 }
 
 // ChallengeJoin handles POST /challenges/:id/join — ثبت‌نام؛ رسیدن به ظرفیت
-// چالش را خودکار آغاز می‌کند و امتیاز اینستاقرآن مشارکت ثبت می‌شود.
+// چالش را خودکار آغاز می‌کند و امتیاز اینستاقرآن مشارکت ثبت می‌شود. بدنهٔ JSON
+// اختیاری است؛ با فیلد visibility سطح نمایش اثر از همان ابتدا تعیین می‌شود
+// (پیش‌فرض public؛ مقدار نامعتبر ۴۰۰ با پیام فارسی می‌دهد).
 func (h *Handler) ChallengeJoin(c *gin.Context) {
-	participant, started, err := h.Challenge.Join(c.Request.Context(), paramID(c), userID(c))
+	var in struct {
+		Visibility string `json:"visibility"`
+	}
+	// نبودِ بدنه یعنی پذیرفتن سطح نمایش پیش‌فرض (public).
+	if err := c.ShouldBindJSON(&in); err != nil && !errors.Is(err, io.EOF) {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	participant, started, err := h.Challenge.Join(c.Request.Context(), paramID(c), userID(c), in.Visibility)
 	if err != nil {
 		fail(c, err)
 		return
@@ -83,6 +95,50 @@ func (h *Handler) ChallengeSubmit(c *gin.Context) {
 		return
 	}
 	ok(c, participant)
+}
+
+// ChallengeSetSubmissionVisibility handles PUT /challenges/:id/submission/visibility
+// — تغییر سطح نمایش اثر توسط خودِ شرکت‌کننده تا پایان پنجرهٔ ارسال اثر
+// (مرحلهٔ ثبت‌نام یا در حال اجرا) با بدنهٔ {"visibility": "public|judges_only"}.
+func (h *Handler) ChallengeSetSubmissionVisibility(c *gin.Context) {
+	var in struct {
+		Visibility string `json:"visibility" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	p, err := h.Challenge.SetMySubmissionVisibility(c.Request.Context(), paramID(c), userID(c), in.Visibility)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, p)
+}
+
+// ChallengeReportSubmission handles POST /challenges/:id/submissions/:pid/report
+// — گزارش تخلف یک اثر توسط کاربر جاری با بدنهٔ {reason, note?}؛ برای هر کاربر
+// روی هر اثر فقط یک گزارشِ در انتظار بررسی می‌ماند.
+func (h *Handler) ChallengeReportSubmission(c *gin.Context) {
+	var in struct {
+		Reason string `json:"reason" binding:"required"`
+		Note   string `json:"note"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	pid, parseErr := parseUintParam(c.Param("pid"))
+	if parseErr != nil {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	report, err := h.Challenge.CreateReport(c.Request.Context(), paramID(c), pid, userID(c), in.Reason, in.Note)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	created(c, report)
 }
 
 // ChallengeVote handles POST /challenges/:id/vote — ثبت رأی مخاطب یا استاد داور.
@@ -291,6 +347,68 @@ func (h *Handler) AdminChallengeSetScore(c *gin.Context) {
 		return
 	}
 	ok(c, p)
+}
+
+// AdminChallengeSetParticipantVisibility handles
+// PUT /admin/challenges/:id/participants/:pid/visibility — تعیین دستوری سطح
+// نمایش یک اثر توسط مدیر ادمین در هر مرحلهٔ چالش (مثلاً judges_only برای اثر متخلف).
+func (h *Handler) AdminChallengeSetParticipantVisibility(c *gin.Context) {
+	var in struct {
+		Visibility string `json:"visibility" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	pid, parseErr := parseUintParam(c.Param("pid"))
+	if parseErr != nil {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	p, err := h.Challenge.AdminSetParticipantVisibility(c.Request.Context(), paramID(c), pid, in.Visibility)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, p)
+}
+
+// AdminContentReports handles GET /admin/content-reports?status=pending
+// — فهرست گزارش‌های تخلف با پالایش وضعیت و صفحه‌بندی limit/offset.
+func (h *Handler) AdminContentReports(c *gin.Context) {
+	rows, total, err := h.Challenge.ListReports(c.Request.Context(),
+		c.Query("status"), queryInt(c, "limit", 50), queryInt(c, "offset", 0))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	okList(c, rows, total)
+}
+
+// AdminResolveContentReport handles POST /admin/content-reports/:id/resolve
+// — رسیدگی به گزارش با بدنهٔ {status: resolved|dismissed, admin_note?, action?}؛
+// action=hide اثرِ گزارش‌شده را دستوری به «فقط داوران» منتقل می‌کند.
+func (h *Handler) AdminResolveContentReport(c *gin.Context) {
+	var in struct {
+		Status    string `json:"status" binding:"required"`
+		AdminNote string `json:"admin_note"`
+		Action    string `json:"action"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	id, parseErr := parseUintParam(c.Param("id"))
+	if parseErr != nil {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	report, err := h.Challenge.ResolveReport(c.Request.Context(), id, in.Status, in.AdminNote, in.Action)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, report)
 }
 
 // AdminChallengeUpload handles POST /admin/challenge-upload — بارگذاری مقطع

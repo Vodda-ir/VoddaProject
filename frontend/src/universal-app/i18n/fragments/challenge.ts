@@ -228,6 +228,40 @@ f["امتیاز باید عددی بین ۰ تا ۱۰۰ باشد."] = "The score
 f["امتیاز ثبت شد."] = "Score saved.";
 f["ثبت امتیاز انجام نشد."] = "Saving the score failed.";
 
+/* ───────────  سطح نمایش اثر (عمومی / فقط داوری)  ─────────── */
+f["سطح نمایش اثر"] = "Submission visibility";
+f["انتشار عمومی اثر"] = "Public submission";
+f["فقط داوری و مدیریت"] = "Judges & admins only";
+f["انتشار عمومی"] = "Public";
+f["فقط داوری"] = "Judges only";
+f["اثر خصوصی — فقط داوری"] = "Private entry — judges only";
+f["به‌صورت پیش‌فرض اثر شما برای همه نمایش داده می‌شود؛ با گزینهٔ دوم اثر فقط برای داوران و مدیریت نمایش داده می‌شود."] =
+  "By default your entry is visible to everyone; the second option shows it only to judges and admins.";
+f["سطح نمایش اثر شما: {state}"] = "Your entry visibility: {state}";
+f["تغییر سطح نمایش"] = "Change visibility";
+f["سطح نمایش اثر تغییر کرد."] = "Submission visibility updated.";
+f["تغییر سطح نمایش انجام نشد."] = "Changing the submission visibility failed.";
+f["سطح نمایش فقط تا پایان مهلت ارسال قابل تغییر است."] =
+  "Visibility can be changed until the submission deadline ends.";
+
+/* ───────────  گزارش تخلف اثر  ─────────── */
+f["گزارش"] = "Report";
+f["گزارش شد"] = "Reported";
+f["گزارش تخلف"] = "Report abuse";
+f["گزارش تخلف اثرِ «{name}»"] = "Report {name}'s entry";
+f["علت گزارش"] = "Report reason";
+f["نامرتبط با موضوع"] = "Unrelated to the topic";
+f["توهین یا محتوای نامناسب"] = "Offensive or inappropriate content";
+f["نقض کپی‌رایت"] = "Copyright violation";
+f["نقض حریم خصوصی"] = "Privacy violation";
+f["سایر"] = "Other";
+f["توضیح (اختیاری)"] = "Note (optional)";
+f["اگر نکته‌ای برای داوران دارید، بنویسید…"] = "Add details for the judges if any…";
+f["ارسال گزارش"] = "Send report";
+f["گزارش شما ثبت شد"] = "Your report was recorded";
+f["گزارش تخلف انجام نشد."] = "Sending the report failed.";
+f["بستن"] = "Close";
+
 /* ───────────  مشترک  ─────────── */
 f["تلاش دوباره"] = "Try again";
 f["تأیید"] = "Confirm";

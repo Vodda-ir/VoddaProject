@@ -224,6 +224,8 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 			challenge.GET("/:id", h.ChallengeDetail)
 			challenge.POST("/:id/join", mutationLimiter.Middleware("challenge-join"), h.ChallengeJoin)
 			challenge.POST("/:id/submission", mutationLimiter.Middleware("challenge-submit"), ValidateChallengeAudioUpload(5<<20), h.ChallengeSubmit)
+			challenge.PUT("/:id/submission/visibility", mutationLimiter.Middleware("challenge-visibility"), h.ChallengeSetSubmissionVisibility)
+			challenge.POST("/:id/submissions/:pid/report", mutationLimiter.Middleware("challenge-report"), h.ChallengeReportSubmission)
 			challenge.POST("/:id/vote", mutationLimiter.Middleware("challenge-vote"), h.ChallengeVote)
 			challenge.GET("/:id/results", h.ChallengeResults)
 		}
@@ -363,6 +365,10 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 		admin.POST("/challenges/:id/judging", mutationLimiter.Middleware("admin-mutation"), h.AdminChallengeJudging)
 		admin.POST("/challenges/:id/publish", mutationLimiter.Middleware("admin-mutation"), h.AdminChallengePublish)
 		admin.PUT("/challenges/:id/participants/:pid/score", mutationLimiter.Middleware("admin-mutation"), h.AdminChallengeSetScore)
+		admin.PUT("/challenges/:id/participants/:pid/visibility", mutationLimiter.Middleware("admin-mutation"), h.AdminChallengeSetParticipantVisibility)
+		// گزارش تخلف آثار چالش — فهرست و رسیدگی فقط با مدیر ادمین.
+		admin.GET("/content-reports", h.AdminContentReports)
+		admin.POST("/content-reports/:id/resolve", mutationLimiter.Middleware("admin-mutation"), h.AdminResolveContentReport)
 		if operations.Support != nil {
 			admin.GET("/support/messages", listSupportMessagesHandler(operations.Support))
 			admin.PATCH("/support/messages/:id/resolve", mutationLimiter.Middleware("admin-mutation"), resolveSupportMessageHandler(operations.Support))

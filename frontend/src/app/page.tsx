@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { UniversalAppHost } from "./app/[[...path]]/universal-app-host";
 import {
   Nav, Hero, VerseOfDayCard, CategoryTiles, FeaturedTeachers, PopularServices,
-  FreeServicesSection, RecommendedTeachers, BanoTeachers,
+  FreeServicesSection, RecommendedTeachers, BanoTeachers, StartPath,
   HowItWorks, WhyVodda, BecomeTeacher, DownloadApp, Footer,
 } from "@/components/web/sections";
 import { MonafesehPromoBanner, InstaQuranPromoBanner } from "@/components/web/promo-banners";
@@ -104,6 +104,9 @@ export default async function Home({
       <BanoTeachers teachers={tier1First} unavailable={unavailable} />
       <FreeServicesSection services={freeCards} />
       <RecommendedTeachers limit={7} />
+      {/* فاز صفر — «مسیر شروع»: بین بخش‌های کشف (دسته‌ها تا پیشنهادی) و «نحوهٔ کار» —
+          دو نیت یادگیری/تدریس + ریل چهارگامی + نوار دسته‌های رسمی → کاتالوگ کامل. */}
+      <StartPath categories={categories} />
       <HowItWorks />
       <WhyVodda />
       <BecomeTeacher />

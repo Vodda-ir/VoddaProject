@@ -18,6 +18,10 @@ export type ChallengeMode = "audio" | "description";
 export type ChallengeStatus = "registration" | "active" | "judging" | "finished" | "canceled";
 export type ParticipantStatus = "joined" | "submitted";
 export type PointLedgerReason = "challenge_join" | "challenge_join_refund" | "challenge_rank" | "admin_grant";
+/** سطح نمایش اثر — عمومی یا فقط داوری (پیش‌فرض: عمومی). */
+export type SubmissionVisibility = "public" | "judges_only";
+/** علت‌های مجاز گزارش تخلف اثر — دقیقاً مطابق قرارداد بک‌اند. */
+export type SubmissionReportReason = "unrelated" | "offensive" | "copyright" | "privacy" | "other";
 
 export type ChallengeData = {
   id: number;
@@ -54,6 +58,8 @@ export type ParticipantData = {
   status: ParticipantStatus;
   submissionText: string;
   submissionAudioUrl: string;
+  /** سطح نمایش اثر — نسخه‌های قدیمی بک‌اند این فیلد را نمی‌فرستند (پیش‌فرض: عمومی). */
+  visibility: SubmissionVisibility;
   submittedAt: string;
   adminScore: number;
   audienceVotes: number;
@@ -75,6 +81,8 @@ export type SubmissionViewData = {
   avatarUrl: string;
   text: string;
   audioUrl: string;
+  /** سطح نمایش اثر — اثرِ خصوصی برای بینندهٔ غیرمجاز متن/صوت خالی دارد. */
+  visibility: SubmissionVisibility;
   audienceVotes: number;
   judgeVotes: number;
   myVote: boolean;
@@ -95,6 +103,7 @@ export type RankRowData = {
   userId: number;
   name: string;
   avatarUrl: string;
+  visibility: SubmissionVisibility;
   audienceVotes: number;
   judgeVotes: number;
   adminScore: number;
@@ -183,6 +192,11 @@ function participantStatusOf(value: unknown): ParticipantStatus {
   return asString(value) === "submitted" ? "submitted" : "joined";
 }
 
+/** پارس متحمل سطح نمایش — هر مقدار ناشناخته/قدیمی به «عمومی» برمی‌گردد. */
+function visibilityOf(value: unknown): SubmissionVisibility {
+  return asString(value) === "judges_only" ? "judges_only" : "public";
+}
+
 export function parseChallenge(row: Record<string, unknown>): ChallengeData | null {
   const id = asInteger(row.id);
   if (id <= 0) return null;
@@ -220,6 +234,7 @@ export function parseParticipant(row: Record<string, unknown>): ParticipantData 
     status: participantStatusOf(row.status),
     submissionText: asString(row.submission_text),
     submissionAudioUrl: asString(row.submission_audio_url),
+    visibility: visibilityOf(row.visibility),
     submittedAt: asString(row.submitted_at),
     adminScore: asInteger(row.admin_score, 0),
     audienceVotes: asInteger(row.audience_votes, 0),
@@ -245,6 +260,7 @@ function parseSubmissionView(row: Record<string, unknown>): SubmissionViewData |
     avatarUrl: asString(row.avatar_url),
     text: asString(row.text),
     audioUrl: asString(row.audio_url),
+    visibility: visibilityOf(row.visibility),
     audienceVotes: asInteger(row.audience_votes, 0),
     judgeVotes: asInteger(row.judge_votes, 0),
     myVote: row.my_vote === true,
@@ -261,6 +277,7 @@ export function parseRankRow(row: Record<string, unknown>): RankRowData | null {
     userId: asInteger(row.user_id, 0),
     name: asString(row.name) || "—",
     avatarUrl: asString(row.avatar_url),
+    visibility: visibilityOf(row.visibility),
     audienceVotes: asInteger(row.audience_votes, 0),
     judgeVotes: asInteger(row.judge_votes, 0),
     adminScore: asInteger(row.admin_score, 0),
@@ -382,20 +399,55 @@ function audioFileName(blob: Blob): string {
   return "audio.webm";
 }
 
-/** ارسال مشارکت — FormData با فیلد اختیاری file و text (حداقل یکی). Content-Type دستی ست نمی‌شود. */
+/** ارسال مشارکت — FormData با فیلد اختیاری file و text (حداقل یکی). Content-Type دستی ست نمی‌شود.
+ * visibility اختیاری است و فقط در انتخاب غیرِ پیش‌فرض ارسال می‌شود تا نسخه‌های قدیمی بک‌اند
+ * (بدون پشتیبانی این فیلد) هیچ‌وقت در ثبت اثر ناکام نمانند. */
 export async function submitChallenge(
   runtime: PlatformRuntime,
   id: number,
-  body: { text?: string; audio?: Blob | null },
+  body: { text?: string; audio?: Blob | null; visibility?: SubmissionVisibility },
 ): Promise<ParticipantData> {
   const form = new FormData();
   const text = (body.text ?? "").trim();
   if (text) form.set("text", text);
   if (body.audio) form.set("file", body.audio, audioFileName(body.audio));
+  if (body.visibility === "judges_only") form.set("visibility", body.visibility);
   const response = await runtime.request<ApiEnvelope>(`/challenges/${id}/submission`, { method: "POST", body: form });
   const participant = parseParticipant(dataOf(response.data));
   if (!participant) throw new Error("پاسخ ثبت مشارکت نامعتبر بود.");
   return participant;
+}
+
+/** تغییر سطح نمایش اثر توسط صاحب اثر — تا پایان مهلت ارسال مجاز است.
+ * نسخه‌های قدیمی بک‌اند ۴۰۴ می‌دهند؛ صفحه با پیام خطای موجود به‌آرامی واکنش می‌دهد. */
+export async function updateSubmissionVisibility(
+  runtime: PlatformRuntime,
+  id: number,
+  visibility: SubmissionVisibility,
+): Promise<SubmissionVisibility> {
+  const response = await runtime.request<ApiEnvelope>(`/challenges/${id}/submission/visibility`, {
+    method: "PUT",
+    body: JSON.stringify({ visibility }),
+  });
+  return visibilityOf(dataOf(response.data).visibility ?? visibility);
+}
+
+/** گزارش تخلف اثرِ دیگران — علت‌های مجاز محدود و دقیقاً مطابق قرارداد بک‌اند است.
+ * note اختیاری است و خالی ارسال نمی‌شود. */
+export async function reportSubmission(
+  runtime: PlatformRuntime,
+  id: number,
+  participantId: number,
+  reason: SubmissionReportReason,
+  note?: string,
+): Promise<void> {
+  const body: Record<string, unknown> = { reason };
+  const trimmedNote = (note ?? "").trim();
+  if (trimmedNote) body.note = trimmedNote;
+  await runtime.request<ApiEnvelope>(`/challenges/${id}/submissions/${participantId}/report`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 }
 
 export async function voteChallenge(runtime: PlatformRuntime, id: number, participantId: number): Promise<boolean> {

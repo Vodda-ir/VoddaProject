@@ -7811,3 +7811,460 @@ a.blog-card:hover .blog-card-action {
   .promo-cta,
   .promo-cta svg { transition: none; }
 }
+
+/* ═══ فاز صفر — «مسیر شروع» (StartPath) — بین کشف و نحوهٔ کار ═══
+   دو نیت یادگیری/تدریس + ریل چهارگامی + نوار دسته‌های رسمی؛ بدون رنگ خارج از پالت برند. */
+.landing-startpath {
+  border-block: 1px solid var(--sand-150);
+  background: linear-gradient(180deg, #fff 0%, #faf8f2 100%);
+}
+
+.lsp-intents {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 16px;
+  margin-top: 38px;
+}
+
+.lsp-intent {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--sand-150);
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 4px 18px rgba(46, 54, 34, .045);
+}
+
+.lsp-intent-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  border-radius: 15px;
+  color: var(--olive-700);
+  background: var(--olive-100);
+}
+
+.lsp-intent-icon.gold {
+  color: #8b681f;
+  background: var(--gold-bg);
+}
+
+.lsp-intent-title {
+  display: block;
+  margin-top: 14px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.lsp-intent-desc {
+  margin: 7px 0 0;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.95;
+}
+
+.lsp-intent-cta {
+  margin-top: 14px;
+  display: flex;
+}
+
+.lsp-intent-cta a {
+  flex: 0 0 auto;
+}
+
+.lsp-steps {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px dashed var(--sand-200);
+  list-style: none;
+}
+
+.lsp-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  min-width: 0;
+}
+
+.lsp-step-num {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--olive-100);
+  border-radius: 999px;
+  color: var(--olive-700);
+  background: var(--olive-50);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* گام چهارم — «پس از جلسه» با ته‌رنگ طلایی جدا از سه گام اصلی */
+.lsp-steps li[data-extra="y"] .lsp-step-num {
+  color: #8b681f;
+  background: var(--gold-bg);
+  border-color: rgba(191, 149, 64, .3);
+}
+
+.lsp-step-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lsp-step-text strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.7;
+}
+
+.lsp-step-text span {
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.lsp-teach-points {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px dashed var(--sand-200);
+  list-style: none;
+}
+
+.lsp-teach-points li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: var(--ink-2s);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.lsp-teach-points svg {
+  flex: 0 0 auto;
+  color: var(--olive-600);
+}
+
+.lsp-teach-points li span {
+  min-width: 0;
+}
+
+.lsp-cats-wrap {
+  margin-top: 26px;
+  padding: 18px;
+  border: 1.5px solid var(--sand-150);
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 4px 18px rgba(46, 54, 34, .045);
+}
+
+.lsp-cats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.lsp-cats-head strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.lsp-cats-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--olive-700);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.lsp-cats-more:hover {
+  color: var(--olive-600);
+}
+
+.lsp-cats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.lsp-cat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--sand-150);
+  border-radius: 15px;
+  background: linear-gradient(150deg, #fbfcf7 0%, #f6f3e9 100%);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color .16s ease, transform .16s ease;
+}
+
+.lsp-cat:hover {
+  border-color: var(--olive-500, #93a172);
+  transform: translateY(-1px);
+}
+
+.lsp-cat img {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.lsp-cat-text {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.lsp-cat-text strong {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.lsp-cat-text small {
+  color: var(--olive-600);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.lsp-cat-arrow {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--olive-600);
+  background: rgba(147, 161, 114, .12);
+}
+
+.lsp-level-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 18px 0 0;
+  padding: 13px 16px;
+  border: 1px solid var(--olive-100);
+  border-radius: 16px;
+  background: var(--olive-50);
+  color: var(--ink-2s);
+  font-size: 12.5px;
+  line-height: 1.95;
+}
+
+.lsp-level-note > svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  color: var(--olive-600);
+}
+
+.lsp-level-note span {
+  min-width: 0;
+}
+
+.lsp-level-note a {
+  color: var(--olive-700);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ═══ فاز صفر — کاتالوگ عمومی (/catalog) ═══ */
+.cat-anchor-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.cat-anchor-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 13px;
+  border: 1px solid var(--sand-150);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink-2s);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+
+.cat-anchor-chip:hover {
+  border-color: var(--olive-500, #93a172);
+  background: var(--olive-50);
+  color: var(--olive-700);
+}
+
+.cat-section {
+  scroll-margin-top: 86px;
+  margin-top: 36px;
+}
+
+.cat-grid {
+  margin-top: 14px;
+}
+
+/* توضیح خدمت — دوخطی بریده‌شده تا گرید هم‌ارتفاع بماند */
+.cat-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.cat-total-line {
+  margin: 44px 0 0;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 2;
+  text-align: center;
+}
+
+/* ═══ فاز صفر — فهرست‌ها و پیوندهای صفحهٔ قوانین انتشار محتوا (/content-policy) ═══ */
+.legal-list {
+  display: grid;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legal-list li {
+  position: relative;
+  padding-inline-start: 18px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  line-height: 2;
+}
+
+.legal-list li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 2px;
+  top: .78em;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--gold);
+  opacity: .8;
+}
+
+.legal-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.legal-links-row a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: 1px solid var(--olive-100);
+  border-radius: 999px;
+  background: var(--olive-50);
+  color: var(--olive-700);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.legal-links-row a:hover {
+  background: var(--olive-100);
+}
+
+/* ─── واکنش‌گرایی مسیر شروع و کاتالوگ ─── */
+@media (max-width: 900px) {
+  .lsp-intents { grid-template-columns: 1fr; }
+  .lsp-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  .lsp-intent { padding: 18px; }
+  .lsp-intent-title { font-size: 16.5px; }
+  .lsp-cats-wrap { padding: 14px; }
+  .lsp-cats { grid-template-columns: 1fr; }
+  .cat-section { margin-top: 30px; }
+}
+
+/* ─── دارک‌مود — مسیر شروع + کاتالوگ + قوانین محتوا ─── */
+@media (prefers-color-scheme: dark) {
+  .landing-startpath {
+    border-color: rgba(214, 220, 196, .14);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .03), rgba(255, 255, 255, .015));
+  }
+  .lsp-intent,
+  .lsp-cats-wrap {
+    background: rgba(255, 255, 255, .04);
+    border-color: rgba(214, 220, 196, .16);
+    box-shadow: none;
+  }
+  .lsp-intent-title,
+  .lsp-step-text strong,
+  .lsp-cat-text strong,
+  .lsp-cats-head strong { color: #e6ebd8; }
+  .lsp-intent-desc,
+  .lsp-step-text span { color: #aab3a0; }
+  .lsp-teach-points li { color: #cfd6bc; }
+  .lsp-cat {
+    background: linear-gradient(150deg, rgba(147, 161, 114, .08), rgba(191, 149, 64, .08));
+    border-color: rgba(214, 220, 196, .14);
+  }
+  .lsp-level-note {
+    background: rgba(147, 161, 114, .08);
+    border-color: rgba(147, 161, 114, .2);
+    color: #cfd6bc;
+  }
+  .lsp-level-note a { color: #e2c98a; }
+  .cat-anchor-chip {
+    background: rgba(255, 255, 255, .05);
+    border-color: rgba(214, 220, 196, .18);
+    color: #cfd6bc;
+  }
+  .cat-anchor-chip:hover {
+    background: rgba(147, 161, 114, .18);
+    color: #e6ebd8;
+  }
+  .cat-desc,
+  .cat-total-line { color: #aab3a0; }
+  .legal-list li { color: #aab3a0; }
+  .legal-links-row a {
+    background: rgba(147, 161, 114, .1);
+    border-color: rgba(147, 161, 114, .22);
+    color: #cfd6bc;
+  }
+}

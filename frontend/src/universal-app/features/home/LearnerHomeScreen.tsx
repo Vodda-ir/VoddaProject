@@ -1467,6 +1467,57 @@ export function LearnerHomeScreen({ config }: LearnerHomeScreenProps) {
         </div>
       </header>
 
+      {/* فاز ۰ — ورودی برجستهٔ «مسیر شروع»: ویزارد سه‌قدمی هدف ← دسته ← موضوع */}
+      <button
+        type="button"
+        onClick={() => navigateAppRoute("start", config)}
+        className="vodda-card vodda-card--interactive vodda-tappable"
+        aria-label={L("شروع یادگیری در ۳ قدم")}
+        style={{
+          width: "100%",
+          display: "flex",
+          alignItems: "center",
+          gap: spacing.md,
+          padding: spacing.lg,
+          textAlign: "right",
+          borderRadius: 22,
+          border: "1px solid rgba(191,149,64,.45)",
+          background: gradients.gold,
+          boxShadow: "0 6px 18px rgba(191,149,64,.16)",
+          color: colors.goldInk,
+          fontFamily: typography.fontFamily,
+          cursor: "pointer",
+          minWidth: 0,
+          animation: "vodda-enter .34s ease-out both",
+        }}
+      >
+        <span
+          aria-hidden="true"
+          style={{
+            flex: "0 0 48px",
+            width: 48,
+            height: 48,
+            display: "grid",
+            placeItems: "center",
+            borderRadius: 15,
+            background: colors.goldBackground,
+            border: "1px solid rgba(191,149,64,.45)",
+            color: colors.goldDark,
+          }}
+        >
+          <Icon name="sparkle" size={24} />
+        </span>
+        <span style={{ minWidth: 0, flex: 1, display: "grid", gap: 3 }}>
+          <strong style={{ fontSize: 14.5, fontWeight: 900, color: colors.goldInk }}>
+            {L("شروع یادگیری در ۳ قدم")}
+          </strong>
+          <span style={{ ...typography.caption, color: colors.inkMuted }}>
+            {L("سه قدم تا استادِ درست — هدف، دسته و موضوع خود را انتخاب کنید.")}
+          </span>
+        </span>
+        <Icon name="chevronL" size={18} stroke={1.8} style={{ color: colors.goldInk }} />
+      </button>
+
       {/* ۱.۱۲.۰ — بنر تبلیغاتی «منافسه» بالای خانه — کلیک به monafeseh.ir (هم‌تراز وب) */}
       <PromoBannerMonafeseh wide={wide} />
 

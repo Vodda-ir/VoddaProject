@@ -102,11 +102,12 @@ func Migrate(db *gorm.DB) error {
 		&domain.CeremonyOffer{},
 		&domain.CeremonyBooking{},
 		&domain.PresenceService{},
-		// چالش‌های قرآنی + امتیاز اینستاقرآن.
+		// چالش‌های قرآنی + امتیاز اینستاقرآن + گزارش تخلف آثار.
 		&domain.Challenge{},
 		&domain.ChallengeParticipant{},
 		&domain.ChallengeVote{},
 		&domain.PointBalance{},
 		&domain.PointLedger{},
+		&domain.ContentReport{},
 	)
 }

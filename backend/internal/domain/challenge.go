@@ -47,6 +47,24 @@ const (
 	ChallengeSubmitted ParticipantStatus = "submitted"
 )
 
+// سطح نمایش اثر شرکت‌کننده (ستون visibility).
+//
+//	public      — اثر در نمایشگاه آثار (پس از اعلان نتایج) برای همه نمایش داده می‌شود
+//	judges_only — محتوای اثر فقط برای مالک، مدیر ادمین و داوران همان چالش نمایش داده می‌شود
+//
+// در مرحلهٔ رأی‌گیری (judging) این سطح نادیده گرفته می‌شود؛ رأی‌دهندگان باید
+// محتوای اثر را ببینند تا بتوانند قضاوت کنند (نگاه کنید به redactSubmission
+// در لایهٔ usecase).
+const (
+	SubmissionVisibilityPublic     = "public"
+	SubmissionVisibilityJudgesOnly = "judges_only"
+)
+
+// ValidSubmissionVisibility اعتبار مقدار سطح نمایش اثر را بررسی می‌کند.
+func ValidSubmissionVisibility(v string) bool {
+	return v == SubmissionVisibilityPublic || v == SubmissionVisibilityJudgesOnly
+}
+
 // دلایل ثبت امتیاز در دفتر اینستاقرآن (PointLedger.reason).
 const (
 	PointReasonChallengeJoin       = "challenge_join"
@@ -113,13 +131,16 @@ type Challenge struct {
 
 // ChallengeParticipant یک شرکت‌کنندهٔ چالش و اثر ثبت‌شدهٔ او.
 type ChallengeParticipant struct {
-	ID                 uint              `gorm:"primaryKey" json:"id"`
-	ChallengeID        uint              `gorm:"uniqueIndex:idx_challenge_participant_unique;index" json:"challenge_id"`
-	UserID             uint              `gorm:"uniqueIndex:idx_challenge_participant_unique;index" json:"user_id"`
-	Status             ParticipantStatus `gorm:"size:16;default:joined" json:"status"`
-	SubmissionText     string            `gorm:"size:2000;default:''" json:"submission_text"`
-	SubmissionAudioURL string            `gorm:"size:255;default:''" json:"submission_audio_url"`
-	SubmittedAt        *time.Time        `json:"submitted_at,omitempty"`
+	ID          uint              `gorm:"primaryKey" json:"id"`
+	ChallengeID uint              `gorm:"uniqueIndex:idx_challenge_participant_unique;index" json:"challenge_id"`
+	UserID      uint              `gorm:"uniqueIndex:idx_challenge_participant_unique;index" json:"user_id"`
+	Status      ParticipantStatus `gorm:"size:16;default:joined" json:"status"`
+	// Visibility سطح نمایش اثر (public یا judges_only). مالک تا پایان پنجرهٔ
+	// ارسال اثر می‌تواند آن را تغییر دهد؛ مدیر ادمین در هر مرحله دستوری تعیین می‌کند.
+	Visibility         string     `gorm:"size:16;default:'public';index" json:"visibility"`
+	SubmissionText     string     `gorm:"size:2000;default:''" json:"submission_text"`
+	SubmissionAudioURL string     `gorm:"size:255;default:''" json:"submission_audio_url"`
+	SubmittedAt        *time.Time `json:"submitted_at,omitempty"`
 	// AdminScore نظر مستقیم مدیریت ادمین (۰ تا ۱۰۰) — منبع سوم امتیازدهی.
 	AdminScore int `gorm:"default:0" json:"admin_score"`
 	// مقادیر نهایی هنگام اعلان نتایج ثبت می‌شوند (کارنامهٔ همیشه‌در دسترس).
@@ -135,6 +156,57 @@ type ChallengeParticipant struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 
 	User *User `gorm:"foreignKey:UserID" json:"user,omitempty"`
+}
+
+// دلایل پذیرفته‌شده برای گزارش تخلف (ستون reason).
+const (
+	ReportReasonUnrelated = "unrelated" // اثر نامرتبط با موضوع چالش
+	ReportReasonOffensive = "offensive" // توهین یا محتوای نامناسب
+	ReportReasonCopyright = "copyright" // نقض حقوق اجرا یا تألیف دیگران
+	ReportReasonPrivacy   = "privacy"   // نقض حریم خصوصی افراد
+	ReportReasonOther     = "other"     // سایر موارد
+)
+
+// وضعیت بررسی گزارش تخلف (ستون status).
+const (
+	ReportStatusPending   = "pending"   // در انتظار رسیدگی مدیر
+	ReportStatusResolved  = "resolved"  // تأیید شد و اقدام لازم انجام شد
+	ReportStatusDismissed = "dismissed" // بررسی شد و تخلفی احراز نشد
+)
+
+// ValidReportReason اعتبار دلیل گزارش را بررسی می‌کند.
+func ValidReportReason(reason string) bool {
+	switch reason {
+	case ReportReasonUnrelated, ReportReasonOffensive, ReportReasonCopyright,
+		ReportReasonPrivacy, ReportReasonOther:
+		return true
+	}
+	return false
+}
+
+// ValidReportStatus اعتبار وضعیت گزارش را بررسی می‌کند.
+func ValidReportStatus(status string) bool {
+	switch status {
+	case ReportStatusPending, ReportStatusResolved, ReportStatusDismissed:
+		return true
+	}
+	return false
+}
+
+// ContentReport گزارش تخلف یک اثر چالش (گزارش تخلف) توسط کاربران؛
+// رسیدگی و تعیین سرنوشت آن فقط با مدیر ادمین است.
+type ContentReport struct {
+	ID            uint      `gorm:"primaryKey" json:"id"`
+	ChallengeID   uint      `gorm:"index" json:"challenge_id"`
+	ParticipantID uint      `gorm:"index" json:"participant_id"`
+	ReporterID    uint      `gorm:"index" json:"reporter_id"`
+	Reason        string    `gorm:"size:30" json:"reason"`
+	Note          string    `gorm:"size:300;default:''" json:"note"`
+	Status        string    `gorm:"size:16;default:'pending';index" json:"status"`
+	AdminNote     string    `gorm:"size:300;default:''" json:"admin_note"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+	Reporter      *User     `gorm:"foreignKey:ReporterID" json:"reporter,omitempty"`
 }
 
 // ChallengeVote یک رأی در مرحلهٔ داوری. نقش رأی‌دهنده هنگام رأی ثبت می‌شود:
@@ -196,8 +268,9 @@ type ChallengeRepository interface {
 	PurgeParticipants(ctx context.Context, challengeID uint) error
 
 	// JoinChallenge با یک تراکنش: عضویت یگانه، سقف ظرفیت و آغاز خودکار
-	// چالش هنگام تکمیل ظرفیت. مقدار started فقط برای اعلان است.
-	JoinChallenge(ctx context.Context, challengeID, userID uint, now time.Time) (ch *Challenge, participant *ChallengeParticipant, started bool, err error)
+	// چالش هنگام تکمیل ظرفیت. مقدار started فقط برای اعلان است؛ visibility
+	// سطح نمایش اثر شرکت‌کننده را هنگام ثبت‌نام تعیین می‌کند (خالی = public).
+	JoinChallenge(ctx context.Context, challengeID, userID uint, visibility string, now time.Time) (ch *Challenge, participant *ChallengeParticipant, started bool, err error)
 
 	ParticipantCount(ctx context.Context, challengeID uint) (int64, error)
 	Participants(ctx context.Context, challengeID uint) ([]ChallengeParticipant, error)
@@ -209,6 +282,19 @@ type ChallengeRepository interface {
 	AddVote(ctx context.Context, v *ChallengeVote) error
 	VoteCounts(ctx context.Context, challengeID uint) ([]ChallengeVoteCount, error)
 	MyVotes(ctx context.Context, challengeID, voterID uint) ([]uint, error)
+
+	// IsJudgeOfChallenge مشخص می‌کند کاربر با یک رأی داوریِ ثبت‌شده، داور این
+	// چالش هست یا نه — ملاکِ مجاز دیدن اثرهای judges_only پس از اعلان نتایج.
+	IsJudgeOfChallenge(ctx context.Context, challengeID, userID uint) (bool, error)
+
+	// ── گزارش تخلف آثار ──
+	CreateReport(ctx context.Context, r *ContentReport) error
+	ReportByID(ctx context.Context, id uint) (*ContentReport, error)
+	// PendingReportFor آخرین گزارشِ در انتظار بررسیِ یک گزارش‌دهنده برای یک اثر —
+	// نبودِ آن یعنی گزارش تکراری نیست.
+	PendingReportFor(ctx context.Context, reporterID, participantID uint) (*ContentReport, error)
+	ListReports(ctx context.Context, status string, limit, offset int) ([]ContentReport, int64, error)
+	UpdateReport(ctx context.Context, r *ContentReport) error
 }
 
 // PointRepository دفتر امتیاز اینستاقرآن.

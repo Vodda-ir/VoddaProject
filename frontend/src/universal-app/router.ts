@@ -6,6 +6,7 @@ export type AppRouteName =
   | "home"
   | "login"
   | "search"
+  | "start"
   | "category"
   | "service"
   | "teacher"
@@ -51,6 +52,7 @@ export const appRoutePaths = {
   home: "/",
   login: "/login",
   search: "/search",
+  start: "/start",
   category: "/category",
   sessions: "/sessions",
   wallet: "/wallet",

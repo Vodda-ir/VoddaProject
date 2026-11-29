@@ -84,6 +84,14 @@ func fail(c *gin.Context, err error) {
 		status, msg = http.StatusConflict, "مهلت این مرحله به پایان رسیده است"
 	case errors.Is(err, domain.ErrChallengeNoSubmission):
 		status, msg = http.StatusBadRequest, "برای ارسال اثر، متن یا فایل صوتی لازم است"
+	case errors.Is(err, domain.ErrChallengeInvalidVisibility):
+		status, msg = http.StatusBadRequest, "سطح نمایش اثر نامعتبر است؛ فقط public یا judges_only پذیرفته می‌شود"
+	case errors.Is(err, domain.ErrChallengeReportReason):
+		status, msg = http.StatusBadRequest, "دلیل گزارش تخلف نامعتبر است"
+	case errors.Is(err, domain.ErrChallengeReportDuplicate):
+		status, msg = http.StatusConflict, "شما قبلاً این اثر را گزارش کرده‌اید و گزارش شما در انتظار بررسی است"
+	case errors.Is(err, domain.ErrChallengeReportSelf):
+		status, msg = http.StatusBadRequest, "نمی‌توانید اثر خودتان را گزارش دهید"
 	}
 	c.AbortWithStatusJSON(status, gin.H{"error": msg})
 }

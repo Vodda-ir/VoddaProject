@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { UniversalAppConfig } from "../../config";
 import { usePlatform } from "../../platform/context";
-import { navigateApp } from "../../router";
+import { navigateApp, navigateAppRoute } from "../../router";
 import {
   Button,
   Card,
@@ -12,6 +12,7 @@ import {
   IconBadge,
   LoadingState,
   colors,
+  radii,
   spacing,
   typography,
 } from "../../ui";
@@ -52,6 +53,12 @@ export function CategoryScreen({ config }: CategoryScreenProps) {
     return new URLSearchParams(window.location.search).get("name")?.trim() ?? "";
   }, []);
 
+  /* فاز ۰ — لینک عمیق ویزارد «مسیر شروع»: پارامتر topic، پیش‌انتخاب زیردسته */
+  const deepTopicParam = useMemo(() => {
+    if (typeof window === "undefined") return "";
+    return new URLSearchParams(window.location.search).get("topic")?.trim() ?? "";
+  }, []);
+
   const [categories, setCategories] = useState<CatalogCategory[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,8 +75,17 @@ export function CategoryScreen({ config }: CategoryScreenProps) {
     Promise.all([getCatalog(runtime), getAllTeachersCached(runtime)])
       .then(([rows, teacherRows]) => {
         if (!active) return;
-        setCategories(groupCatalog(rows as CatalogRow[]));
+        const grouped = groupCatalog(rows as CatalogRow[]);
+        setCategories(grouped);
         setTeachers(teacherRows.filter((teacher) => teacher.id > 0));
+        /* فاز ۰ — پیش‌انتخاب زیردسته از پارامتر topic (ورود از ویزارد مسیر شروع) */
+        const deepTopicId = Number.parseInt(deepTopicParam, 10);
+        if (Number.isFinite(deepTopicId) && deepTopicId > 0) {
+          const target = categoryOf(grouped, categoryName);
+          if (target && target.topics.some((topic) => topic.id === deepTopicId)) {
+            setActiveTopicId(deepTopicId);
+          }
+        }
       })
       .catch((reason: unknown) => {
         if (!active) return;
@@ -81,7 +97,7 @@ export function CategoryScreen({ config }: CategoryScreenProps) {
     return () => {
       active = false;
     };
-  }, [runtime, reloadKey]);
+  }, [runtime, reloadKey, categoryName, deepTopicParam]);
 
   const category = useMemo(() => categoryOf(categories, categoryName), [categories, categoryName]);
   const categoryTeachers = useMemo(
@@ -185,6 +201,33 @@ export function CategoryScreen({ config }: CategoryScreenProps) {
             </span>
           </div>
         </div>
+        {/* فاز ۰ — ورودی «راهنمای شروع» در سربرگ دسته‌ها — ویزارد سه‌قدمی هدف ← دسته ← موضوع */}
+        <button
+          type="button"
+          onClick={() => navigateAppRoute("start", config)}
+          className="vodda-tappable"
+          aria-label={L("راهنمای شروع")}
+          style={{
+            justifySelf: "start",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            minHeight: 44,
+            padding: "8px 13px",
+            borderRadius: radii.pill,
+            border: `1px solid ${colors.goldSoft}`,
+            background: colors.goldBackground,
+            color: colors.goldDark,
+            fontSize: 11.5,
+            fontWeight: 800,
+            fontFamily: typography.fontFamily,
+            cursor: "pointer",
+          }}
+        >
+          <Icon name="sparkle" size={14} />
+          {L("راهنمای شروع")}
+          <Icon name="chevronL" size={13} stroke={2.2} />
+        </button>
       </header>
 
       {/* ۰.۸.۰ — شبکهٔ نئونی زیردسته‌ها — همان زبان کادر نخست؛ خطوط افقی/عمودی نئونی میان سلول‌ها.

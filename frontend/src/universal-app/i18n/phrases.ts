@@ -16,6 +16,7 @@ import areaParityC from "./fragments/parity-c";
 import areaParityD from "./fragments/parity-d";
 import areaSearchTeachers from "./fragments/search-teachers";
 import areaSessionsBooking from "./fragments/sessions-booking";
+import areaStart from "./fragments/start";
 import areaTeacherPanel from "./fragments/teacher-panel";
 import areaWalletMisc from "./fragments/wallet-misc";
 import { hasPersianScript, localizeCityName, transliterateFa } from "./transliterate";
@@ -30,6 +31,7 @@ const fragments: Array<Record<string, string>> = [
   areaParityD,
   areaSearchTeachers,
   areaSessionsBooking,
+  areaStart,
   areaTeacherPanel,
   areaWalletMisc,
   // چالش‌های قرآنی — آخرین فرگمنت تا معادل‌های حوزهٔ چالش در تداخل‌ها اولویت دارند

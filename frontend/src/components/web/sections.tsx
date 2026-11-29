@@ -18,6 +18,7 @@ import {
   type CategoryTile,
   type FreeServiceCard,
   type PopularServiceCard,
+  serviceImageKey,
   serviceImageSrc,
 } from '@/lib/home/discover';
 import { verseOfDay } from '@/lib/verses';
@@ -600,6 +601,109 @@ export function Categories({ categories = [] as CatalogCategory[] }: { categorie
   );
 }
 
+/* ═════════ فاز صفر — «مسیر شروع» (وب) ═════════
+ * دو نیت روشن (یادگیری / تدریس) + ریل چهارگامی مسیر یادگیری + نوار دسته‌های رسمی.
+ * بخش سبک سرور-رندر؛ بدون منطق کلاینت. کاتالوگ و ارزیابی سطح، خروجی‌های این بخش هستند. */
+export function StartPath({ categories = [] as CatalogCategory[] }: { categories?: CatalogCategory[] }) {
+  const learnSteps = [
+    { title: 'هدف و سطح را مشخص کنید', desc: 'بخوانید، حفظ کنید یا روخوانی را تقویت کنید؛ اگر در انتخاب تردید دارید، ارزیابی رسمی سطح، نقطهٔ شروع را روشن می‌کند.' },
+    { title: 'خدمت رسمی را از کاتالوگ انتخاب کنید', desc: 'همهٔ عنوان‌های وُدّا رسمی و بررسی‌شده‌اند؛ فقط موضوع موردنظرتان را انتخاب کنید.' },
+    { title: 'استاد را برگزینید و اولین جلسه را رزرو کنید', desc: 'پروفایل، تعرفه و زمان‌های آزاد استاد را ببینید و جلسه را رزرو کنید.' },
+    { title: 'پیشرفت را با چالش‌ها و امتیازها دنبال کنید', desc: 'با چالش‌های اینستاقرآن و امتیازهای مسیر، ادامهٔ راه انگیزه‌دار می‌شود.' },
+  ];
+
+  const teachPoints = [
+    'انتشار پروفایل پس از تأیید مدیر',
+    'تعریف خدمات، تعرفه و برنامهٔ کاری آزاد',
+    'پیگیری جلسات، امتیاز و درآمد در پنل استاد',
+  ];
+
+  /* شش دستهٔ رسمی صفحهٔ نخست — هر خانه به کاتالوگ کامل می‌رود. */
+  const catTiles = categories.slice(0, 6);
+
+  return (
+    <section className="landing-section landing-startpath" aria-label="مسیر شروع">
+      <div className="public-container">
+        <SectionTitle
+          kicker="مسیر شروع"
+          title="سه قدم تا نخستین جلسهٔ قرآنی"
+          sub="از مشخص‌کردن هدف تا انتخاب خدمت رسمی، رزرو استاد و پیگیری پیشرفت — مسیر وُدّا کوتاه و روشن طراحی شده است."
+        />
+
+        <div className="lsp-intents">
+          <article className="lsp-intent">
+            <span className="lsp-intent-icon"><Icon name="quran" size={22} /></span>
+            <strong className="lsp-intent-title">می‌خواهم قرآن یاد بگیرم</strong>
+            <p className="lsp-intent-desc">خدمت رسمی را انتخاب کنید، استاد مناسب را بیابید و اولین جلسه را رزرو کنید؛ مسیر، قدم‌به‌قدم روشن است.</p>
+            <div className="lsp-intent-cta">
+              <WebBtn href="/catalog" icon="arrowL">شروع یادگیری</WebBtn>
+            </div>
+            <ol className="lsp-steps">
+              {learnSteps.map((step, index) => (
+                <li key={step.title} data-extra={index === learnSteps.length - 1 ? 'y' : undefined}>
+                  <span className="lsp-step-num">{toFaDigits(index + 1)}</span>
+                  <span className="lsp-step-text">
+                    <strong>{step.title}</strong>
+                    <span>{step.desc}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </article>
+
+          <article className="lsp-intent lsp-intent-teach">
+            <span className="lsp-intent-icon gold"><Icon name="award" size={22} /></span>
+            <strong className="lsp-intent-title">می‌خواهم تدریس کنم</strong>
+            <p className="lsp-intent-desc">پروفایل حرفه‌ای بسازید، خدمات و تعرفه را خودتان تعیین کنید و درخواست‌های جلسه را در یک فضای یکپارچه پیگیری کنید.</p>
+            <div className="lsp-intent-cta">
+              <WebBtn href="/panel/teacher/register" variant="ghost" icon="arrowL">ثبت‌نام استاد</WebBtn>
+            </div>
+            <ul className="lsp-teach-points">
+              {teachPoints.map((point) => (
+                <li key={point}>
+                  <Icon name="checkCircle" size={15} />
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
+        </div>
+
+        {catTiles.length > 0 ? (
+          <div className="lsp-cats-wrap">
+            <div className="lsp-cats-head">
+              <strong>دسته‌های رسمی مسیرها</strong>
+              <Link href="/catalog" className="lsp-cats-more">همهٔ خدمات<Icon name="arrowL" size={13} /></Link>
+            </div>
+            <div className="lsp-cats">
+              {catTiles.map((group) => (
+                <Link key={group.category} href="/catalog" className="lsp-cat" aria-label={`همهٔ خدمات دستهٔ ${group.category}`}>
+                  {/* تصویر موضوعی دسته ≤۴۰px — همان تصویرسازی باندل‌شدهٔ کاتالوگ */}
+                  <img src={serviceImageSrc(serviceImageKey(group.category))} alt="" width={40} height={40} loading="lazy" />
+                  <span className="lsp-cat-text">
+                    <strong>{group.category}</strong>
+                    <small>{formatFaNumber(group.topics.length)} خدمت رسمی</small>
+                  </span>
+                  <span className="lsp-cat-arrow" aria-hidden="true"><Icon name="chevronL" size={13} /></span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <p className="lsp-level-note">
+          <Icon name="sparkle" size={16} />
+          <span>
+            نقطهٔ شروع خود را نمی‌دانید؟ با خدمت «
+            <Link href="/services/40/teachers">ارزیابی و رتبه‌بندی سطح قرآنی</Link>
+            » سطح فعلی‌تان را بسنجید و مطمئن‌تر مسیر را آغاز کنید.
+          </span>
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export function HowItWorks() {
   const steps = [
     ['search' as const, 'استاد را بیابید', 'نام، تخصص، شهر یا جنسیت استاد را جستجو و پروفایل منتشرشده را بررسی کنید.'],
@@ -1103,6 +1207,7 @@ export function Footer() {
   const productLinks = [
     ['فراخوان اساتید', '/app/dispatch'],
     ['جستجوی استاد', '/search'],
+    ['همهٔ خدمات', '/catalog'],
     ['اپ وُدّا', '/app'],
     ['استاد شوید', '/panel/teacher/register'],
     ['ورود', '/panel/login'],
@@ -1116,6 +1221,7 @@ export function Footer() {
   const legalLinks = [
     ['قوانین استفاده', '/terms'],
     ['حریم خصوصی', '/privacy'],
+    ['قوانین انتشار محتوا', '/content-policy'],
   ];
 
   return (

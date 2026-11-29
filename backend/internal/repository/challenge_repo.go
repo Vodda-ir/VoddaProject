@@ -110,7 +110,7 @@ func (r *challengeRepo) CountByStatus(ctx context.Context) (map[domain.Challenge
 // JoinChallenge با یک تراکنش: عضویت یگانه، سقف ظرفیت و آغاز خودکار چالش
 // هنگام تکمیل ظرفیت. اگر عضویت باعث گذر از ظرفیت شود (مسابقهٔ آخرین صندلی)،
 // درجِ خود تراکنش پس گرفته می‌شود تا ظرفیت هرگز سوراخ نشود.
-func (r *challengeRepo) JoinChallenge(ctx context.Context, challengeID, userID uint, now time.Time) (*domain.Challenge, *domain.ChallengeParticipant, bool, error) {
+func (r *challengeRepo) JoinChallenge(ctx context.Context, challengeID, userID uint, visibility string, now time.Time) (*domain.Challenge, *domain.ChallengeParticipant, bool, error) {
 	var joined *domain.Challenge
 	var participant *domain.ChallengeParticipant
 	started := false
@@ -137,7 +137,10 @@ func (r *challengeRepo) JoinChallenge(ctx context.Context, challengeID, userID u
 		if int(count) >= ch.Capacity {
 			return domain.ErrChallengeCapacity
 		}
-		p := &domain.ChallengeParticipant{ChallengeID: challengeID, UserID: userID, Status: domain.ChallengeJoined}
+		if visibility == "" {
+			visibility = domain.SubmissionVisibilityPublic
+		}
+		p := &domain.ChallengeParticipant{ChallengeID: challengeID, UserID: userID, Status: domain.ChallengeJoined, Visibility: visibility}
 		if err := tx.Create(p).Error; err != nil {
 			return err
 		}
@@ -253,6 +256,68 @@ func (r *challengeRepo) MyVotes(ctx context.Context, challengeID, voterID uint) 
 		Where("challenge_id = ? AND voter_id = ?", challengeID, voterID).
 		Pluck("participant_id", &ids).Error
 	return ids, err
+}
+
+// IsJudgeOfChallenge داور بودن کاربر در یک چالش را بررسی می‌کند؛ داور کسی است
+// که رأی او با نقش داوری (is_judge=true) در چالش ثبت شده باشد.
+func (r *challengeRepo) IsJudgeOfChallenge(ctx context.Context, challengeID, userID uint) (bool, error) {
+	var count int64
+	err := r.db.WithContext(ctx).Model(&domain.ChallengeVote{}).
+		Where("challenge_id = ? AND voter_id = ? AND is_judge = ?", challengeID, userID, true).
+		Count(&count).Error
+	return count > 0, err
+}
+
+// ── گزارش تخلف آثار ──
+
+func (r *challengeRepo) CreateReport(ctx context.Context, report *domain.ContentReport) error {
+	return r.db.WithContext(ctx).Create(report).Error
+}
+
+func (r *challengeRepo) ReportByID(ctx context.Context, id uint) (*domain.ContentReport, error) {
+	var report domain.ContentReport
+	err := r.db.WithContext(ctx).Preload("Reporter").First(&report, id).Error
+	if err != nil {
+		return nil, mapChallengeErr(err)
+	}
+	return &report, nil
+}
+
+// PendingReportFor آخرین گزارشِ در انتظار بررسیِ یک گزارش‌دهنده برای یک اثر —
+// برای جلوگیری از گزارش‌های تکراری یک کاربر روی همان اثر.
+func (r *challengeRepo) PendingReportFor(ctx context.Context, reporterID, participantID uint) (*domain.ContentReport, error) {
+	var report domain.ContentReport
+	err := r.db.WithContext(ctx).
+		Where("reporter_id = ? AND participant_id = ? AND status = ?", reporterID, participantID, domain.ReportStatusPending).
+		Order("created_at desc, id desc").First(&report).Error
+	if err != nil {
+		return nil, mapChallengeErr(err)
+	}
+	return &report, nil
+}
+
+func (r *challengeRepo) ListReports(ctx context.Context, status string, limit, offset int) ([]domain.ContentReport, int64, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	q := r.db.WithContext(ctx).Model(&domain.ContentReport{})
+	if status != "" {
+		q = q.Where("status = ?", status)
+	}
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var reports []domain.ContentReport
+	err := q.Preload("Reporter").Order("created_at desc, id desc").Limit(limit).Offset(offset).Find(&reports).Error
+	return reports, total, err
+}
+
+func (r *challengeRepo) UpdateReport(ctx context.Context, report *domain.ContentReport) error {
+	return r.db.WithContext(ctx).Save(report).Error
 }
 
 // ── امتیاز اینستاقرآن ──

@@ -21,6 +21,7 @@ import { LearnerHomeScreen } from "./features/home/LearnerHomeScreen";
 import { ServiceTeachersScreen } from "./features/discover/ServiceTeachersScreen";
 import { LearnerProfileScreen } from "./features/profile/LearnerProfileScreen";
 import { LearnerSearchScreen } from "./features/search/LearnerSearchScreen";
+import { StartWizardScreen } from "./features/start/StartWizardScreen";
 import { CategoryScreen } from "./features/categories/CategoryScreen";
 import { LearnerSessionsScreen } from "./features/sessions/LearnerSessionsScreen";
 import { SessionDetailScreen } from "./features/session-detail/SessionDetailScreen";
@@ -56,6 +57,7 @@ const routeTitleKeys: Record<AppRouteName, string> = {
   service: "service_teachers",
   login: "login_submit",
   search: "search_title",
+  start: "start_title",
   teacher: "nav_profile",
   book: "booking_title",
   sessions: "sessions_mine",
@@ -163,6 +165,8 @@ function UniversalAppShellContent({
     <LearnerHomeScreen config={config} />
   ) : route.name === "search" ? (
     <LearnerSearchScreen config={config} />
+  ) : route.name === "start" ? (
+    <StartWizardScreen config={config} />
   ) : route.name === "category" ? (
     <CategoryScreen config={config} />
   ) : route.name === "service" ? (

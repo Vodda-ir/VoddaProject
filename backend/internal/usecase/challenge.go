@@ -322,6 +322,159 @@ func (uc *ChallengeUsecase) SetAdminScore(ctx context.Context, challengeID, part
 	return p, nil
 }
 
+// SetMySubmissionVisibility تغییر سطح نمایش اثر توسط خودِ شرکت‌کننده — فقط تا
+// پایان پنجرهٔ ارسال اثر (مرحلهٔ ثبت‌نام یا در حال اجرا). پس از ورود به رأی‌گیری
+// تغییر آن دیگر ممکن نیست تا سطح نمایش وسط داوری جابه‌جا نشود.
+func (uc *ChallengeUsecase) SetMySubmissionVisibility(ctx context.Context, challengeID, userID uint, visibility string) (*domain.ChallengeParticipant, error) {
+	if !domain.ValidSubmissionVisibility(visibility) {
+		return nil, domain.ErrChallengeInvalidVisibility
+	}
+	ch, err := uc.challenges.ByID(ctx, challengeID)
+	if err != nil {
+		return nil, err
+	}
+	if ch.Status != domain.ChallengeRegistration && ch.Status != domain.ChallengeActive {
+		return nil, domain.ErrChallengePhase
+	}
+	p, err := uc.challenges.ParticipantForUser(ctx, challengeID, userID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return nil, domain.ErrChallengeNotParticipant
+		}
+		return nil, err
+	}
+	p.Visibility = visibility
+	if err := uc.challenges.UpdateParticipant(ctx, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// AdminSetParticipantVisibility تعیین دستوری سطح نمایش یک اثر توسط مدیر ادمین
+// در هر مرحلهٔ چالش — برای مثال پنهان‌کردن اثر متخلف پس از اعلان نتایج.
+func (uc *ChallengeUsecase) AdminSetParticipantVisibility(ctx context.Context, challengeID, participantID uint, visibility string) (*domain.ChallengeParticipant, error) {
+	if !domain.ValidSubmissionVisibility(visibility) {
+		return nil, domain.ErrChallengeInvalidVisibility
+	}
+	if _, err := uc.challenges.ByID(ctx, challengeID); err != nil {
+		return nil, err
+	}
+	p, err := uc.challenges.ParticipantByID(ctx, challengeID, participantID)
+	if err != nil {
+		return nil, err
+	}
+	p.Visibility = visibility
+	if err := uc.challenges.UpdateParticipant(ctx, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// ── گزارش تخلف آثار ──
+
+// AdminContentReportRow سطر گزارش تخلف در پنل مدیریت، همراه عنوان چالش و
+// اطلاعات دارندهٔ اثرِ گزارش‌شده.
+type AdminContentReportRow struct {
+	domain.ContentReport
+	ChallengeTitle    string `json:"challenge_title"`
+	ParticipantUserID uint   `json:"participant_user_id"`
+	ParticipantName   string `json:"participant_name"`
+}
+
+// CreateReport ثبت گزارش تخلف یک اثر توسط کاربر. دلیل باید از فهرست مجاز باشد،
+// گزارشِ خودِ اثر ممنوع است و برای هر گزارش‌دهنده فقط یک گزارشِ در انتظار بررسی
+// روی هر اثر می‌ماند (دفع گزارش تکراری) تا صف مدیریت شلوغ نشود.
+func (uc *ChallengeUsecase) CreateReport(ctx context.Context, challengeID, participantID, reporterID uint, reason, note string) (*domain.ContentReport, error) {
+	reason = trimSpace(reason)
+	note = capRunes(trimSpace(note), 300)
+	if !domain.ValidReportReason(reason) {
+		return nil, domain.ErrChallengeReportReason
+	}
+	p, err := uc.challenges.ParticipantByID(ctx, challengeID, participantID)
+	if err != nil {
+		return nil, err
+	}
+	if p.UserID == reporterID {
+		return nil, domain.ErrChallengeReportSelf
+	}
+	if _, dupErr := uc.challenges.PendingReportFor(ctx, reporterID, participantID); dupErr == nil {
+		return nil, domain.ErrChallengeReportDuplicate
+	}
+	report := &domain.ContentReport{
+		ChallengeID:   challengeID,
+		ParticipantID: participantID,
+		ReporterID:    reporterID,
+		Reason:        reason,
+		Note:          note,
+		Status:        domain.ReportStatusPending,
+	}
+	if err := uc.challenges.CreateReport(ctx, report); err != nil {
+		return nil, err
+	}
+	return report, nil
+}
+
+// ListReports فهرست گزارش‌های تخلف برای پنل مدیریت؛ با پالایش وضعیت اختیاری
+// (pending/resolved/dismissed) و صفحه‌بندی limit/offset.
+func (uc *ChallengeUsecase) ListReports(ctx context.Context, status string, limit, offset int) ([]AdminContentReportRow, int64, error) {
+	if status != "" && !domain.ValidReportStatus(status) {
+		return nil, 0, domain.ErrValidation
+	}
+	reports, total, err := uc.challenges.ListReports(ctx, status, limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	rows := make([]AdminContentReportRow, 0, len(reports))
+	for i := range reports {
+		r := &reports[i]
+		row := AdminContentReportRow{ContentReport: *r}
+		if ch, cerr := uc.challenges.ByID(ctx, r.ChallengeID); cerr == nil {
+			row.ChallengeTitle = ch.Title
+		}
+		if p, perr := uc.challenges.ParticipantByID(ctx, r.ChallengeID, r.ParticipantID); perr == nil {
+			row.ParticipantUserID = p.UserID
+			if p.User != nil {
+				row.ParticipantName = p.User.Name
+			}
+		}
+		rows = append(rows, row)
+	}
+	return rows, total, nil
+}
+
+// ResolveReport رسیدگی به گزارش تخلف توسط مدیر ادمین: تعیین وضعیت نهایی
+// (resolved یا dismissed) و یادداشت مدیر. با action=hide اثرِ گزارش‌شده
+// دستوری به «فقط داوران» منتقل می‌شود تا محتوای متخلف از نمایشگاه خارج شود.
+func (uc *ChallengeUsecase) ResolveReport(ctx context.Context, reportID uint, status, adminNote, action string) (*domain.ContentReport, error) {
+	if status != domain.ReportStatusResolved && status != domain.ReportStatusDismissed {
+		return nil, domain.ErrValidation
+	}
+	if action != "" && action != "hide" {
+		return nil, domain.ErrValidation
+	}
+	adminNote = capRunes(trimSpace(adminNote), 300)
+	report, err := uc.challenges.ReportByID(ctx, reportID)
+	if err != nil {
+		return nil, err
+	}
+	report.Status = status
+	report.AdminNote = adminNote
+	if err := uc.challenges.UpdateReport(ctx, report); err != nil {
+		return nil, err
+	}
+	if action == "hide" {
+		p, perr := uc.challenges.ParticipantByID(ctx, report.ChallengeID, report.ParticipantID)
+		if perr != nil {
+			return nil, perr
+		}
+		p.Visibility = domain.SubmissionVisibilityJudgesOnly
+		if uerr := uc.challenges.UpdateParticipant(ctx, p); uerr != nil {
+			return nil, uerr
+		}
+	}
+	return report, nil
+}
+
 // publishResult محاسبهٔ کامل نتیجه: امتیاز سه‌منبعی، رتبه‌بندی و پاداش امتیاز.
 func (uc *ChallengeUsecase) publishResult(ctx context.Context, ch *domain.Challenge, now time.Time) ([]domain.ChallengeParticipant, error) {
 	participants, err := uc.challenges.Participants(ctx, ch.ID)
@@ -559,18 +712,22 @@ func (uc *ChallengeUsecase) PublicList(ctx context.Context, userID uint) ([]Chal
 	return items, nil
 }
 
-// SubmissionView اثر یک شرکت‌کننده برای نمایش در رأی‌گیری.
+// SubmissionView اثر یک شرکت‌کننده برای نمایش در رأی‌گیری و نمایشگاه آثار.
 type SubmissionView struct {
 	ParticipantID uint   `json:"participant_id"`
 	UserID        uint   `json:"user_id"`
 	Name          string `json:"name"`
 	AvatarURL     string `json:"avatar_url"`
+	Visibility    string `json:"visibility"`
 	Text          string `json:"text"`
 	AudioURL      string `json:"audio_url"`
-	AudienceVotes int    `json:"audience_votes"`
-	JudgeVotes    int    `json:"judge_votes"`
-	MyVote        bool   `json:"my_vote"`
-	Rank          uint   `json:"rank,omitempty"`
+	// Hidden یعنی محتوای اثر از بینندهٔ جاری پنهان شده (اثرِ judges_only پس از
+	// اعلان نتایج برای بینندهٔ غیرمجاز)؛ متن و صوت در این حالت خالی می‌آیند.
+	Hidden        bool `json:"hidden,omitempty"`
+	AudienceVotes int  `json:"audience_votes"`
+	JudgeVotes    int  `json:"judge_votes"`
+	MyVote        bool `json:"my_vote"`
+	Rank          uint `json:"rank,omitempty"`
 }
 
 // ChallengeDetail خوراک صفحهٔ جزئیات چالش برای کاربر.
@@ -583,7 +740,9 @@ type ChallengeDetail struct {
 }
 
 // PublicDetail جزئیات چالش؛ از مرحلهٔ داوری اثرها با شمار رأی‌ها نمایش داده می‌شود.
-func (uc *ChallengeUsecase) PublicDetail(ctx context.Context, challengeID, userID uint) (*ChallengeDetail, error) {
+// پس از اعلان نتایج، اثرهای judges_only برای بینندگان غیرمجاز بدون محتوا می‌آیند
+// (نگاه کنید به redactSubmission).
+func (uc *ChallengeUsecase) PublicDetail(ctx context.Context, challengeID, userID uint, viewerIsAdmin bool) (*ChallengeDetail, error) {
 	ch, err := uc.advance(ctx, challengeID)
 	if err != nil {
 		return nil, err
@@ -622,11 +781,22 @@ func (uc *ChallengeUsecase) PublicDetail(ctx context.Context, challengeID, userI
 				}
 			}
 		}
+		// قانون پالایش اثرهای «فقط داوران»:
+		//
+		//   - در مرحلهٔ رأی‌گیری (judging) رفتار فعلی حفظ می‌شود و هیچ اثری پنهان
+		//     نمی‌شود؛ رأی‌دهندگان برای قضاوت باید متن و صدای اثر را ببینند.
+		//   - پس از اعلان نتایج (finished) اثرهایی که visibility=judges_only دارند
+		//     فقط برای مالک اثر، مدیر ادمین و داور همان چالش با محتوای کامل نمایش
+		//     داده می‌شوند؛ برای بقیه، متن و صوت خالی می‌شود.
+		hideContent := ch.Status == domain.ChallengeFinished
+		var isJudge bool
+		var judgeChecked bool
 		for i := range participants {
 			p := &participants[i]
 			view := SubmissionView{
 				ParticipantID: p.ID,
 				UserID:        p.UserID,
+				Visibility:    p.Visibility,
 				Text:          p.SubmissionText,
 				AudioURL:      p.SubmissionAudioURL,
 				AudienceVotes: voteOf[p.ID].Audience,
@@ -637,6 +807,18 @@ func (uc *ChallengeUsecase) PublicDetail(ctx context.Context, challengeID, userI
 				view.Name = p.User.Name
 				view.AvatarURL = p.User.AvatarURL
 			}
+			if hideContent && p.Visibility == domain.SubmissionVisibilityJudgesOnly {
+				if !judgeChecked {
+					// داوریِ بیننده فقط یک‌بار برای کل فهرست بررسی می‌شود.
+					isJudge, _ = uc.challenges.IsJudgeOfChallenge(ctx, challengeID, userID)
+					judgeChecked = true
+				}
+				if hidden := uc.redactSubmission(p, userID, viewerIsAdmin, isJudge); hidden {
+					view.Text = ""
+					view.AudioURL = ""
+					view.Hidden = true
+				}
+			}
 			if myVotes != nil {
 				view.MyVote = myVotes[p.ID]
 			}
@@ -646,10 +828,26 @@ func (uc *ChallengeUsecase) PublicDetail(ctx context.Context, challengeID, userI
 	return detail, nil
 }
 
+// redactSubmission مشخص می‌کند آیا محتوای اثر برای بینندهٔ جاری باید پنهان شود.
+// مالک اثر، مدیر ادمین و داور همان چالش همیشه محتوا را کامل می‌بینند.
+func (uc *ChallengeUsecase) redactSubmission(p *domain.ChallengeParticipant, viewerID uint, viewerIsAdmin, viewerIsJudge bool) bool {
+	if viewerIsAdmin || p.UserID == viewerID || viewerIsJudge {
+		return false
+	}
+	return true
+}
+
 // Join ثبت‌نام در چالش؛ رسیدن به ظرفیت چالش را خودکار آغاز می‌کند و
-// امتیاز مشارکت اینستاقرآن به کاربر داده می‌شود.
-func (uc *ChallengeUsecase) Join(ctx context.Context, challengeID, userID uint) (*domain.ChallengeParticipant, bool, error) {
-	ch, participant, started, err := uc.challenges.JoinChallenge(ctx, challengeID, userID, uc.now())
+// امتیاز مشارکت اینستاقرآن به کاربر داده می‌شود. پارامتر visibility سطح نمایش
+// اثر را هنگام ثبت‌نام تعیین می‌کند (خالی = public؛ مقدار نامعتبر خطا می‌دهد).
+func (uc *ChallengeUsecase) Join(ctx context.Context, challengeID, userID uint, visibility string) (*domain.ChallengeParticipant, bool, error) {
+	if visibility == "" {
+		visibility = domain.SubmissionVisibilityPublic
+	}
+	if !domain.ValidSubmissionVisibility(visibility) {
+		return nil, false, domain.ErrChallengeInvalidVisibility
+	}
+	ch, participant, started, err := uc.challenges.JoinChallenge(ctx, challengeID, userID, visibility, uc.now())
 	if err != nil {
 		return nil, false, err
 	}
@@ -856,6 +1054,16 @@ func trimSpace(s string) string {
 		end--
 	}
 	return s[start:end]
+}
+
+// capRunes متن را به حداکثر تعداد نویسهٔ مجاز ستون‌های دیتابیس (شمارش روانه‌ای)
+// محدود می‌کند تا درج فارسی خطا ندهد.
+func capRunes(s string, max int) string {
+	runes := []rune(s)
+	if len(runes) <= max {
+		return s
+	}
+	return string(runes[:max])
 }
 
 func intFa(v int) string {
