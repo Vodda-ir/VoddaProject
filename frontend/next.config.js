@@ -71,14 +71,20 @@ const nextConfig = {
   },
 
   async headers() {
-    // حالت پیش‌نمایش محلی (VODDA_PREVIEW_MOCK=1): پنل پیش‌نمایش، اپ را داخل
-    // iframe نشان می‌دهد و X-Frame-Options/frame-ancestors رندر آن را منع
-    // می‌کنند (پنل خالی می‌ماند). این دو فقط در پیش‌نمایش حذف می‌شوند؛ در
-    // پروداکشن متغیر هرگز ست نمی‌شود و هدرهای سخت‌گیرانه دست‌نخورده می‌مانند.
+    // حالت پیش‌نمایش پنل: پنل پیش‌نمایش، اپ را داخل iframe نشان می‌دهد و
+    // X-Frame-Options/frame-ancestors رندر آن را منع می‌کنند (پنل خطا می‌دهد).
+    // دو کلید جدا برای دو سناریوی متفاوت:
+    //  - VODDA_PREVIEW_MOCK=1  → پیش‌نمایش کامل آفلاین: هدرهای ضدفریم حذف +
+    //    BFF پاسخ نمونه می‌دهد + ریشهٔ وب به اپ می‌رود (وقتی بک‌اند در دسترس نیست).
+    //  - VODDA_PREVIEW_EMBED=1 → فقط برداشتن هدرهای ضدفریم؛ BFF به بک‌اند واقعی
+    //    وصل می‌ماند و لندینگ در ریشه می‌ماند — برای بازبینی با دادهٔ واقعی.
+    // در پروداکشن هیچ‌کدام ست نمی‌شود و هدرهای سخت‌گیرانه دست‌نخورده می‌مانند.
     const previewMode = process.env.VODDA_PREVIEW_MOCK === '1';
+    const framelessPreview =
+      previewMode || process.env.VODDA_PREVIEW_EMBED === '1';
     const headers = [
       { key: 'X-Content-Type-Options', value: 'nosniff' },
-      ...(previewMode ? [] : [{ key: 'X-Frame-Options', value: 'DENY' }]),
+      ...(framelessPreview ? [] : [{ key: 'X-Frame-Options', value: 'DENY' }]),
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       {
         // geolocation=(self) — the ceremony venue picker needs the device GPS to
@@ -94,8 +100,8 @@ const nextConfig = {
         // browser (the Monafaseh-proven hand-off). Without this entry the
         // browser silently blocks the form navigation and the user never
         // reaches the bank page.
-        // frame-ancestors در حالت پیش‌نمایش حذف می‌شود تا iframe پنل رندر شود.
-        value: previewMode
+        // frame-ancestors در حالت پیش‌نمایش (هر دو کلید) حذف می‌شود تا iframe پنل رندر شود.
+        value: framelessPreview
           ? "base-uri 'self'; object-src 'none'; form-action 'self' https://sep.shaparak.ir"
           : "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://sep.shaparak.ir",
       },
