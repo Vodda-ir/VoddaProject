@@ -1,27 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
-import type { CSSProperties, FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { Teacher } from '@/lib/api';
-import { clearToken, avatarUrl, fullUrl } from '@/lib/auth';
-import type { CatalogCategory } from '@/lib/category';
+import { clearToken, avatarUrl } from '@/lib/auth';
 import { formatFaNumber, toFaDigits } from '@/lib/persian';
 import { Icon, type IconName } from '../Icon';
 import { Avatar, GeoPattern, SectionTitle, WebBtn } from './ui';
-import { CityChip, sortByCityPriority } from './CityChip';
-import { CITY_CHANGE_EVENT, readStoredCity, storedCityUsable } from '@/lib/userCity';
 import { TierSeal, TierChip } from './tier';
-import {
-  buildCategoryTiles,
-  type CategoryTile,
-  type FreeServiceCard,
-  type PopularServiceCard,
-  serviceImageKey,
-  serviceImageSrc,
-} from '@/lib/home/discover';
-import { verseOfDay } from '@/lib/verses';
+import { serviceImageSrc, type FreeServiceCard } from '@/lib/home/discover';
 
 function PanelLink({ href, icon, label }: { href: string; icon: 'shield' | 'award' | 'user'; label: string }) {
   return (
@@ -123,11 +111,11 @@ export function Nav() {
     };
   }, []);
 
+  /* لندینگ متمرکز — ناوبری سبک: فرآیند و چرایی برای آشنایی، «درباره» برای اعتماد؛
+     کشف اساتید و رزرو، داخل اپ انجام می‌شود. */
   const links = [
-    ['خانه', '/'],
-    ['اساتید', '/#teachers'],
-    ['جستجو', '/search'],
-    ['نحوهٔ کار', '/#how'],
+    ['فرآیند یادگیری', '/#how'],
+    ['چرا وُدّا', '/#why'],
     ['دربارهٔ وُدّا', '/about'],
   ];
 
@@ -166,9 +154,8 @@ export function Nav() {
         </div>
       )}
       <div className="public-container public-nav-inner">
-        {/* ۱.ب.۱ — chip شهر: گوشهٔ بالا (RTL راست / LTR چپ) — کنار برند در سمت شروع */}
+        {/* لندینگ متمرکز — chip شهر از ناوبری حذف شد؛ انتخاب شهر، بخشی از تجربهٔ کشف اپ است */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-          <CityChip />
           <Link href="/" style={brandStyle} aria-label="صفحه اصلی وُدّا">
             <img src="/vodda-logo.svg" alt="" style={{ width: 38, height: 38 }} />
             <span>
@@ -182,19 +169,12 @@ export function Nav() {
           {links.map(([label, href]) => (
             <Link key={href} href={href} className="public-nav-link">{label}</Link>
           ))}
-          <Link href="/app/dispatch" className="nav-dispatch-btn" aria-label="فراخوان اساتید — درخواست زنده استاد">
-            <span className="nav-dispatch-dot" aria-hidden="true" />
-            <Icon name="bell" size={15} />
-            فراخوان اساتید
-          </Link>
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Link href="/app" className="nav-app-link">
-            <Icon name="grid" size={17} />
-            ورود به اپ
-          </Link>
-          {user ? <UserMenu name={user.name} role={user.role} avatar={user.avatar_url} avatarVersion={user.avatar_updated_at} hasTeacherProfile={user.hasTeacherProfile} /> : <WebBtn size="sm" href="/panel/login" style={{ minHeight: 40, display: 'inline-flex', alignItems: 'center', borderRadius: 12 }}>ورود</WebBtn>}
+          {/* دکمهٔ اصلی «ورود به اپ» — برجسته و همیشه در دسترس، حتی موبایل */}
+          <AppEnterButton variant="nav" />
+          {user ? <UserMenu name={user.name} role={user.role} avatar={user.avatar_url} avatarVersion={user.avatar_updated_at} hasTeacherProfile={user.hasTeacherProfile} /> : <span className="nav-login-wrap"><WebBtn size="sm" href="/panel/login" style={{ minHeight: 40, display: 'inline-flex', alignItems: 'center', borderRadius: 12 }}>ورود</WebBtn></span>}
           <button
             type="button"
             className="mobile-nav-toggle"
@@ -211,21 +191,29 @@ export function Nav() {
         <>
           <button className="mobile-menu-backdrop" aria-label="بستن منو" onClick={() => setMobileOpen(false)} />
           <div className="mobile-menu">
+            {/* نخستین گزینهٔ منوی موبایل — همان CTA اصلی لندینگ */}
+            <Link href="/app" onClick={() => setMobileOpen(false)} className="mobile-menu-teacher">
+              <Icon name="grid" size={18} />
+              <span style={{ flex: 1 }}>ورود به اپ وُدّا</span>
+              <Icon name="arrowL" size={15} />
+            </Link>
             {links.map(([label, href]) => (
               <Link key={href} href={href} onClick={() => setMobileOpen(false)}>
                 <span>{label}</span>
                 <Icon name="chevronL" size={16} />
               </Link>
             ))}
-            <Link href="/app/dispatch" onClick={() => setMobileOpen(false)} className="mobile-menu-dispatch">
-              <Icon name="bell" size={18} />
-              <span style={{ flex: 1 }}>فراخوان اساتید</span>
-              <span style={{ fontSize: 10, fontWeight: 800, color: '#8b681f', background: 'var(--gold-bg)', borderRadius: 999, padding: '3px 8px' }}>جدید</span>
-            </Link>
-            <Link href={user?.hasTeacherProfile ? "/panel/teacher" : "/panel/teacher/register"} onClick={() => setMobileOpen(false)} className="mobile-menu-teacher">
-              <Icon name="award" size={18} />
-              {user?.hasTeacherProfile ? 'پنل استاد' : 'ثبت درخواست استادی'}
-            </Link>
+            {user ? (
+              <Link href={user.hasTeacherProfile ? "/panel/teacher" : "/panel/teacher/register"} onClick={() => setMobileOpen(false)} className="mobile-menu-teacher">
+                <Icon name="award" size={18} />
+                {user.hasTeacherProfile ? 'پنل استاد' : 'ثبت درخواست استادی'}
+              </Link>
+            ) : (
+              <Link href="/panel/login" onClick={() => setMobileOpen(false)}>
+                <span>ورود</span>
+                <Icon name="chevronL" size={16} />
+              </Link>
+            )}
           </div>
         </>
       )}
@@ -354,53 +342,53 @@ function AppPreview() {
   );
 }
 
+/* ═══ لندینگ متمرکز — دکمهٔ اصلی «ورود به اپ» ═══
+ * CTA واحد برند در سه نسخه (nav/hero/band): گرادیان زیتونی، درخشش عبوری ملایم و
+ * بازخورد هاور — همهٔ مسیرهای ورود به اپ از همین مؤلفهٔ واحد می‌گذرند. */
+export function AppEnterButton({ variant = 'hero' }: { variant?: 'nav' | 'hero' | 'band' }) {
+  const compact = variant === 'nav';
+  return (
+    <Link href="/app" className={`app-cta-btn app-cta-btn-${variant}`} aria-label="ورود به اپ وُدّا">
+      <span className="app-cta-icon"><Icon name="grid" size={compact ? 15 : 19} /></span>
+      <span className="app-cta-text">
+        <strong>ورود به اپ وُدّا</strong>
+        {!compact && <small>همین حالا · در وب و موبایل</small>}
+      </span>
+      {!compact && <span className="app-cta-arrow"><Icon name="arrowL" size={15} /></span>}
+    </Link>
+  );
+}
+
 export function Hero() {
-  const router = useRouter();
-  const [query, setQuery] = useState('');
-  const [city, setCity] = useState('');
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const params = new URLSearchParams();
-    if (query.trim()) params.set('q', query.trim());
-    if (city.trim()) params.set('city', city.trim());
-    const search = params.toString();
-    router.push(`/search${search ? `?${search}` : ''}`);
-  }
-
+  /* لندینگ متمرکز — هیروی معرفیِ اپ: فرم جستجو حذف شد (جستجو و رزرو، کار اپ است)؛
+   * تمرکز روی معرفی و دکمهٔ «ورود به اپ» با نمونهٔ رابط اپ در سوی دیگر. */
   return (
     <section className="landing-hero">
       <div className="landing-hero-glow" aria-hidden="true" />
       <div className="public-container landing-hero-grid">
         <div className="landing-hero-copy">
-          <div className="landing-eyebrow"><Icon name="sparkle" size={16} />سکوی تخصصی آموزش قرآن کریم</div>
-          <h1>استاد مناسب را بیابید،<br /><span>زمان دلخواه خود را رزرو کنید.</span></h1>
+          <div className="landing-eyebrow"><Icon name="sparkle" size={16} />سکوی آنلاین آموزش قرآن کریم</div>
+          <h1>قرآن را آنلاین،<br /><span>با استادِ مناسبِ خود یاد بگیرید.</span></h1>
           <p>
-            استادان تأییدشده را بر اساس تخصص و شهر بیابید، خدمات و زمان‌های آزاد را ببینید و جریان رزرو و پرداخت را به‌شفافیت از داخل وُدّا پیگیری کنید.
+            وُدّا مسیر یادگیری قرآن را ساده می‌کند: موضوع و سطح خود را انتخاب می‌کنید، از میان
+            استادان تأییدشده استاد مناسب را می‌یابید، جلسهٔ آنلاین را رزرو می‌کنید و پیشرفت‌تان
+            قدم‌به‌قدم در اپ پیگیری می‌شود — از روخوانی و تجوید تا حفظ و صوت و لحن.
           </p>
 
-          <form onSubmit={submit} className="landing-search-box">
-            <label>
-              <Icon name="search" size={19} />
-              <input className="input-base" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="نام یا تخصص استاد" placeholder="نام یا تخصص استاد" />
-            </label>
-            <span className="landing-search-divider" />
-            <label className="landing-city-field">
-              <Icon name="pin" size={18} />
-              <input className="input-base" value={city} onChange={(event) => setCity(event.target.value)} aria-label="شهر" placeholder="شهر" />
-            </label>
-            <button type="submit">جستجوی استاد <Icon name="arrowL" size={17} /></button>
-          </form>
-
-          <div className="landing-trust-row">
-            <span><Icon name="shield" size={16} /> انتشار استاد پس از تأیید</span>
-            <span><Icon name="wallet" size={16} /> گردش مالی قابل پیگیری</span>
-            <span><Icon name="star" size={16} /> امتیاز پس از جلسه</span>
+          <div className="landing-hero-actions">
+            <AppEnterButton variant="hero" />
+            <WebBtn href="/#how" size="lg" variant="ghost" icon="arrowL">فرآیند یادگیری را ببینید</WebBtn>
           </div>
 
-          <div className="landing-hero-actions">
-            <WebBtn href="/app" size="lg" icon="grid">ورود به اپ وُدّا</WebBtn>
-            <WebBtn href="/panel/teacher/register" size="lg" variant="ghost" icon="award">استاد هستم</WebBtn>
+          <p className="landing-hero-more">
+            <Icon name="award" size={14} />
+            استاد هستید؟ <Link href="/panel/teacher/register">در وُدّا تدریس کنید</Link>
+          </p>
+
+          <div className="landing-trust-row">
+            <span><Icon name="shield" size={16} /> استادان تأییدشده</span>
+            <span><Icon name="calendar" size={16} /> جلسهٔ آنلاین و رزرو ساده</span>
+            <span><Icon name="gift" size={16} /> خدمات رایگان برای شروع</span>
           </div>
         </div>
 
@@ -410,312 +398,25 @@ export function Hero() {
   );
 }
 
-export function DispatchCallout() {
-  const steps = [
-    ['search' as const, '۱ · موضوع را انتخاب کنید', 'روخوانی، تجوید، صوت و لحن، حفظ و… از فهرست رسمی وُدّا.'],
-    ['bell' as const, '۲ · فراخوان را ثبت کنید', 'درخواست شما برای همهٔ اساتید همان موضوع به‌صورت زنده پخش می‌شود.'],
-    ['checkCircle' as const, '۳ · استاد خود را برگزینید', 'نخستین اساتیدِ آماده همان‌جا نمایش داده می‌شوند؛ یکی را تأیید کنید تا جلسه رزرو شود.'],
-  ] as const;
-
-  return (
-    <section id="dispatch" className="landing-dispatch">
-      <div className="public-container">
-        <div className="landing-dispatch-inner">
-          <div className="landing-dispatch-top">
-            <div className="landing-dispatch-copy">
-              <span className="landing-dispatch-badge"><Icon name="bell" size={14} /> فراخوان اساتید — ویژهٔ وُدّا</span>
-              <h2>موضوع خود را اعلام کنید؛ اساتید آمادگی می‌دهند،<br /><span>و شما انتخاب می‌کنید.</span></h2>
-              <p>
-                به‌سرعت و بدون تماس تلفنی: درخواست شما بین همهٔ اساتیدِ موضوعِ دلخواه به‌صورت زنده پخش می‌شود و
-                اساتید به‌ترتیب اعلام آمادگی می‌کنند؛ کافی است یکی را تأیید کنید تا جلسه با همان استاد رزرو شود.
-              </p>
-            </div>
-            <div className="landing-dispatch-art" aria-hidden="true">
-              <div className="dispatch-chip-float one">فراخوان زنده</div>
-              <div className="dispatch-chip-float two">پاسخ در چند دقیقه</div>
-              <div className="dispatch-chip-float three">انتخاب با شما</div>
-              <div className="dispatch-radar">
-                <span className="dispatch-radar-core"><Icon name="quran" size={30} /></span>
-              </div>
-            </div>
-          </div>
-
-          <div className="landing-dispatch-steps">
-            {steps.map(([icon, title, description]) => (
-              <article key={title} className="landing-dispatch-step">
-                <small><Icon name={icon} size={15} /> گام</small>
-                <strong>{title}</strong>
-                <span>{description}</span>
-              </article>
-            ))}
-          </div>
-
-          <div className="landing-dispatch-actions">
-            <Link href="/app/dispatch" className="dispatch-special-btn">
-              <span className="dispatch-btn-icon"><Icon name="bell" size={18} /></span>
-              فراخوان اساتید
-            </Link>
-            <WebBtn href="/search" size="lg" variant="ghost" icon="search">مشاهده اساتید هر موضوع</WebBtn>
-            <span className="dispatch-special-note">
-              <Icon name="shield" size={14} />
-              فقط اساتید تأییدشدهٔ وُدّا در فراخوان دیده می‌شوند.
-            </span>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// باگ category-routing — کارت‌های دسته از کاتالوگ رسمی خدمات می‌آیند و به
-// صفحهٔ دسته می‌روند که فقط زیردسته‌های همان دسته و اساتید همان دسته را می‌بیند.
-const CATEGORY_ICONS: Array<{ match: RegExp; icon: 'quran' | 'mic' | 'book' | 'doc' | 'headphones' | 'users' }> = [
-  { match: /صوت|لحن/, icon: 'headphones' },
-  { match: /حفظ/, icon: 'book' },
-  { match: /تجوید|قرائت|تفسیر|مفاهیم|علوم/, icon: 'doc' },
-  { match: /حضوری|مراسم/, icon: 'mic' },
-];
-
-function categoryIcon(name: string): 'quran' | 'mic' | 'book' | 'doc' | 'headphones' | 'users' {
-  for (const rule of CATEGORY_ICONS) if (rule.match.test(name)) return rule.icon;
-  return 'quran';
-}
-
-/* ═════════ ۱.ب.۲ — بخش ② آیهٔ روز (وب) ═════════ */
-
-export function VerseOfDayCard() {
-  const quote = verseOfDay();
-  const isQuran = quote.source.startsWith('قرآن');
-  return (
-    <section className="landing-verse-section" aria-label="آیه و حدیث روز">
-      <div className="public-container">
-        <div className="landing-verse-card">
-          <span className="landing-verse-icon"><Icon name="quran" size={20} /></span>
-          <p className="landing-verse-text">
-            {isQuran ? "﴿" : "«"} {quote.text} {isQuran ? "﴾" : "»"}
-            <span className="landing-verse-source"> — {quote.source}</span>
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ═════════ ۱.ب.۳ — خانه‌های شش‌گانهٔ دسته‌بندی (وب) ═════════ */
-
-/* ۰.۷.۵ — ناوبری سلسله‌مراتبی دسته‌بندی:
-   کلیک روی دسته → صفحهٔ /categories/:slug (زیردسته‌های همان دسته با تصویر موضوعی)
-   کلیک روی زیردسته → صفحهٔ اساتید همان خدمت + رزرو جلسهٔ آنلاین (/services/:id/teachers). */
-export function CategoryTiles({ categories = [] as CatalogCategory[], teachers = [] as Parameters<typeof buildCategoryTiles>[0] }: { categories?: CatalogCategory[]; teachers?: Parameters<typeof buildCategoryTiles>[0] }) {
-  const tiles: CategoryTile[] = buildCategoryTiles(teachers, categories, 6);
-
-  if (tiles.length === 0) return null;
-
-  const groups = tiles.map((tile) => ({
-    tile,
-    topics: categories.find((group) => group.category === tile.name)?.topics ?? [],
-  }));
-
-  return (
-    <section className="landing-section landing-tiles" aria-label="دسته‌بندی موضوعات قرآنی">
-      <div className="public-container">
-        <SectionTitle
-          kicker="مسیرهای قرآنی"
-          title="دسته‌بندی موضوعات قرآنی"
-          sub="روی هر دسته بزنید تا وارد زیردسته‌هایش شوید؛ سپس جلسهٔ آنلاین همان موضوع را رزرو کنید."
-        />
-        <div className="vodda-catalog-panel">
-          {groups.map(({ tile, topics }, index) => (
-            <div key={tile.name} className="vcp-tile" style={{ animationDelay: `${index * 40}ms` }}>
-              <Link
-                href={`/categories/${encodeURIComponent(tile.name)}`}
-                className="vcp-head"
-                aria-label={`ورود به زیردسته‌های ${tile.name} — ${formatFaNumber(tile.count)} استاد فعال`}
-              >
-                <span className="vcp-icon" aria-hidden="true">
-                  {/* تصویر خیالی ≤۴۰px — خطا → آیکون quran جایش می‌نشیند */}
-                  <img
-                    src={serviceImageSrc(tile.imageKey)}
-                    alt=""
-                    width={40}
-                    height={40}
-                    loading="lazy"
-                    onError={(event) => { event.currentTarget.style.display = 'none'; }}
-                  />
-                </span>
-                <span className="vcp-text">
-                  <strong className="vcp-title">{tile.name}</strong>
-                  <small className="vcp-count">{formatFaNumber(tile.count)} استاد فعال</small>
-                </span>
-                <span className="vcp-arrow" aria-hidden="true"><Icon name="arrowL" size={15} /></span>
-              </Link>
-              {topics.length > 0 ? (
-                <span className="vcp-topics">
-                  {topics.map((topic) => (
-                    <Link
-                      key={topic.id}
-                      href={`/services/${topic.id}/teachers`}
-                      className="vcp-chip"
-                      aria-label={`اساتید و رزرو جلسهٔ آنلاین ${topic.title}`}
-                    >
-                      {topic.title}
-                    </Link>
-                  ))}
-                </span>
-              ) : null}
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function Categories({ categories = [] as CatalogCategory[] }: { categories?: CatalogCategory[] }) {
-  const cards = categories.slice(0, 6).map((group) => ({
-    icon: categoryIcon(group.category),
-    title: group.category,
-    desc: `${group.topics.length} زیردستهٔ رسمی — فقط اساتید همین دسته.`,
-    href: `/search?category=${encodeURIComponent(group.category)}`,
-    meta: 'دستهٔ قرآنی',
-  }));
-
-  return (
-    <section className="landing-categories">
-      <div className="public-container">
-        <div className="landing-category-grid">
-          {cards.map((category) => (
-            <Link key={category.title} href={category.href} className="landing-category-card neon-frame-gold">
-              <span className="landing-category-icon"><Icon name={category.icon} size={26} /></span>
-              <span style={{ minWidth: 0, flex: 1 }}>
-                <small>{category.meta}</small>
-                <strong>{category.title}</strong>
-                <p>{category.desc}</p>
-              </span>
-              <span className="landing-category-arrow"><Icon name="arrowL" size={19} /></span>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ═════════ فاز صفر — «مسیر شروع» (وب) ═════════
- * دو نیت روشن (یادگیری / تدریس) + ریل چهارگامی مسیر یادگیری + نوار دسته‌های رسمی.
- * بخش سبک سرور-رندر؛ بدون منطق کلاینت. کاتالوگ و ارزیابی سطح، خروجی‌های این بخش هستند. */
-export function StartPath({ categories = [] as CatalogCategory[] }: { categories?: CatalogCategory[] }) {
-  const learnSteps = [
-    { title: 'هدف و سطح را مشخص کنید', desc: 'بخوانید، حفظ کنید یا روخوانی را تقویت کنید؛ اگر در انتخاب تردید دارید، ارزیابی رسمی سطح، نقطهٔ شروع را روشن می‌کند.' },
-    { title: 'خدمت رسمی را از کاتالوگ انتخاب کنید', desc: 'همهٔ عنوان‌های وُدّا رسمی و بررسی‌شده‌اند؛ فقط موضوع موردنظرتان را انتخاب کنید.' },
-    { title: 'استاد را برگزینید و اولین جلسه را رزرو کنید', desc: 'پروفایل، تعرفه و زمان‌های آزاد استاد را ببینید و جلسه را رزرو کنید.' },
-    { title: 'پیشرفت را با چالش‌ها و امتیازها دنبال کنید', desc: 'با چالش‌های اینستاقرآن و امتیازهای مسیر، ادامهٔ راه انگیزه‌دار می‌شود.' },
-  ];
-
-  const teachPoints = [
-    'انتشار پروفایل پس از تأیید مدیر',
-    'تعریف خدمات، تعرفه و برنامهٔ کاری آزاد',
-    'پیگیری جلسات، امتیاز و درآمد در پنل استاد',
-  ];
-
-  /* شش دستهٔ رسمی صفحهٔ نخست — هر خانه به کاتالوگ کامل می‌رود. */
-  const catTiles = categories.slice(0, 6);
-
-  return (
-    <section className="landing-section landing-startpath" aria-label="مسیر شروع">
-      <div className="public-container">
-        <SectionTitle
-          kicker="مسیر شروع"
-          title="سه قدم تا نخستین جلسهٔ قرآنی"
-          sub="از مشخص‌کردن هدف تا انتخاب خدمت رسمی، رزرو استاد و پیگیری پیشرفت — مسیر وُدّا کوتاه و روشن طراحی شده است."
-        />
-
-        <div className="lsp-intents">
-          <article className="lsp-intent">
-            <span className="lsp-intent-icon"><Icon name="quran" size={22} /></span>
-            <strong className="lsp-intent-title">می‌خواهم قرآن یاد بگیرم</strong>
-            <p className="lsp-intent-desc">خدمت رسمی را انتخاب کنید، استاد مناسب را بیابید و اولین جلسه را رزرو کنید؛ مسیر، قدم‌به‌قدم روشن است.</p>
-            <div className="lsp-intent-cta">
-              <WebBtn href="/catalog" icon="arrowL">شروع یادگیری</WebBtn>
-            </div>
-            <ol className="lsp-steps">
-              {learnSteps.map((step, index) => (
-                <li key={step.title} data-extra={index === learnSteps.length - 1 ? 'y' : undefined}>
-                  <span className="lsp-step-num">{toFaDigits(index + 1)}</span>
-                  <span className="lsp-step-text">
-                    <strong>{step.title}</strong>
-                    <span>{step.desc}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </article>
-
-          <article className="lsp-intent lsp-intent-teach">
-            <span className="lsp-intent-icon gold"><Icon name="award" size={22} /></span>
-            <strong className="lsp-intent-title">می‌خواهم تدریس کنم</strong>
-            <p className="lsp-intent-desc">پروفایل حرفه‌ای بسازید، خدمات و تعرفه را خودتان تعیین کنید و درخواست‌های جلسه را در یک فضای یکپارچه پیگیری کنید.</p>
-            <div className="lsp-intent-cta">
-              <WebBtn href="/panel/teacher/register" variant="ghost" icon="arrowL">ثبت‌نام استاد</WebBtn>
-            </div>
-            <ul className="lsp-teach-points">
-              {teachPoints.map((point) => (
-                <li key={point}>
-                  <Icon name="checkCircle" size={15} />
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
-          </article>
-        </div>
-
-        {catTiles.length > 0 ? (
-          <div className="lsp-cats-wrap">
-            <div className="lsp-cats-head">
-              <strong>دسته‌های رسمی مسیرها</strong>
-              <Link href="/catalog" className="lsp-cats-more">همهٔ خدمات<Icon name="arrowL" size={13} /></Link>
-            </div>
-            <div className="lsp-cats">
-              {catTiles.map((group) => (
-                <Link key={group.category} href="/catalog" className="lsp-cat" aria-label={`همهٔ خدمات دستهٔ ${group.category}`}>
-                  {/* تصویر موضوعی دسته ≤۴۰px — همان تصویرسازی باندل‌شدهٔ کاتالوگ */}
-                  <img src={serviceImageSrc(serviceImageKey(group.category))} alt="" width={40} height={40} loading="lazy" />
-                  <span className="lsp-cat-text">
-                    <strong>{group.category}</strong>
-                    <small>{formatFaNumber(group.topics.length)} خدمت رسمی</small>
-                  </span>
-                  <span className="lsp-cat-arrow" aria-hidden="true"><Icon name="chevronL" size={13} /></span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        <p className="lsp-level-note">
-          <Icon name="sparkle" size={16} />
-          <span>
-            نقطهٔ شروع خود را نمی‌دانید؟ با خدمت «
-            <Link href="/services/40/teachers">ارزیابی و رتبه‌بندی سطح قرآنی</Link>
-            » سطح فعلی‌تان را بسنجید و مطمئن‌تر مسیر را آغاز کنید.
-          </span>
-        </p>
-      </div>
-    </section>
-  );
-}
-
 export function HowItWorks() {
+  /* لندینگ متمرکز — فرآیند یادگیری در چهار گام؛ همهٔ گام‌ها داخل اپ انجام می‌شود
+   * و پایان بخش، با همان CTA اصلی به اپ هدایت می‌کند. */
   const steps = [
-    ['search' as const, 'استاد را بیابید', 'نام، تخصص، شهر یا جنسیت استاد را جستجو و پروفایل منتشرشده را بررسی کنید.'],
-    ['calendar' as const, 'خدمت و زمان را انتخاب کنید', 'سرویس تأییدشده و بازهٔ آزاد واقعی از برنامهٔ کاری استاد را انتخاب کنید.'],
-    ['checkCircle' as const, 'درخواست را پیگیری کنید', 'وضعیت رزرو، جلسه و گردش مالی را از فضای کاربری وُدّا دنبال کنید.'],
+    ['sparkle' as const, 'هدف و سطح خود را مشخص کنید', 'بخوانید، حفظ کنید یا روخوانی را تقویت کنید؛ اگر در انتخاب تردید دارید، ارزیابی سطح در اپ نقطهٔ شروع را روشن می‌کند.'],
+    ['search' as const, 'موضوع و استاد مناسب را انتخاب کنید', 'از کاتالوگ رسمی خدمات وُدّا، استاد تأییدشدهٔ همان موضوع را با پروفایل و تعرفهٔ شفاف بیابید.'],
+    ['calendar' as const, 'جلسهٔ آنلاین را رزرو کنید', 'از زمان‌های آزادِ واقعی استاد، ساعت دلخواه را رزرو کنید و در جلسهٔ آنلاین شرکت کنید.'],
+    ['refresh' as const, 'مسیر یادگیری را پیگیری کنید', 'پیشرفت، امتیازها و چالش‌های قرآنی شما در اپ ثبت می‌شود و انگیزهٔ ادامهٔ راه می‌شود.'],
   ] as const;
 
   return (
     <section id="how" className="landing-section landing-how">
       <div className="public-container">
-        <SectionTitle kicker="مسیر ساده" title="از پیدا کردن استاد تا رزرو جلسه" sub="سه مرحله روشن؛ بدون مسیرهای پیچیده و بدون زمان یا سرویس ساختگی." />
-        <div className="landing-steps">
+        <SectionTitle
+          kicker="فرآیند کار و یادگیری"
+          title="از انتخاب هدف تا نخستین جلسه — چهار گامِ روشن"
+          sub="همهٔ مراحل داخل اپ وُدّا انجام می‌شود؛ این‌جا مسیر را ببینید، بعد با یک کلیک وارد اپ شوید."
+        />
+        <div className="landing-steps landing-steps-4">
           {steps.map(([icon, title, description], index) => (
             <article key={title} className="landing-step-card">
               <span className="landing-step-number">{toFaDigits(index + 1)}</span>
@@ -725,24 +426,17 @@ export function HowItWorks() {
             </article>
           ))}
         </div>
+        <div className="landing-how-cta">
+          <AppEnterButton variant="hero" />
+          <span className="landing-how-cta-note">
+            <Icon name="shield" size={14} />
+            ورود آزاد است؛ برای شروع، خدمات رایگان هم در اپ موجود است.
+          </span>
+        </div>
       </div>
     </section>
   );
 }
-
-/** نخستین بند بیوگرافی را برای نمایش فشرده در کارت‌ها برمی‌گرداند (بدون ایموجی آغازین). */
-export function bioIntro(bio?: string | null): string {
-  if (!bio) return '';
-  const firstBlock = bio.trim().split(/\n\s*\n/)[0] || bio.trim();
-  return firstBlock.replace(/^[\p{Extended_Pictographic}\u{1F000}-\u{1FAFF}\u2600-\u27BF]+\s*/u, '').trim();
-}
-
-/* ردیف نشان‌های کارت درجه ۱ (۱.الف.۵) — 🟦 تیک بین‌المللی، 🆓 خدمات رایگان، ⚡ جلسات فوری */
-export const TIER1_BADGE_ITEMS: Record<string, { emoji: string; label: string }> = {
-  international: { emoji: '🟦', label: 'تیک بین‌المللی' },
-  free: { emoji: '🆓', label: 'خدمات رایگان' },
-  instant: { emoji: '⚡', label: 'جلسات فوری' },
-};
 
 /* کارت استاد وب — ۰.۷.۴ سبک اسنپ‌داکتر (دقیقاً مطابق snapp.doctor):
    کارت سفید تخت ۱۶۵×۲۰۰ با گوشهٔ ۱۲px و حاشیهٔ روشن؛ ردیف بالا: آواتار ۶۴px در یک سمت +
@@ -821,106 +515,6 @@ export function WebTeacherCard({ teacher, href }: { teacher: Teacher; href?: str
   );
 }
 
-export function FeaturedTeachers({ teachers, unavailable = false }: { teachers: Teacher[]; unavailable?: boolean }) {
-  /* ۱.ب.۱ — اولویت هم‌شهری: chip شهر انتخاب شد → اساتید همان شهر در ابتدای فهرست
-   * (فقط اولویت، نه محدودیت). تغییر chip با رویداد vodda-city-changed این‌جا هم اعمال می‌شود. */
-  const [city, setCity] = useState('');
-  useEffect(() => {
-    const sync = () => {
-      const stored = readStoredCity();
-      setCity(stored && storedCityUsable(stored) ? stored.name : '');
-    };
-    sync();
-    window.addEventListener(CITY_CHANGE_EVENT, sync);
-    return () => window.removeEventListener(CITY_CHANGE_EVENT, sync);
-  }, []);
-  const visible = useMemo(() => sortByCityPriority(teachers, city), [teachers, city]);
-
-  return (
-    <section id="teachers" className="landing-section">
-      <div className="public-container">
-        <div className="landing-section-head">
-          {/* ۱.ب.۲ — بخش ④ اساتید برتر: سطر اول درجهٔ ۱ */}
-          <SectionTitle kicker="اساتید برتر وُدّا" title="استادان درجه‌دار — نخستِ فهرست" sub={city ? `اساتید ${city} در ابتدای فهرست اولویت دارند.` : 'استادان درجهٔ یک، کشوری و استانی وُدّا؛ پیش از رزرو، پروفایل و خدماتشان را ببینید.'} center={false} />
-          <WebBtn variant="ghost" icon="arrowL" href="/search">مشاهده همه استادان</WebBtn>
-        </div>
-
-        {visible.length ? (
-          <>
-            {/* ۱.ب.۴ — شعار برجستهٔ سرِ کاروسل — کادرها پس از شعار به نمایش درمی‌آیند */}
-            <p className="vodda-carousel-slogan">قرآن را از برترین‌ها بیاموزید</p>
-            {/* ۰.۷.۵ — کادر افقی کم‌رنگ و جذاب دور ردیف اساتید (مثل اسنپ‌داکتر)؛ کارت‌ها داخل آن به چپ اسکرول می‌شوند */}
-            <div className="vodda-teachers-frame">
-              <div className="vodda-hscroll vodda-teacher-row">
-                {visible.slice(0, 10).map((teacher) => <WebTeacherCard key={teacher.id} teacher={teacher} />)}
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className="landing-empty-state" role="status">
-            <span><Icon name="users" size={27} /></span>
-            <strong>{unavailable ? 'ارتباط با فهرست استادان برقرار نیست' : 'هنوز استاد تأییدشده‌ای منتشر نشده'}</strong>
-            <p>{unavailable ? 'چند لحظه بعد دوباره تلاش کنید.' : 'پس از تأیید نخستین پروفایل‌ها، این بخش به‌صورت خودکار تکمیل می‌شود.'}</p>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/* ═════════ ۱.ب.۶ — خدمات پرکاربرد (وب) ═════════ */
-
-/* ۰.۷.۵ — هویت اول کارت خدمت (طلایی/گرم): بنر تصویر موضوعی تمام‌عرض + چیپ شمارش استاد
-   + عنوان + دکمهٔ «اساتید این خدمت» — کمی بزرگ‌تر از قبل. */
-export function PopularServices({ services }: { services: PopularServiceCard[] }) {
-  if (services.length === 0) return null;
-  return (
-    <section className="landing-section landing-popular" aria-label="خدمات پرکاربرد">
-      <div className="public-container">
-        <SectionTitle
-          kicker="پرکاربردترین‌ها"
-          title="خدمات پرمخاطب وُدّا"
-          sub="۸ خدمت پرطرفدار با تصویر موضوعی — کلیک = ورود به اساتید همان خدمت و رزرو جلسه."
-        />
-        {/* ۰.۷.۵ — هویت طلایی در ردیف اسکرول افقی به چپ */}
-        <div className="vodda-hscroll vodda-service-row">
-          {services.map((service, index) => (
-            <Link
-              key={service.id}
-              href={`/services/${service.id}/teachers`}
-              className="vodda-service-card vsc-popular"
-              style={{ animationDelay: `${index * 50}ms` }}
-              aria-label={`${service.title} — ${formatFaNumber(service.teacherCount)} استاد`}
-            >
-              <span className="vsc-banner" aria-hidden="true">
-                <img
-                  src={serviceImageSrc(service.imageKey)}
-                  alt=""
-                  width={252}
-                  height={118}
-                  loading="lazy"
-                  onError={(event) => { event.currentTarget.style.display = 'none'; }}
-                />
-                <span className="vsc-banner-tint" />
-                <span className="vsc-count-chip">
-                  <Icon name="users" size={12} />
-                  {formatFaNumber(service.teacherCount)} استاد
-                </span>
-              </span>
-              <span className="vsc-body">
-                <strong className="vsc-title">{service.title}</strong>
-                <span className="vsc-foot">
-                  <span className="vsc-cta">اساتید این خدمت<Icon name="arrowL" size={13} /></span>
-                </span>
-              </span>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /* ═════════ ۱.ب.۴ — خدمات رایگان (وب) ═════════ */
 
 /* ۰.۷.۵ — هویت دوم کارت خدمت (زیتونی/نعنایی): بنر تصویر با ته‌رنگ سبز + برچسب «رایگان»
@@ -971,134 +565,6 @@ export function FreeServiceCardRow({ card }: { card: FreeServiceCard }) {
   );
 }
 
-export function FreeServicesSection({ services }: { services: FreeServiceCard[] }) {
-  /* ۱.ب.۴ — بدون خدمت رایگان، کل بخش پنهان می‌شود؛ حداکثر ۶ کارت. */
-  if (services.length === 0) return null;
-  return (
-    <section className="landing-section landing-free" aria-label="خدمات رایگان">
-      <div className="public-container">
-        <div className="landing-section-head">
-          <SectionTitle
-            kicker="بدون هزینه"
-            title="خدمات رایگان وُدّا"
-            sub="جلسه‌های رایگان استادان وُدّا — برای شروع مسیر قرآن."
-          />
-          <WebBtn variant="ghost" icon="arrowL" href="/free-services">مشاهدهٔ همه</WebBtn>
-        </div>
-        {/* ۰.۷.۲ — ردیف اسکرول افقی به چپ؛ هیچ کارتی به سطر بعد نمی‌رود */}
-        <div className="vodda-hscroll vodda-service-row">
-          {services.slice(0, 8).map((card) => <FreeServiceCardRow key={`${card.teacherId}-${card.id}`} card={card} />)}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ═════════ ۱.ب.۵ — اساتید پیشنهادی (وب — واکشی کلاینت با skeleton) ═════════ */
-
-function RecommendedSkeleton() {
-  return (
-    <div className="vodda-teachers-frame">
-      <div className="vodda-hscroll vodda-teacher-row" aria-label="در حال بارگذاری پیشنهادها">
-        {Array.from({ length: 5 }).map((_, index) => (
-          <div key={index} className="landing-recommended-skel" />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function RecommendedTeachers({ limit = 7 }: { limit?: number }) {
-  const [teachers, setTeachers] = useState<Teacher[] | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    fetch(`/api/backend/teachers/recommended?limit=${limit}`, { cache: 'no-store' })
-      .then((response) => {
-        if (!response.ok) throw new Error(String(response.status));
-        return response.json();
-      })
-      .then((body) => {
-        if (!active) return;
-        setTeachers(Array.isArray(body?.data) ? (body.data as Teacher[]) : []);
-      })
-      .catch(() => {
-        if (active) setTeachers([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [limit]);
-
-  return (
-    <section className="landing-section landing-recommended" aria-label="اساتید پیشنهادی">
-      <div className="public-container">
-        <SectionTitle
-          kicker="هر بار تازه"
-          title="اساتید پیشنهادی وُدّا"
-          sub="چیدمان وزنی بر پایهٔ rank استاد — با هر بازدید چیدمان تازه‌ای می‌بینی."
-        />
-        {teachers === null ? (
-          <RecommendedSkeleton />
-        ) : teachers.length === 0 ? (
-          <div className="landing-empty-state" role="status">
-            <span><Icon name="sparkle" size={27} /></span>
-            <strong>پیشنهادها هنوز آماده نیست</strong>
-            <p>پس از تکمیل پروفایل استادان، چیدمان پیشنهادی این‌جا نمایش داده می‌شود.</p>
-          </div>
-        ) : (
-          <div className="vodda-teachers-frame">
-            <div className="vodda-hscroll vodda-teacher-row">
-              {teachers.map((teacher) => <WebTeacherCard key={teacher.id} teacher={teacher} />)}
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/* ═════════ ۱.ب.۳ — اساتید بانو (وب) — هم‌گامی با کاروسل اپ ═════════
- * درخواست مدیر: بخش پایانی صفحهٔ اصلی برای استادان بانو با هویت رنگی متمایز
- * (رز/گل‌مُشکی به‌جای طلایی برند). همان ردیف اسکرول اساتید برتر؛ فیلتر female. */
-export function BanoTeachers({ teachers, unavailable = false }: { teachers: Teacher[]; unavailable?: boolean }) {
-  const bano = useMemo(() => teachers.filter((teacher) => teacher.female), [teachers]);
-
-  return (
-    <section className="landing-section landing-bano" aria-label="اساتید بانو">
-      <div className="public-container">
-        <div className="landing-section-head">
-          <SectionTitle
-            kicker="اساتید بانو وُدّا"
-            title="قرآن‌آموزی در محضر بانوان استاد"
-            sub="استادان بانوی وُدّا در یک نگاه — بانوانی که در محضر خانم‌ها آرام‌تر می‌آموزند، این‌جا انتخاب می‌کنند."
-            center={false}
-          />
-          <WebBtn variant="ghost" icon="arrowL" href="/search?female=true">مشاهده همه اساتید بانو</WebBtn>
-        </div>
-
-        {bano.length ? (
-          <>
-            {/* ۱.ب.۴ — شعار برجستهٔ سرِ کاروسل — کادرها پس از شعار به نمایش درمی‌آیند */}
-            <p className="vodda-carousel-slogan vodda-carousel-slogan-bano">قرآن را با مهرِ بانوانِ وُدّا بیاموزید</p>
-            <div className="vodda-teachers-frame vodda-teachers-frame-bano">
-              <div className="vodda-hscroll vodda-teacher-row">
-                {bano.slice(0, 10).map((teacher) => <WebTeacherCard key={teacher.id} teacher={teacher} />)}
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className="landing-empty-state" role="status">
-            <span><Icon name="heart" size={27} /></span>
-            <strong>{unavailable ? 'ارتباط با فهرست استادان برقرار نیست' : 'هنوز استاد بانویی منتشر نشده'}</strong>
-            <p>{unavailable ? 'چند لحظه بعد دوباره تلاش کنید.' : 'پس از تأیید نخستین پروفایل‌ها، این بخش به‌صورت خودکار تکمیل می‌شود.'}</p>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
 export function WhyVodda() {
   const items = [
     ['shield' as const, 'پروفایل بررسی‌شده', 'استاد پیش از تأیید مدیر در نتایج عمومی نمایش داده نمی‌شود.'],
@@ -1108,7 +574,7 @@ export function WhyVodda() {
   ] as const;
 
   return (
-    <section className="landing-proof">
+    <section id="why" className="landing-proof">
       <GeoPattern color="#fff" opacity={0.045} />
       <div className="public-container landing-proof-grid">
         <div style={{ position: 'relative', maxWidth: 420 }}>
@@ -1131,72 +597,20 @@ export function WhyVodda() {
   );
 }
 
-function TeacherDashboardPreview() {
-  return (
-    <div className="teacher-preview-card" aria-hidden="true">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Avatar size={42} ring />
-        <span style={{ minWidth: 0, flex: 1 }}>
-          <small style={{ display: 'block', color: 'var(--ink-3)' }}>پنل استاد</small>
-          <strong style={{ display: 'block', marginTop: 2, fontSize: 13 }}>مدیریت آموزش در یک نگاه</strong>
-        </span>
-        <Icon name="refresh" size={17} style={{ color: 'var(--olive-600)' }} />
-      </div>
-      <div className="teacher-preview-wallet">
-        <small>موجودی قابل برداشت</small>
-        <strong>— <span>تومان</span></strong>
-        <div>
-          <span>امتیاز<strong>—</strong></span>
-          <i />
-          <span>جلسات<strong>—</strong></span>
-          <i />
-          <span>نظرها<strong>—</strong></span>
-        </div>
-      </div>
-      <div className="teacher-preview-actions">
-        <span><Icon name="book" size={18} />خدمات من</span>
-        <span><Icon name="clock" size={18} />زمان کاری</span>
-        <span><Icon name="wallet" size={18} />کیف پول</span>
-        <span><Icon name="calendar" size={18} />جلسات</span>
-      </div>
-    </div>
-  );
-}
-
-export function BecomeTeacher() {
-  return (
-    <section className="landing-section">
-      <div className="public-container">
-        <div className="landing-teacher-cta">
-          <div className="landing-teacher-cta-copy">
-            <div className="landing-eyebrow"><Icon name="award" size={16} />برای استادان</div>
-            <h2>فضای حرفه‌ای خود را در وُدّا بسازید.</h2>
-            <p>
-              خدمات، تعرفه و زمان‌های کاری را مدیریت کنید، درخواست‌های جلسه را ببینید و درآمد و برداشت‌ها را در یک فضای یکپارچه پیگیری کنید.
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 9 }}>
-              <WebBtn size="lg" href="/panel/teacher/register" icon="arrowL">ثبت درخواست استادی</WebBtn>
-              <WebBtn size="lg" variant="ghost" href="/panel/teacher">ورود استاد</WebBtn>
-            </div>
-          </div>
-          <TeacherDashboardPreview />
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export function DownloadApp() {
+  /* لندینگ متمرکز — فراخوان نهایی: پنل تیرهٔ برند با دکمهٔ معکوس؛
+   * بزرگ‌ترین «ورود به اپ» صفحه، پس از معرفی و فرآیند. */
   return (
-    <section className="landing-app-cta">
+    <section id="enter" className="landing-app-cta">
       <div className="public-container">
         <div className="landing-app-cta-inner">
-          <span className="landing-app-cta-icon"><Icon name="grid" size={25} /></span>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <strong>تجربهٔ کامل وُدّا در اپ</strong>
-            <p>همین رابط یکپارچه در وب و نسخهٔ موبایل در دسترس است.</p>
+          <GeoPattern color="#fff" opacity={0.05} />
+          <div className="landing-app-cta-copy">
+            <span className="landing-app-cta-badge"><Icon name="sparkle" size={13} /> تجربهٔ کامل وُدّا در اپ</span>
+            <strong>همین حالا مسیر یادگیری قرآن را شروع کنید</strong>
+            <p>موضوع و سطح خود را انتخاب کنید، استاد تأییدشده بیابید و نخستین جلسهٔ آنلاین را رزرو کنید — همه در یک فضای امن و شفاف.</p>
           </div>
-          <WebBtn href="/app" variant="dark" icon="arrowL">ورود به اپ وُدّا</WebBtn>
+          <AppEnterButton variant="band" />
         </div>
       </div>
     </section>
