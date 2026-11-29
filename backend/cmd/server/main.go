@@ -99,6 +99,13 @@ func main() {
 	pointRepo := repository.NewPointRepository(db)
 	challengeUsecase := usecase.NewChallengeUsecase(challengeRepo, pointRepo, userRepo, notifRepo)
 
+	// اختلاف جلسات (بند ۱۰) — ثبت طرفین، رسیدگی صریح ادمین.
+	disputeRepo := repository.NewDisputeRepository(db)
+	disputeUsecase := usecase.NewDisputeUsecase(
+		disputeRepo, sessionRepo, teacherRepo, userRepo, financialRepo, notifRepo,
+		&usecase.NoShowConfig{CompensationPercent: cfg.NoShowCompensationPercent},
+	)
+
 	h := &delivery.Handler{
 		Auth:         usecase.NewAuthUsecase(userRepo, otpRepo, sender, tm, cfg).WithObservers(notifRepo, settingsRepo),
 		User:         usecase.NewUserUsecase(userRepo, teacherRepo, onboardingRepo),
@@ -108,9 +115,9 @@ func main() {
 		Dispatch:     dispatchUsecase,
 		Ceremony:     ceremonyUsecase,
 		Wallet: usecase.NewWalletUsecaseWithFinancial(
-			walletRepo, userRepo, teacherRepo, notifRepo, financialRepo,
-			cfg.DevWalletChargeEnabled && !cfg.IsProduction(),
-		),
+				walletRepo, userRepo, teacherRepo, notifRepo, financialRepo,
+				cfg.DevWalletChargeEnabled && !cfg.IsProduction(),
+			).WithSettlementConfig(cfg.PlatformCommissionPercent, cfg.WithdrawalReviewHours, cfg.SettlementMaxDays),
 		Review: usecase.NewReviewUsecase(reviewRepo, sessionRepo, teacherRepo, reviewTransactionRepo),
 		Admin: usecase.NewAdminUsecase(userRepo, teacherRepo, sessionRepo, walletRepo, notifRepo, analyticsRepo,
 			usecase.AdminExtendedDeps{
@@ -125,6 +132,7 @@ func main() {
 		Live:         delivery.NewLiveHub(),
 		BBB:          bbbUsecase,
 		Challenge:    challengeUsecase,
+		Dispute:      disputeUsecase,
 		Blog:         usecase.NewBlogUsecase(postRepo),
 		Payment:      paymentUsecase,
 		FrontendBase: cfg.FrontendBaseURL,

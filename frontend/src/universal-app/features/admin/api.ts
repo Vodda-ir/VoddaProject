@@ -552,6 +552,98 @@ export async function processAdminWithdrawal(runtime: PlatformRuntime, id: numbe
   });
 }
 
+/* ── اختلاف جلسات (تابلوی ادمین) ── */
+
+export type AdminDisputeRow = {
+  id: number;
+  sessionId: number;
+  openedBy: number;
+  /** learner | teacher */
+  openedByRole: "learner" | "teacher";
+  /** teacher_absent | learner_absent | quality_issue | refund_request | other */
+  reason: string;
+  description: string;
+  /** open | in_review | resolved | rejected */
+  status: string;
+  resolution: string;
+  refundAmount: number;
+  compensation: number;
+  teacherShare: number;
+  handledBy: number | null;
+  sessionTitle: string;
+  openedByName: string;
+  createdAt: string;
+  updatedAt: string;
+  session: { id: number; title: string; price: number; status: string; scheduledAt: string } | null;
+};
+
+function parseDispute(row: Record<string, unknown>): AdminDisputeRow | null {
+  const id = asNumber(row.id);
+  if (id <= 0) return null;
+  const session = dataOf(row.session);
+  const role = asString(row.opened_by_role, "learner");
+  return {
+    id,
+    sessionId: asNumber(row.session_id),
+    openedBy: asNumber(row.opened_by),
+    openedByRole: role === "teacher" ? "teacher" : "learner",
+    reason: asString(row.reason, "other"),
+    description: asString(row.description),
+    status: asString(row.status) || "open",
+    resolution: asString(row.resolution),
+    refundAmount: asNumber(row.refund_amount),
+    compensation: asNumber(row.compensation),
+    teacherShare: asNumber(row.teacher_share),
+    handledBy: typeof row.handled_by === "number" ? row.handled_by : null,
+    sessionTitle: asString(row.session_title) || asString(session.title),
+    openedByName: asString(row.opened_by_name) || (role === "teacher" ? "استاد" : "قرآن‌آموز"),
+    createdAt: asString(row.created_at),
+    updatedAt: asString(row.updated_at),
+    session:
+      asNumber(session.id) > 0
+        ? {
+            id: asNumber(session.id),
+            title: asString(session.title),
+            price: asNumber(session.price),
+            status: asString(session.status),
+            scheduledAt: asString(session.scheduled_at),
+          }
+        : null,
+  };
+}
+
+export async function fetchAdminDisputes(
+  runtime: PlatformRuntime,
+  status?: string,
+  limit = 30,
+  offset = 0,
+): Promise<AdminList<AdminDisputeRow>> {
+  const search = new URLSearchParams();
+  if (status) search.set("status", status);
+  search.set("limit", String(limit));
+  search.set("offset", String(offset));
+  const response = await runtime.request<ApiEnvelope>(`/admin/disputes?${search.toString()}`);
+  return listFrom(response, parseDispute);
+}
+
+/** ثبت تصمیم رسیدگی — تأیید با اعمال دقیق مبالغ به کیف پول‌ها، یا رد ادعا. */
+export async function resolveAdminDispute(
+  runtime: PlatformRuntime,
+  id: number,
+  input: { resolution: string; refundAmount: number; compensation: number; teacherShare: number; reject: boolean },
+): Promise<void> {
+  await runtime.request<ApiEnvelope>(`/admin/disputes/${id}/resolve`, {
+    method: "POST",
+    body: JSON.stringify({
+      resolution: input.resolution,
+      refund_amount: input.refundAmount,
+      compensation: input.compensation,
+      teacher_share: input.teacherShare,
+      reject: input.reject,
+    }),
+  });
+}
+
 /* ── پشتیبانی (تابلوی ادمین) ── */
 
 export type AdminTicketRow = {

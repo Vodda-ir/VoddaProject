@@ -40,6 +40,8 @@ type Handler struct {
 	// BBB drives the BigBlueButton classroom (اشتراک بیگ‌بلوباتن ایران);
 	// nil keeps the feature off without touching the built-in live room.
 	BBB *usecase.BbbUsecase
+	// Dispute صف اختلاف جلسات (بند ۱۰) — ثبت از سمت طرفین و رسیدگی ادمین.
+	Dispute *usecase.DisputeUsecase
 	// FrontendBase is the public frontend origin the Google login callback
 	// redirects into (normally FRONTEND_BASE_URL).
 	FrontendBase string
@@ -239,7 +241,13 @@ func (h *Handler) GetTeacher(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	ok(c, gin.H{"teacher": t, "reviews": reviews})
+	// بند ۶ — پروفایل چندعاملی عمومی استاد (کیفیت/وقت/تعامل).
+	breakdown, err := h.Teacher.RatingBreakdownOf(c, paramID(c))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, gin.H{"teacher": t, "reviews": reviews, "rating_breakdown": breakdown})
 }
 
 func (h *Handler) TeacherWorkTimes(c *gin.Context) {
@@ -602,15 +610,36 @@ func (h *Handler) CompleteSession(c *gin.Context) {
 
 func (h *Handler) Rate(c *gin.Context) {
 	var in struct {
-		SessionID uint   `json:"session_id" binding:"required"`
-		Rating    int    `json:"rating" binding:"required"`
-		Text      string `json:"text"`
+		SessionID        uint   `json:"session_id" binding:"required"`
+		Rating           int    `json:"rating" binding:"required"`
+		QualityScore     int    `json:"quality_score"`
+		PunctualityScore int    `json:"punctuality_score"`
+		InteractionScore int    `json:"interaction_score"`
+		Text             string `json:"text"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		fail(c, domain.ErrValidation)
 		return
 	}
-	review, err := h.Review.Rate(c, userID(c), usecase.RateInput{SessionID: in.SessionID, Rating: in.Rating, Text: in.Text})
+	// سازگاری نسخه‌های قدیمی اپ: اگر سه نمرهٔ عوامل نیامده باشد، نمرهٔ کلی
+	// جای آن‌ها می‌نشیند تا هیچ کلاینت به‌روزنشده هنگام امتیازدهی خطا نگیرد.
+	if in.QualityScore == 0 {
+		in.QualityScore = in.Rating
+	}
+	if in.PunctualityScore == 0 {
+		in.PunctualityScore = in.Rating
+	}
+	if in.InteractionScore == 0 {
+		in.InteractionScore = in.Rating
+	}
+	review, err := h.Review.Rate(c, userID(c), usecase.RateInput{
+		SessionID:        in.SessionID,
+		Rating:           in.Rating,
+		QualityScore:     in.QualityScore,
+		PunctualityScore: in.PunctualityScore,
+		InteractionScore: in.InteractionScore,
+		Text:             in.Text,
+	})
 	if err != nil {
 		fail(c, err)
 		return

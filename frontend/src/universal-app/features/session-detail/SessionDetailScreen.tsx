@@ -4,7 +4,7 @@
 // کادر وضعیت با حاشیهٔ برجسته، مشخصات کامل جلسه، چت هماهنگی طرفین،
 // شروع کلاس تصویری، تأیید/رد برای استاد، پایان جلسه و نظرسنجی برای شاگرد.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UniversalAppConfig } from "../../config";
 import { usePlatform } from "../../platform/context";
 import { navigateApp } from "../../router";
@@ -29,20 +29,36 @@ import {
 import { messageOf } from "../../ui/errorMessage";
 import { formatWalletAmount } from "../wallet/WalletTransactionCard";
 import { localizedDigits } from "../../ui/persian";
-import { formatAppDate } from "../../ui/jalali";
+import { formatAppDate, formatAppDateTime } from "../../ui/jalali";
 import { createSessionReview } from "../sessions/api";
+import {
+  EMPTY_REVIEW_FACTOR_SCORES,
+  reviewFactorsComplete,
+  ReviewFactorStars,
+  type ReviewFactorScores,
+} from "../sessions/ReviewFactorStars";
 import {
   acceptTeacherSession,
   cancelSessionAsLearner,
+  cancelSessionAsTeacher,
   completeTeacherSession,
   getBbbJoin,
-  getTeacherUnseenSessionCount,
+  getRefundPreview,
   getSessionDetail,
+  getSessionDisputes,
   getSessionMessages,
+  getTeacherUnseenSessionCount,
   isMyMessage,
+  openSessionDispute,
+  proposeSessionReschedule,
   rejectTeacherSession,
+  respondSessionReschedule,
   sendSessionMessage,
+  withdrawSessionReschedule,
+  type DisputeReason,
+  type RefundPreviewData,
   type SessionDetailData,
+  type SessionDisputeData,
   type SessionMessageData,
 } from "./api";
 import { LiveRoom } from "./LiveRoom";
@@ -108,6 +124,71 @@ function timeHint(detail: SessionDetailData, lang: "fa" | "en", L: (text: string
   return L("شروع کلاس {date} ساعت {time}")
     .replace("{date}", formatAppDate(detail.localDate, lang))
     .replace("{time}", localizedDigits(detail.localStart, lang));
+}
+
+/* ─────────────────────────  اعتراض و رسیدگی (فاز ۱)  ───────────────────────── */
+
+const DISPUTE_REASONS: Array<{ slug: DisputeReason; label: string }> = [
+  { slug: "teacher_absent", label: "غیبت استاد" },
+  { slug: "learner_absent", label: "غیبت من" },
+  { slug: "quality_issue", label: "کیفیت جلسه" },
+  { slug: "refund_request", label: "درخواست بازگشت وجه" },
+  { slug: "other", label: "موضوع دیگر" },
+];
+
+function disputeReasonLabel(reason: string): string {
+  return DISPUTE_REASONS.find((option) => option.slug === reason)?.label ?? "موضوع دیگر";
+}
+
+/** رنگ چیپ وضعیت اعتراض — باز: طلایی، در حال بررسی: خنثی، حل‌شده: سبز، رد‌شده: قرمز. */
+function disputeStatusChip(status: string): { label: string; ink: string; background: string; border: string } {
+  switch (status) {
+    case "open":
+      return { label: "در انتظار بررسی", ink: colors.goldDark, background: colors.goldBackground, border: colors.goldSoft };
+    case "in_review":
+      return { label: "در حال بررسی", ink: colors.inkSecondary, background: colors.surfaceSoft, border: colors.sand200 };
+    case "resolved":
+      return { label: "حل شد", ink: colors.greenDeep, background: colors.greenBackground, border: colors.greenBorder };
+    case "rejected":
+      return { label: "رد شد", ink: colors.danger, background: colors.dangerBackground, border: "rgba(166,81,81,.3)" };
+    default:
+      return { label: status, ink: colors.inkSecondary, background: colors.surfaceSoft, border: colors.sand200 };
+  }
+}
+
+/** بخش اعتراض برای هر دو نقش — پس از پایان/لغو، یا در جلسهٔ تأییدشدهٔ گذشته از موعد. */
+function canOpenDisputeSection(detail: SessionDetailData): boolean {
+  if (detail.status === "done" || detail.status === "canceled") return true;
+  if (detail.status !== "confirmed") return false;
+  const start = startMs(detail);
+  return !Number.isNaN(start) && Date.now() >= start;
+}
+
+/** چیپ مبلغ نتیجهٔ رسیدگی — فقط وقتی مبلغ مثبت است نمایش داده می‌شود. */
+function DisputeAmountChip({ label, value }: { label: string; value: number }) {
+  const { L, lang } = useAppearance();
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 4,
+        padding: "4px 10px",
+        borderRadius: 10,
+        background: colors.surface,
+        border: `1px solid ${colors.sand150}`,
+        fontSize: 11.5,
+        fontWeight: 700,
+        color: colors.inkSecondary,
+      }}
+    >
+      {L(label)}
+      <strong style={{ color: colors.olive700, fontWeight: 800 }}>
+        {localizedDigits(formatWalletAmount(value), lang)}
+      </strong>
+      {L("تومان")}
+    </span>
+  );
 }
 
 /* ─────────────────────────  چت هماهنگی  ───────────────────────── */
@@ -259,6 +340,20 @@ export function SessionDetailScreen({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [sending, setSending] = useState(false);
 
+  // فاز ۱ — لغو پلکانی، لغو استاد و جابجایی جلسه
+  const [teacherCancelOpen, setTeacherCancelOpen] = useState(false);
+  const [cancelPreview, setCancelPreview] = useState<RefundPreviewData | null>(null);
+  const [cancelPreviewLoading, setCancelPreviewLoading] = useState(false);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [rescheduleDate, setRescheduleDate] = useState("");
+  const [rescheduleTime, setRescheduleTime] = useState("");
+  // فاز ۱ — اعتراض و رسیدگی
+  const [disputes, setDisputes] = useState<SessionDisputeData[]>([]);
+  const [disputesLoading, setDisputesLoading] = useState(false);
+  const [disputeSheetOpen, setDisputeSheetOpen] = useState(false);
+  const [disputeReason, setDisputeReason] = useState<DisputeReason | "">("");
+  const [disputeText, setDisputeText] = useState("");
+
   // نقش نمایشگر به پوستهٔ اپ گزارش می‌شود تا ناوبری استاد/شاگرد درست باشد.
   useEffect(() => {
     if (detail) onRoleResolved?.(detail.viewerRole === "admin" ? "teacher" : detail.viewerRole);
@@ -270,6 +365,8 @@ export function SessionDetailScreen({
   const [reviewText, setReviewText] = useState("");
   const [reviewSaving, setReviewSaving] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
+  // امتیازهای چندعاملی (کیفیت/وقت/تعامل) — POST /reviews هر سه را الزام می‌کند
+  const [factorScores, setFactorScores] = useState<ReviewFactorScores>(EMPTY_REVIEW_FACTOR_SCORES);
 
   const load = useCallback(async () => {
     if (!Number.isInteger(id) || id <= 0) {
@@ -308,6 +405,51 @@ export function SessionDetailScreen({
     const timer = window.setInterval(() => void loadMessages(), messagePollMs);
     return () => window.clearInterval(timer);
   }, [loadMessages, messagePollMs]);
+
+  // کمینهٔ تاریخ فرم جابجایی — امروز به وقت محلی مرورگر (ورودی date میلادی است)
+  const todayLocal = useMemo(() => {
+    const now = new Date();
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  }, []);
+
+  // اعتراض‌های جلسه — پس از پایان/لغو (یا موعدهٔ گذشتهٔ جلسهٔ تأییدشده) بارگیری می‌شود
+  const loadDisputes = useCallback(async () => {
+    if (!Number.isInteger(id) || id <= 0) return;
+    setDisputesLoading(true);
+    try {
+      setDisputes(await getSessionDisputes(runtime, id));
+    } catch {
+      // فهرست اعتراضات اختیاری است — خطا نادیده گرفته می‌شود
+    } finally {
+      setDisputesLoading(false);
+    }
+  }, [id, runtime]);
+
+  useEffect(() => {
+    if (detail && canOpenDisputeSection(detail)) void loadDisputes();
+  }, [detail, loadDisputes]);
+
+  // پیش‌نمایش سیاست لغو پلکانی — با باز شدن شیت لغو (قرآن‌آموز) از بک‌اند گرفته می‌شود
+  useEffect(() => {
+    if (!cancelOpen || !detail) return;
+    let active = true;
+    setCancelPreview(null);
+    setCancelPreviewLoading(true);
+    getRefundPreview(runtime, detail.id)
+      .then((preview) => {
+        if (active) setCancelPreview(preview);
+      })
+      .catch(() => {
+        // پیش‌نمایش کمک‌محتواست — بدون آن هم لغو ممکن است
+      })
+      .finally(() => {
+        if (active) setCancelPreviewLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [cancelOpen, detail, runtime]);
 
   // کلاس کامل بیگ‌بلوباتن — URL امضاشده از سرور گرفته و در مرورگر باز می‌شود
   // (اپ: مرورگر سیستم؛ وب: تب جدید). برگزاری جلسات تصویری فعلاً فقط روی
@@ -359,7 +501,14 @@ export function SessionDetailScreen({
     setReviewSaving(true);
     setReviewError(null);
     try {
-      await createSessionReview(runtime, { sessionId: detail.id, rating, text: reviewText });
+      await createSessionReview(runtime, {
+        sessionId: detail.id,
+        rating,
+        text: reviewText,
+        qualityScore: factorScores.qualityScore,
+        punctualityScore: factorScores.punctualityScore,
+        interactionScore: factorScores.interactionScore,
+      });
       setSurveyOpen(false);
       await load();
     } catch (reviewFailure) {
@@ -396,6 +545,16 @@ export function SessionDetailScreen({
   // در حالت تصویری، برگزاری کلاس فعلاً فقط از مسیر بیگ‌بلوباتن است.
   const voddaRoomVisible = VODDA_LIVE_ROOM_ENABLED || detail.mode === "voice";
   const showSurvey = isLearner && detail.status === "done" && !detail.rated;
+  // فاز ۱ — جابجایی جلسه: پیشنهاددهنده دکمهٔ پس‌گرفتن دارد، طرف مقابل تأیید/رد
+  const rescheduleProposerIsMe =
+    (detail.rescheduleProposedBy === "learner" && isLearner) ||
+    (detail.rescheduleProposedBy === "teacher" && isTeacher);
+  const rescheduleActive =
+    Boolean(detail.rescheduleNewAt) &&
+    (detail.status === "pending" || detail.status === "confirmed");
+  // فاز ۱ — اعتراض‌ها: ثبت گزارش جدید فقط وقتی اعتراضِ باز/در‌حال‌بررسی وجود ندارد
+  const canFileDispute = !disputes.some((item) => item.status === "open" || item.status === "in_review");
+  const factorsComplete = reviewFactorsComplete(factorScores);
 
   return (
     <section className="vodda-screen" style={{ display: "grid", gap: spacing.xl }}>
@@ -517,6 +676,104 @@ export function SessionDetailScreen({
           </p>
         ) : null}
       </div>
+
+      {/* فاز ۱ — پیشنهاد جابجایی جلسه: قطعی شدن زمان جدید فقط با تأیید طرف مقابل */}
+      {detail.rescheduleNewAt && rescheduleActive ? (
+        <Card
+          role="status"
+          style={{
+            display: "grid",
+            gap: 10,
+            padding: 16,
+            borderRadius: 22,
+            border: `1.5px solid ${colors.goldSoft}`,
+            background: gradients.goldPanel,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span
+              style={{
+                width: 42,
+                height: 42,
+                display: "grid",
+                placeItems: "center",
+                borderRadius: 14,
+                flex: "0 0 42px",
+                background: colors.goldBackground,
+                border: `1px solid ${colors.goldSoft}`,
+                color: colors.goldDark,
+              }}
+            >
+              <Icon name="calendar" size={21} />
+            </span>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <strong style={{ display: "block", fontSize: 13.5, fontWeight: 800, color: colors.goldInk }}>
+                {L("پیشنهاد جابجایی جلسه")}
+              </strong>
+              <span style={{ display: "block", fontSize: 11.5, color: colors.goldInkSoft, marginTop: 1 }}>
+                {detail.rescheduleProposedBy === "learner"
+                  ? L("پیشنهاد از سوی قرآن‌آموز")
+                  : L("پیشنهاد از سوی استاد")}
+              </span>
+            </div>
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 7,
+              padding: "12px 14px",
+              borderRadius: 14,
+              background: colors.surface,
+              border: `1px solid ${colors.sand150}`,
+              color: colors.ink,
+              fontSize: 12.5,
+              fontWeight: 700,
+            }}
+          >
+            <Icon name="clock" size={16} style={{ flex: "0 0 auto", color: colors.goldDark }} />
+            {formatAppDateTime(detail.rescheduleNewAt, lang, { withWeekday: true })}
+          </div>
+          {rescheduleProposerIsMe ? (
+            <>
+              <span style={{ fontSize: 11.5, color: colors.inkMuted, lineHeight: 1.9 }}>
+                {L("شما این پیشنهاد را ثبت کرده‌اید؛ تا پاسخ طرف مقابل می‌توانید آن را پس بگیرید.")}
+              </span>
+              <Button
+                variant="secondary"
+                loading={busy}
+                onClick={() => void runAction(() => withdrawSessionReschedule(runtime, detail.id))}
+              >
+                <Icon name="refresh" size={17} />
+                {L("پس گرفتن پیشنهاد")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <span style={{ fontSize: 11.5, color: colors.inkMuted, lineHeight: 1.9 }}>
+                {L("زمان جدید به‌محض تأیید قطعی می‌شود.")}
+              </span>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <Button
+                  variant="secondary"
+                  loading={busy}
+                  onClick={() => void runAction(() => respondSessionReschedule(runtime, detail.id, false))}
+                >
+                  <Icon name="x" size={16} />
+                  {L("رد پیشنهاد")}
+                </Button>
+                <Button
+                  loading={busy}
+                  onClick={() => void runAction(() => respondSessionReschedule(runtime, detail.id, true))}
+                >
+                  <Icon name="checkCircle" size={17} />
+                  {L("تأیید زمان جدید")}
+                </Button>
+              </div>
+            </>
+          )}
+        </Card>
+      ) : null}
 
       {actionError ? (
         <p role="alert" style={{ margin: 0, fontSize: 12.5, color: colors.danger, background: "rgba(179,64,58,.08)", borderRadius: 12, padding: "10px 13px" }}>
@@ -709,11 +966,50 @@ export function SessionDetailScreen({
                   : L("جلسه تأیید شد. برای هماهنگی از چت زیر استفاده کنید و سر موعد وارد کلاس تصویری شوید.")}
           </span>
           {canCancelSession(detail) ? (
-            <Button variant="secondary" fullWidth loading={busy} onClick={() => setCancelOpen(true)}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setRescheduleDate("");
+                  setRescheduleTime("");
+                  setRescheduleOpen(true);
+                }}
+              >
+                <Icon name="calendar" size={16} />
+                {L("جابجایی جلسه")}
+              </Button>
+              <Button variant="secondary" loading={busy} onClick={() => setCancelOpen(true)}>
+                <Icon name="x" size={17} />
+                {L("لغو جلسه")}
+              </Button>
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {/* فاز ۱ — اقدامات استاد پیش از شروع: جابجایی زمان یا لغو با بازگشت کامل وجه */}
+      {isTeacher && canCancelSession(detail) ? (
+        <Card style={{ display: "grid", gap: 10, padding: 15, borderRadius: 22 }}>
+          <span style={{ fontSize: 12, color: colors.inkMuted, lineHeight: 1.9 }}>
+            {L("پیش از شروع جلسه می‌توانید زمان را با قرآن‌آموز جابجا کنید یا جلسه را لغو کنید؛ در لغو، وجه به‌طور کامل بازمی‌گردد.")}
+          </span>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setRescheduleDate("");
+                setRescheduleTime("");
+                setRescheduleOpen(true);
+              }}
+            >
+              <Icon name="calendar" size={16} />
+              {L("جابجایی جلسه")}
+            </Button>
+            <Button variant="danger" loading={busy} onClick={() => setTeacherCancelOpen(true)}>
               <Icon name="x" size={17} />
               {L("لغو جلسه")}
             </Button>
-          ) : null}
+          </div>
         </Card>
       ) : null}
 
@@ -733,7 +1029,17 @@ export function SessionDetailScreen({
                   </span>
                 </div>
               </div>
-              <Button fullWidth onClick={() => setSurveyOpen(true)} style={{ background: colors.gold, borderColor: colors.gold }}>
+              <Button
+                fullWidth
+                onClick={() => {
+                  setRating(5);
+                  setReviewText("");
+                  setReviewError(null);
+                  setFactorScores(EMPTY_REVIEW_FACTOR_SCORES);
+                  setSurveyOpen(true);
+                }}
+                style={{ background: colors.gold, borderColor: colors.gold }}
+              >
                 {L("شرکت در نظرسنجی و ثبت امتیاز")}
               </Button>
             </>
@@ -744,6 +1050,124 @@ export function SessionDetailScreen({
             </span>
           ) : null}
         </Card>
+      ) : null}
+
+      {/* فاز ۱ — اعتراض و رسیدگی: برای هر دو نقش، پس از پایان/لغو جلسه */}
+      {canOpenDisputeSection(detail) ? (
+        <section aria-label={L("اعتراض و رسیدگی")} style={{ display: "grid", gap: 10 }}>
+          <SectionHeader
+            title={L("اعتراض و رسیدگی")}
+            description={L("مشکل‌های گزارش‌شدهٔ این جلسه و پاسخ رسیدگی آن‌ها.")}
+          />
+          {disputesLoading && disputes.length === 0 ? (
+            <LoadingState label={L("در حال دریافت اعتراض‌ها…")} style={{ minHeight: 140 }} />
+          ) : disputes.length === 0 ? (
+            <Card style={{ display: "grid", gap: 10, padding: 15, borderRadius: 22 }}>
+              <span style={{ fontSize: 12.5, color: colors.inkMuted, lineHeight: 1.9 }}>
+                {L("اگر در این جلسه به مشکلی خوردید، گزارش کنید تا بررسی شود.")}
+              </span>
+            </Card>
+          ) : (
+            <Card style={{ display: "grid", gap: 0, padding: 0, borderRadius: 22, overflow: "hidden" }}>
+              {disputes.map((dispute, index) => {
+                const chip = disputeStatusChip(dispute.status);
+                return (
+                  <div
+                    key={dispute.id}
+                    style={{
+                      display: "grid",
+                      gap: 8,
+                      padding: 14,
+                      borderTop: index === 0 ? "none" : `1px solid ${colors.sand150}`,
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                      <strong style={{ fontSize: 13, fontWeight: 800, color: colors.ink }}>
+                        {L(disputeReasonLabel(dispute.reason))}
+                      </strong>
+                      <span
+                        aria-label={L(chip.label)}
+                        style={{
+                          padding: "3px 10px",
+                          borderRadius: radii.pill,
+                          fontSize: 11,
+                          fontWeight: 800,
+                          color: chip.ink,
+                          background: chip.background,
+                          border: `1px solid ${chip.border}`,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {L(chip.label)}
+                      </span>
+                    </div>
+                    {dispute.createdAt ? (
+                      <span style={{ ...typography.caption, color: colors.inkFaint }}>
+                        {formatAppDateTime(dispute.createdAt, lang, { withTime: false })}
+                      </span>
+                    ) : null}
+                    {dispute.description ? (
+                      <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.9, color: colors.inkSecondary }}>
+                        {L(dispute.description)}
+                      </p>
+                    ) : null}
+                    {dispute.resolution ? (
+                      <p
+                        style={{
+                          margin: 0,
+                          fontSize: 12,
+                          lineHeight: 1.9,
+                          color: colors.inkSecondary,
+                          background: colors.sand50,
+                          border: `1px solid ${colors.sand150}`,
+                          borderRadius: 10,
+                          padding: "8px 11px",
+                        }}
+                      >
+                        {L("پاسخ رسیدگی: {n}").replace("{n}", L(dispute.resolution))}
+                      </p>
+                    ) : null}
+                    {dispute.refundAmount > 0 || dispute.compensation > 0 || dispute.teacherShare > 0 ? (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {dispute.refundAmount > 0 ? (
+                          <DisputeAmountChip label="مبلغ بازگشتی" value={dispute.refundAmount} />
+                        ) : null}
+                        {dispute.compensation > 0 ? (
+                          <DisputeAmountChip label="کمک هزینه" value={dispute.compensation} />
+                        ) : null}
+                        {dispute.teacherShare > 0 ? (
+                          <DisputeAmountChip label="سهم استاد" value={dispute.teacherShare} />
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {dispute.openedByName ? (
+                      <span style={{ fontSize: 11.5, color: colors.inkFaint }}>
+                        {L("گزارش از سوی {n}").replace(
+                          "{n}",
+                          `${dispute.openedByRole === "teacher" ? L("استاد") : L("قرآن‌آموز")} ${N(dispute.openedByName)}`,
+                        )}
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </Card>
+          )}
+          {canFileDispute ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setDisputeReason("");
+                setDisputeText("");
+                setDisputeSheetOpen(true);
+              }}
+              style={{ minHeight: 48 }}
+            >
+              <Icon name="shield" size={17} />
+              {L("گزارش مشکل این جلسه")}
+            </Button>
+          ) : null}
+        </section>
       ) : null}
 
       {detail.mode === "text" ? (
@@ -815,9 +1239,64 @@ export function SessionDetailScreen({
         </div>
       </Sheet>
 
-      {/* دیالوگ لغو جلسه (قرآن‌آموز) */}
+      {/* دیالوگ لغو جلسه (قرآن‌آموز) — با پیش‌نمایش سیاست لغو پلکانی */}
       <Sheet open={cancelOpen} title={L("لغو جلسه")} onClose={() => { if (!busy) setCancelOpen(false); }}>
         <div style={{ display: "grid", gap: spacing.md }}>
+          {cancelPreviewLoading ? (
+            <span style={{ ...typography.caption, color: colors.inkMuted }}>{L("در حال محاسبهٔ بازگشت وجه…")}</span>
+          ) : null}
+          {cancelPreview ? (
+            <div
+              role="status"
+              aria-label={L("پیش‌نمایش بازگشت وجه")}
+              style={{
+                display: "grid",
+                gap: 8,
+                padding: 13,
+                borderRadius: 14,
+                border: `1px solid ${cancelPreview.tier === "none" ? "rgba(166,81,81,.35)" : colors.goldSoft}`,
+                background: cancelPreview.tier === "none" ? colors.dangerBackground : colors.goldBackground,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <strong
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    color: cancelPreview.tier === "none" ? colors.danger : colors.goldInk,
+                  }}
+                >
+                  {L(cancelPreview.title || "پیش‌نمایش بازگشت وجه")}
+                </strong>
+                <span
+                  aria-label={L("بازگشت {n} درصدی").replace("{n}", localizedDigits(cancelPreview.percent, lang))}
+                  style={{
+                    padding: "3px 10px",
+                    borderRadius: radii.pill,
+                    background: cancelPreview.tier === "none" ? colors.danger : gradients.goldRich,
+                    color: colors.onGold,
+                    fontSize: 11,
+                    fontWeight: 900,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {localizedDigits(cancelPreview.percent, lang)}٪ {L("بازگشت وجه")}
+                </span>
+              </div>
+              {cancelPreview.tier === "none" ? (
+                <span style={{ fontSize: 11.5, lineHeight: 1.9, color: colors.danger, fontWeight: 700 }}>
+                  {L("در کمتر از ۴ ساعت پیش از شروع، کل مبلغ به استاد تعلق می‌گیرد")}
+                </span>
+              ) : cancelPreview.refundAmount > 0 ? (
+                <span style={{ fontSize: 12, fontWeight: 800, color: colors.goldInk }}>
+                  {L("مبلغ بازگشتی: {n} تومان").replace(
+                    "{n}",
+                    localizedDigits(formatWalletAmount(cancelPreview.refundAmount), lang),
+                  )}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           <p style={{ ...typography.body, margin: 0, color: colors.inkSecondary }}>
             {L("لغو فقط پیش از زمان شروع مجاز است. در صورت موفقیت، مبلغ به کیف پول بازمی‌گردد.")}
           </p>
@@ -833,6 +1312,171 @@ export function SessionDetailScreen({
             }
           >
             {L("لغو جلسه")}
+          </Button>
+        </div>
+      </Sheet>
+
+      {/* دیالوگ لغو جلسه از سوی استاد — بازگشت کامل وجه به قرآن‌آموز */}
+      <Sheet open={teacherCancelOpen} title={L("لغو جلسه")} onClose={() => { if (!busy) setTeacherCancelOpen(false); }}>
+        <div style={{ display: "grid", gap: spacing.md }}>
+          <p style={{ ...typography.body, margin: 0, color: colors.inkSecondary }}>
+            {L("قرآن‌آموز به‌طور کامل بازگشت وجه می‌گیرد.")}
+          </p>
+          <Button
+            variant="danger"
+            fullWidth
+            loading={busy}
+            onClick={() =>
+              void runAction(async () => {
+                await cancelSessionAsTeacher(runtime, detail.id);
+                setTeacherCancelOpen(false);
+              })
+            }
+          >
+            {L("لغو جلسه")}
+          </Button>
+        </div>
+      </Sheet>
+
+      {/* فاز ۱ — شیت پیشنهاد جابجایی جلسه (هر دو نقش) */}
+      <Sheet open={rescheduleOpen} title={L("جابجایی جلسه")} onClose={() => { if (!busy) setRescheduleOpen(false); }}>
+        <div style={{ display: "grid", gap: spacing.md }}>
+          <p style={{ ...typography.bodySmall, margin: 0, color: colors.inkSecondary, lineHeight: 1.9 }}>
+            {L("طرف مقابل باید زمان جدید را تأیید کند؛ تا پیش از تأیید، جلسه سر وقت قبلی می‌ماند.")}
+          </p>
+          <label style={{ display: "grid", gap: spacing.sm, ...typography.bodySmall }}>
+            <span style={{ fontWeight: 700 }}>{L("تاریخ جدید")}</span>
+            <input
+              type="date"
+              value={rescheduleDate}
+              min={todayLocal}
+              onChange={(event) => setRescheduleDate(event.target.value)}
+              disabled={busy}
+              aria-label={L("تاریخ جدید")}
+              style={{
+                width: "100%",
+                minHeight: 50,
+                padding: `11px ${spacing.lg}px`,
+                border: `1px solid ${colors.sand200}`,
+                borderRadius: radii.md,
+                color: colors.ink,
+                background: colors.surface,
+                fontFamily: typography.fontFamily,
+                ...typography.body,
+              }}
+            />
+          </label>
+          <label style={{ display: "grid", gap: spacing.sm, ...typography.bodySmall }}>
+            <span style={{ fontWeight: 700 }}>{L("ساعت جدید")}</span>
+            <input
+              type="time"
+              value={rescheduleTime}
+              onChange={(event) => setRescheduleTime(event.target.value)}
+              disabled={busy}
+              aria-label={L("ساعت جدید")}
+              style={{
+                width: "100%",
+                minHeight: 50,
+                padding: `11px ${spacing.lg}px`,
+                border: `1px solid ${colors.sand200}`,
+                borderRadius: radii.md,
+                color: colors.ink,
+                background: colors.surface,
+                fontFamily: typography.fontFamily,
+                ...typography.body,
+              }}
+            />
+          </label>
+          <Button
+            fullWidth
+            loading={busy}
+            disabled={!rescheduleDate || !rescheduleTime}
+            onClick={() =>
+              void runAction(async () => {
+                if (!rescheduleDate || !rescheduleTime) {
+                  throw new Error(L("تاریخ و ساعت جدید را کامل انتخاب کنید."));
+                }
+                // ترکیب تاریخ/ساعت به ISO — ورودی مرورگر میلادی محلی است؛ همان را UTC می‌کنیم
+                const iso = new Date(`${rescheduleDate}T${rescheduleTime}:00`).toISOString();
+                if (Number.isNaN(Date.parse(iso))) {
+                  throw new Error(L("تاریخ و ساعت جدید را کامل انتخاب کنید."));
+                }
+                await proposeSessionReschedule(runtime, detail.id, iso);
+                setRescheduleOpen(false);
+              })
+            }
+          >
+            <Icon name="calendar" size={17} />
+            {L("ارسال پیشنهاد")}
+          </Button>
+        </div>
+      </Sheet>
+
+      {/* فاز ۱ — شیت گزارش مشکل جلسه (اعتراض) */}
+      <Sheet open={disputeSheetOpen} title={L("گزارش مشکل این جلسه")} onClose={() => { if (!busy) setDisputeSheetOpen(false); }}>
+        <div style={{ display: "grid", gap: spacing.md }}>
+          <span style={{ fontWeight: 700, fontSize: 13, color: colors.ink }}>{L("نوع مشکل")}</span>
+          <div role="group" aria-label={L("نوع مشکل")} style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {DISPUTE_REASONS.map((option) => {
+              const selected = disputeReason === option.slug;
+              return (
+                <button
+                  key={option.slug}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={busy}
+                  onClick={() => setDisputeReason(option.slug)}
+                  style={{
+                    minHeight: 44,
+                    padding: "9px 14px",
+                    borderRadius: radii.pill,
+                    border: `1.5px solid ${selected ? colors.goldSoft : colors.sand200}`,
+                    background: selected ? colors.goldBackground : colors.surface,
+                    color: selected ? colors.goldInk : colors.inkSecondary,
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    fontFamily: typography.fontFamily,
+                    cursor: busy ? "wait" : "pointer",
+                  }}
+                >
+                  {L(option.label)}
+                </button>
+              );
+            })}
+          </div>
+          <label style={{ display: "grid", gap: spacing.sm, ...typography.bodySmall }}>
+            <span style={{ fontWeight: 700 }}>{L("شرح مشکل")}</span>
+            <textarea
+              value={disputeText}
+              onChange={(event) => setDisputeText(event.target.value)}
+              rows={4}
+              maxLength={1000}
+              disabled={busy}
+              placeholder={L("چه اتفاقی افتاد؟ شرح کوتاهی بنویسید…")}
+              style={{ width: "100%", resize: "vertical", padding: spacing.md, border: `1px solid ${colors.sand200}`, borderRadius: radii.md, color: colors.ink, background: colors.surface, boxShadow: shadows.xs, fontFamily: typography.fontFamily, ...typography.body }}
+            />
+          </label>
+          <span style={{ ...typography.caption, color: colors.inkMuted }}>
+            {L("حداقل ۵ نویسه لازم است؛ حداکثر ۱۰۰۰ نویسه.")}
+          </span>
+          <Button
+            fullWidth
+            loading={busy}
+            disabled={!disputeReason || disputeText.trim().length < 5}
+            onClick={() =>
+              void runAction(async () => {
+                if (!disputeReason) throw new Error(L("نوع مشکل را انتخاب کنید."));
+                const trimmed = disputeText.trim();
+                if (trimmed.length < 5) throw new Error(L("شرح مشکل باید حداقل ۵ نویسه باشد."));
+                await openSessionDispute(runtime, detail.id, disputeReason, trimmed);
+                setDisputeSheetOpen(false);
+                setDisputeReason("");
+                setDisputeText("");
+                await loadDisputes();
+              })
+            }
+          >
+            {L("ثبت اعتراض")}
           </Button>
         </div>
       </Sheet>
@@ -862,6 +1506,12 @@ export function SessionDetailScreen({
               </button>
             ))}
           </div>
+          {/* فاز ۱ — سه معیار الزامی؛ ثبت تا انتخاب هر سه قفل است */}
+          <ReviewFactorStars
+            scores={factorScores}
+            onChange={setFactorScores}
+            disabled={reviewSaving}
+          />
           <label style={{ display: "grid", gap: spacing.sm, ...typography.bodySmall, color: colors.ink }}>
             <span style={{ fontWeight: 700 }}>{L("نظر شما (اختیاری)")}</span>
             <textarea
@@ -874,8 +1524,13 @@ export function SessionDetailScreen({
               style={{ width: "100%", resize: "vertical", padding: spacing.md, border: `1px solid ${colors.sand200}`, borderRadius: radii.md, color: colors.ink, background: colors.surface, boxShadow: shadows.xs, fontFamily: typography.fontFamily, ...typography.body }}
             />
           </label>
+          {!factorsComplete ? (
+            <span style={{ ...typography.caption, color: colors.inkMuted }}>
+              {L("برای ثبت امتیاز، هر سه معیار را انتخاب کنید.")}
+            </span>
+          ) : null}
           {reviewError ? <span role="alert" style={{ ...typography.caption, color: colors.danger }}>{L(reviewError)}</span> : null}
-          <Button fullWidth loading={reviewSaving} onClick={() => void submitReview()}>
+          <Button fullWidth loading={reviewSaving} disabled={!factorsComplete} onClick={() => void submitReview()}>
             {L("ثبت امتیاز")}
           </Button>
         </div>

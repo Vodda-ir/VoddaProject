@@ -15,6 +15,7 @@ import {
   LoadingState,
   SectionHeader,
   colors,
+  gradients,
   spacing,
   typography,
 } from "../../ui";
@@ -406,6 +407,61 @@ export function LearnerTeacherProfileScreen({
           </div>
         ))}
       </div>
+
+      {/* فاز ۱ — امتیاز چندعاملی: میانگین کیفیت/وقت/تعامل از جلسات واقعی؛ ratedFactors=۰ یعنی پنهان */}
+      {teacher.ratingBreakdown && teacher.ratingBreakdown.ratedFactors > 0 ? (
+        <Card
+          className="vodda-enter vodda-enter-delay-1"
+          style={{ display: "grid", gap: 12, padding: 16, borderRadius: 22 }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <Icon name="star" size={17} style={{ color: colors.gold }} />
+            <strong style={{ fontSize: 14, fontWeight: 800, color: colors.ink }}>{L("امتیاز چندعاملی")}</strong>
+          </div>
+          <div style={{ display: "grid", gap: 12 }}>
+            {([
+              ["کیفیت آموزش", teacher.ratingBreakdown.quality],
+              ["رعایت وقت", teacher.ratingBreakdown.punctuality],
+              ["تعامل و برخورد", teacher.ratingBreakdown.interaction],
+            ] as const).map(([label, value]) => {
+              const clamped = Math.max(0, Math.min(5, value));
+              const valueLabel = clamped.toLocaleString(lang === "en" ? "en-US" : "fa-IR", {
+                maximumFractionDigits: 1,
+              });
+              return (
+                <div key={label} style={{ display: "grid", gap: 6 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 700, color: colors.inkSecondary }}>{L(label)}</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 800, color: colors.goldDark, whiteSpace: "nowrap" }}>
+                      {valueLabel} {L("از ۵")}
+                    </span>
+                  </div>
+                  <div
+                    role="img"
+                    aria-label={`${L(label)} ${valueLabel} ${L("از ۵")}`}
+                    style={{ height: 8, borderRadius: 999, background: colors.sand150, overflow: "hidden" }}
+                  >
+                    <div
+                      style={{
+                        width: `${(clamped / 5) * 100}%`,
+                        height: "100%",
+                        borderRadius: 999,
+                        background: gradients.goldRich,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <span style={{ ...typography.caption, color: colors.inkMuted }}>
+            {L("میانگین از {n} جلسهٔ امتیازدهی‌شده").replace(
+              "{n}",
+              localizedDigits(teacher.ratingBreakdown.ratedFactors, lang),
+            )}
+          </span>
+        </Card>
+      ) : null}
 
       {/* E2 — دنبال‌کردن استاد + شمار دنبال‌کننده */}
       <div className="vodda-enter vodda-enter-delay-1" style={{ display: "flex", alignItems: "stretch", gap: 8, minWidth: 0 }}>

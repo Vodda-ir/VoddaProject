@@ -1,4 +1,4 @@
-import type { ApiEnvelope } from "../../platform/api";
+import { asRecord, type ApiEnvelope } from "../../platform/api";
 import type { AuthUser, PlatformRuntime } from "../../platform/types";
 import { APP_LANDING_WALLET } from "../payments/landing";
 import { parseWalletTransaction, type WalletTransaction } from "./types";
@@ -39,5 +39,69 @@ export async function createWalletTopup(runtime: PlatformRuntime, amount: number
     token: response.data.token,
     res_num: response.data.res_num ?? "",
     amount: response.data.amount ?? 0,
+  };
+}
+
+/* ═══ فاز ۱ — گزارش تسویه و شفافیت استاد (GET /teacher/settlement) ═══ */
+
+export type TeacherSettlementBucket = {
+  gross: number;
+  commission: number;
+  net: number;
+  adjust: number;
+};
+
+export type TeacherSettlementData = {
+  /** درصد کارمزد وُدّا (مثلاً ۱۵). */
+  commissionPercent: number;
+  thisMonth: TeacherSettlementBucket;
+  allTime: TeacherSettlementBucket;
+  withdrawals: {
+    pendingAmount: number;
+    pendingCount: number;
+    paidLast30Days: number;
+    paidCount30Days: number;
+  };
+  /** ساعت‌های بررسی درخواست برداشت. */
+  withdrawalReviewHours: number;
+  /** سقف روزهای کاری واریز پس از تأیید برداشت. */
+  settlementMaxDays: number;
+  walletBalance: number;
+  generatedAt: string;
+};
+
+function settlementNumber(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function parseSettlementBucket(value: unknown): TeacherSettlementBucket {
+  const row = asRecord(value) ?? {};
+  return {
+    gross: settlementNumber(row.gross),
+    commission: settlementNumber(row.commission),
+    net: settlementNumber(row.net),
+    adjust: settlementNumber(row.adjust),
+  };
+}
+
+export async function getTeacherSettlement(runtime: PlatformRuntime): Promise<TeacherSettlementData> {
+  const response = await runtime.request<ApiEnvelope>("/teacher/settlement");
+  const row = asRecord(response.data);
+  if (!row) throw new Error("گزارش تسویه دریافت نشد.");
+  const withdrawals = asRecord(row.withdrawals) ?? {};
+  return {
+    commissionPercent: settlementNumber(row.commission_percent),
+    thisMonth: parseSettlementBucket(row.this_month),
+    allTime: parseSettlementBucket(row.all_time),
+    withdrawals: {
+      pendingAmount: settlementNumber(withdrawals.pending_amount),
+      pendingCount: settlementNumber(withdrawals.pending_count),
+      paidLast30Days: settlementNumber(withdrawals.paid_last_30_days),
+      paidCount30Days: settlementNumber(withdrawals.paid_count_30_days),
+    },
+    withdrawalReviewHours: settlementNumber(row.withdrawal_review_hours),
+    settlementMaxDays: settlementNumber(row.settlement_max_days),
+    walletBalance: settlementNumber(row.wallet_balance),
+    generatedAt: typeof row.generated_at === "string" ? row.generated_at : "",
   };
 }

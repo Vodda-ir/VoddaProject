@@ -36,6 +36,12 @@ import {
   type LearnerSessionsWhen,
 } from "./api";
 import {
+  EMPTY_REVIEW_FACTOR_SCORES,
+  reviewFactorsComplete,
+  ReviewFactorStars,
+  type ReviewFactorScores,
+} from "./ReviewFactorStars";
+import {
   hasOfficialSessionTime,
   isUpcomingSession,
   type LearnerSession,
@@ -245,6 +251,8 @@ export function LearnerSessionsScreen({ config }: { config?: UniversalAppConfig 
   const [reviewText, setReviewText] = useState("");
   const [reviewSaving, setReviewSaving] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
+  // امتیازهای چندعاملی (کیفیت/وقت/تعامل) — POST /reviews هر سه را الزام می‌کند
+  const [factorScores, setFactorScores] = useState<ReviewFactorScores>(EMPTY_REVIEW_FACTOR_SCORES);
 
   // باگ refresh-loop: اجرای دوم StrictMode یا فراخوانی دیرهنگام نباید state را با دادهٔ کهنه بازنویسی کند.
   const loadGeneration = useRef(0);
@@ -312,6 +320,7 @@ export function LearnerSessionsScreen({ config }: { config?: UniversalAppConfig 
     setRating(5);
     setReviewText("");
     setReviewError(null);
+    setFactorScores(EMPTY_REVIEW_FACTOR_SCORES);
   }
 
   async function submitRating() {
@@ -323,6 +332,9 @@ export function LearnerSessionsScreen({ config }: { config?: UniversalAppConfig 
         sessionId: ratingTarget.id,
         rating,
         text: reviewText,
+        qualityScore: factorScores.qualityScore,
+        punctualityScore: factorScores.punctualityScore,
+        interactionScore: factorScores.interactionScore,
       });
       setRatingTarget(null);
       await load(when);
@@ -454,6 +466,13 @@ export function LearnerSessionsScreen({ config }: { config?: UniversalAppConfig 
             ))}
           </div>
 
+          {/* سه معیار الزامی — ثبت تا انتخاب هر سه قفل است */}
+          <ReviewFactorStars
+            scores={factorScores}
+            onChange={setFactorScores}
+            disabled={reviewSaving}
+          />
+
           <label style={{ display: "grid", gap: spacing.sm, ...typography.bodySmall, color: colors.ink }}>
             <span style={{ fontWeight: 700 }}>{L("نظر شما (اختیاری)")}</span>
             <textarea
@@ -478,8 +497,18 @@ export function LearnerSessionsScreen({ config }: { config?: UniversalAppConfig 
             />
           </label>
 
+          {!reviewFactorsComplete(factorScores) ? (
+            <span style={{ ...typography.caption, color: colors.inkMuted }}>
+              {L("برای ثبت امتیاز، هر سه معیار را انتخاب کنید.")}
+            </span>
+          ) : null}
           {reviewError ? <span role="alert" style={{ ...typography.caption, color: colors.danger }}>{L(reviewError)}</span> : null}
-          <Button fullWidth loading={reviewSaving} onClick={() => void submitRating()}>
+          <Button
+            fullWidth
+            loading={reviewSaving}
+            disabled={!reviewFactorsComplete(factorScores)}
+            onClick={() => void submitRating()}
+          >
             {L("ثبت امتیاز")}
           </Button>
         </div>

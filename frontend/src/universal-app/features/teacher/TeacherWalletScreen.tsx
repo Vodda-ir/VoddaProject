@@ -6,6 +6,7 @@ import { usePlatform } from "../../platform/context";
 import { navigateApp } from "../../router";
 import {
   Button,
+  Card,
   EmptyState,
   ErrorState,
   Icon,
@@ -19,7 +20,8 @@ import {
 import { messageOf } from "../../ui/errorMessage";
 import { useAppearance } from "../../ui/appearance";
 import { localizedDigits } from "../../ui/persian";
-import { getWalletSnapshot } from "../wallet/api";
+import { getTeacherSettlement, getWalletSnapshot } from "../wallet/api";
+import type { TeacherSettlementData } from "../wallet/api";
 import type { WalletTransaction } from "../wallet/types";
 import { formatWalletAmount, WalletTransactionCard } from "../wallet/WalletTransactionCard";
 
@@ -34,6 +36,8 @@ export function TeacherWalletScreen({ config }: { config: UniversalAppConfig }) 
   const { L, lang } = useAppearance();
   const [balance, setBalance] = useState<number | null>(null);
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
+  // فاز ۱ — گزارش تسویه و شفافیت؛ اختیاری است و با خطا پنهان می‌شود
+  const [settlement, setSettlement] = useState<TeacherSettlementData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,6 +62,14 @@ export function TeacherWalletScreen({ config }: { config: UniversalAppConfig }) 
     } finally {
       if (!isStale()) setLoading(false);
     }
+    // گزارش تسویه جدا گرفته می‌شود — خطایش فقط کارت را پنهان می‌کند، نه صفحه را
+    getTeacherSettlement(runtime)
+      .then((value) => {
+        if (!isStale()) setSettlement(value);
+      })
+      .catch(() => {
+        if (!isStale()) setSettlement(null);
+      });
   }, [runtime]);
 
   useEffect(() => {
@@ -68,6 +80,13 @@ export function TeacherWalletScreen({ config }: { config: UniversalAppConfig }) 
     () => transactions.filter((item) => item.amount > 0).reduce((sum, item) => sum + item.amount, 0),
     [transactions],
   );
+
+  // کارمزد واقعی از گزارش تسویه — پیش از رسیدن گزارش، مقدار رایج نمایش داده می‌شود
+  const commissionLabel = settlement
+    ? lang === "en"
+      ? `${settlement.commissionPercent}%`
+      : `${localizedDigits(settlement.commissionPercent, lang)}٪`
+    : L("۱۵٪");
 
   return (
     <section className="vodda-screen" style={{ display: "grid", gap: spacing.xl }}>
@@ -93,7 +112,7 @@ export function TeacherWalletScreen({ config }: { config: UniversalAppConfig }) 
         {[
           [L("درآمد کل"), amountLabel(income, lang), colors.olive700],
           [L("تراکنش‌ها"), localizedDigits(transactions.length, lang), colors.ink],
-          [L("کارمزد وُدّا"), L("۱۵٪"), colors.ink],
+          [L("کارمزد وُدّا"), commissionLabel, colors.ink],
         ].map(([label, value, valueColor]) => (
           <div
             key={label}
@@ -111,6 +130,90 @@ export function TeacherWalletScreen({ config }: { config: UniversalAppConfig }) 
           </div>
         ))}
       </div>
+
+      {/* فاز ۱ — گزارش تسویه و شفافیت؛ اختیاری: با خطای دریافت پنهان می‌شود */}
+      {!loading && settlement ? (
+        <Card style={{ display: "grid", gap: 12, padding: 16, borderRadius: 22 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span
+              style={{
+                width: 42,
+                height: 42,
+                display: "grid",
+                placeItems: "center",
+                borderRadius: 14,
+                flex: "0 0 42px",
+                background: colors.olive50,
+                border: `1px solid ${colors.olive100}`,
+                color: colors.olive700,
+              }}
+            >
+              <Icon name="doc" size={21} />
+            </span>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <strong style={{ display: "block", fontSize: 13.5, fontWeight: 800, color: colors.ink }}>
+                {L("گزارش تسویه و شفافیت")}
+              </strong>
+              <span style={{ display: "block", fontSize: 11.5, color: colors.inkMuted, marginTop: 1 }}>
+                {L("کارمزد وُدّا {n}٪").replace(
+                  "{n}",
+                  lang === "en" ? String(settlement.commissionPercent) : localizedDigits(settlement.commissionPercent, lang),
+                )}
+              </span>
+            </div>
+          </div>
+          <div style={{ display: "grid", gap: 8 }}>
+            <span style={{ fontSize: 11, fontWeight: 800, color: colors.inkMuted }}>{L("این ماه")}</span>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+              {([
+                ["درآمد ناخالص", settlement.thisMonth.gross],
+                ["کارمزد", settlement.thisMonth.commission],
+                ["درآمد خالص", settlement.thisMonth.net],
+              ] as const).map(([label, value]) => (
+                <div
+                  key={label}
+                  style={{
+                    minWidth: 0,
+                    padding: "10px 8px",
+                    textAlign: "center",
+                    borderRadius: 14,
+                    background: colors.sand50,
+                    border: `1px solid ${colors.sand150}`,
+                  }}
+                >
+                  <strong style={{ display: "block", fontSize: 13, fontWeight: 800, color: colors.ink }}>
+                    {amountLabel(value, lang)}
+                  </strong>
+                  <span style={{ ...typography.caption, display: "block", marginTop: 2, color: colors.inkMuted }}>{L(label)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              padding: "10px 12px",
+              borderRadius: 14,
+              background: colors.sand50,
+              border: `1px solid ${colors.sand150}`,
+            }}
+          >
+            <span style={{ fontSize: 12, fontWeight: 700, color: colors.inkSecondary }}>{L("برداشت در انتظار")}</span>
+            <strong style={{ fontSize: 12.5, fontWeight: 800, color: colors.clay }}>
+              {amountLabel(settlement.withdrawals.pendingAmount, lang)}{" "}
+              {L("({n} مورد)").replace("{n}", localizedDigits(settlement.withdrawals.pendingCount, lang))}
+            </strong>
+          </div>
+          <span style={{ ...typography.caption, color: colors.inkMuted, lineHeight: 1.9 }}>
+            {L("بررسی درخواست برداشت تا {n} ساعت؛ واریز تا {m} روز کاری")
+              .replace("{n}", localizedDigits(settlement.withdrawalReviewHours, lang))
+              .replace("{m}", localizedDigits(settlement.settlementMaxDays, lang))}
+          </span>
+        </Card>
+      ) : null}
 
       <SectionHeader title={L("تراکنش‌ها")} />
 

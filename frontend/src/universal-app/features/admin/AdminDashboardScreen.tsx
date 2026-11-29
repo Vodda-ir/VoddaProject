@@ -24,6 +24,7 @@ import { AdminSupportSection } from "./sections/AdminSupportSection";
 import { AdminTeachersSection } from "./sections/AdminTeachersSection";
 import { AdminUsersSection } from "./sections/AdminUsersSection";
 import { AdminWithdrawalsSection } from "./sections/AdminWithdrawalsSection";
+import { AdminDisputesSection } from "./sections/AdminDisputesSection";
 import { AdminTileIcon } from "./AdminUI";
 
 function faNumber(value: number, maximumFractionDigits = 0) {
@@ -40,6 +41,7 @@ type AdminSectionKey =
   | "services"
   | "challenges"
   | "withdrawals"
+  | "disputes"
   | "support"
   | "finance"
   | "blog"
@@ -55,6 +57,7 @@ const SECTIONS: Array<{ key: AdminSectionKey; label: string; description: string
   { key: "services", label: "خدمات", description: "صف تأیید و انتشار", icon: "book" },
   { key: "challenges", label: "چالش‌ها", description: "ایجاد و داوری رقابت‌های قرآنی", icon: "sparkle" },
   { key: "withdrawals", label: "برداشت‌ها", description: "ثبت پرداخت و بازگشت وجه", icon: "download" },
+  { key: "disputes", label: "اختلاف جلسات", description: "صف اعتراض‌های جلسات، رسیدگی و اعمال مالی", icon: "megaphone" },
   { key: "support", label: "پشتیبانی", description: "تیکت‌ها و گفت‌وگوی زنده", icon: "message" },
   { key: "finance", label: "گزارش مالی", description: "شارژ، کارمزد و تعهد کیف پول", icon: "coins" },
   { key: "blog", label: "بلاگ", description: "نوشتن و انتشار مقاله", icon: "doc" },
@@ -275,6 +278,7 @@ export function AdminDashboardScreen({ config }: { config: UniversalAppConfig })
           {section === "services" ? <AdminServicesSection /> : null}
           {section === "challenges" ? <AdminChallengesSection config={config} /> : null}
           {section === "withdrawals" ? <AdminWithdrawalsSection /> : null}
+          {section === "disputes" ? <AdminDisputesSection /> : null}
           {section === "support" ? <AdminSupportSection /> : null}
           {section === "finance" ? <AdminFinanceSection /> : null}
           {section === "blog" ? <AdminBlogSection /> : null}

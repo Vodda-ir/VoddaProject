@@ -151,7 +151,7 @@ export type AdminTileIcon =
   | "user" | "users" | "award" | "clock" | "calendar" | "checkCircle" | "coins"
   | "trending" | "wallet" | "star" | "shield" | "book" | "message" | "bell"
   | "settings" | "download" | "doc" | "grid" | "filter" | "sparkle" | "gift"
-  | "edit" | "headphones" | "trash" | "camera" | "mic" | "quran" | "refresh" | "search" | "x" | "check";
+  | "edit" | "headphones" | "trash" | "camera" | "mic" | "quran" | "refresh" | "search" | "x" | "check" | "megaphone";
 
 export function AdminTile({
   icon,

@@ -129,6 +129,8 @@ function mockTeacher(
     in_person_address: id === 1 ? 'تهران، خیابان ولیعصر، کوچهٔ مهر، پلاک ۱۲، واحد ۳' : '',
     free_enabled: id % 5 === 2,
     rating,
+    /* بند ۷ — تفکیک سه‌عاملی امتیاز جلسه‌ها (کیفیت آموزش، رعایت وقت، تعامل) — فقط mock */
+    rating_breakdown: { quality: 4.9, punctuality: 4.7, interaction: 4.8, rated_factors: 41 },
     reviews,
     sessions: reviews * 4,
     followers: reviews * 2,
@@ -190,6 +192,90 @@ function jsonResponse(payload: unknown): Response {
 
 /* وضعیت جلسات نمونهٔ پیش‌نمایش — «پایان جلسه» استاد وضعیت را به done می‌برد */
 const completedMockSessions = new Set<number>();
+
+/* بند ۷ — لغو جلسه از سمت استاد — وضعیت کارت جلسه به canceled می‌رود */
+const canceledMockSessions = new Set<number>();
+
+/* بند ۷ — جابه‌جایی جلسهٔ نمونهٔ پیش‌نمایش: پیشنهاد معلق + زمان پذیرفته‌شدهٔ جلسه */
+type MockRescheduleProposal = { new_at: string; proposed_by: string; proposed_at: string };
+const mockReschedules = new Map<number, MockRescheduleProposal>();
+const mockMovedSessions = new Map<number, string>();
+
+/* بند ۷ — اختلاف جلسات نمونهٔ پیش‌نمایش — سبد مشترک قرآن‌آموز، استاد و ادمین */
+type MockDispute = {
+  id: number;
+  session_id: number;
+  reason: string;
+  description: string;
+  status: 'open' | 'in_review' | 'resolved' | 'rejected';
+  opened_by_role: string;
+  opened_by_name?: string;
+  resolution?: string;
+  refund_amount?: number;
+  compensation?: number;
+  teacher_share?: number;
+  session_title?: string;
+  created_at: string;
+};
+let mockDisputeSeq = 502;
+const mockDisputes: MockDispute[] = [
+  {
+    id: 501,
+    session_id: 9001,
+    reason: 'teacher_absent',
+    description: 'استاد در زمان مقرر در کلاس حاضر نشد و به پیام‌ها پاسخ نداد؛ لطفاً وجه جلسه بازگردانده شود.',
+    status: 'open',
+    opened_by_role: 'learner',
+    opened_by_name: 'عارف رضائی',
+    session_title: 'آموزش الفبا و قرآن‌آموزی از پایه',
+    created_at: '2026-11-28T10:20:00Z',
+  },
+  {
+    id: 500,
+    session_id: 9002,
+    reason: 'quality_issue',
+    description: 'کیفیت صدا در کل جلسه مطلوب نبود و نیمی از جلسه صرف رفع اشکال فنی شد.',
+    status: 'resolved',
+    opened_by_role: 'learner',
+    opened_by_name: 'عارف رضائی',
+    resolution: 'پس از بررسی گفته‌های دو طرف، ۵۰٪ وجه به قرآن‌آموز بازگشت داده شد.',
+    refund_amount: 150000,
+    compensation: 0,
+    teacher_share: 0,
+    session_title: 'روان‌خوانی و فصالت در تلاوت',
+    created_at: '2026-11-15T17:45:00Z',
+  },
+];
+
+/* بند ۷ — مدل اقتصادی نمونهٔ پیش‌نمایش — همان پیش‌فرض‌های صفحهٔ /transparency */
+const MOCK_ECONOMICS = {
+  commission_percent: 15,
+  refund_full_hours: 12,
+  refund_half_hours: 4,
+  no_show_compensation_percent: 10,
+  withdrawal_review_hours: 48,
+  settlement_max_days: 7,
+  refund_tiers: [
+    { min_hours_before: 12, refund_percent: 100, title: 'بازگشت کامل وجه' },
+    { min_hours_before: 4, refund_percent: 50, title: 'بازگشت ۵۰٪ + سهم رزرو وقت استاد' },
+    { min_hours_before: 0, refund_percent: 0, title: 'بدون بازگشت — کل مبلغ به استاد' },
+  ],
+};
+
+/* نقش توکن پیش‌نمایش — از کوکی یا هدر Authorization خوانده می‌شود (شبیه شاخهٔ GET /me) */
+function mockTokenRole(request: NextRequest): string {
+  try {
+    const token = request.cookies.get('vodda_token')?.value
+      ?? request.headers.get('authorization')?.replace(/^Bearer /i, '')
+      ?? '';
+    const payload = token
+      ? (JSON.parse(Buffer.from(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')) as { role?: unknown })
+      : {};
+    return typeof payload.role === 'string' ? payload.role : '';
+  } catch {
+    return '';
+  }
+}
 
 /* ═══ فراخوان اساتید — ماشین حالت نمونهٔ پیش‌نمایش ═══
  * ثبت فراخوان → وضعیت «searching» → پذیرش استادان به‌مرور زمان (تا صفحهٔ انتظار
@@ -293,13 +379,17 @@ function mockSession(id: number, request: NextRequest): Record<string, unknown> 
   } catch {
     viewerRole = 'learner';
   }
-  const start = new Date(Date.now() + 2 * 60_000);
+  /* بند ۷ — اگر پیشنهاد جابه‌جایی پذیرفته شده باشد، زمان جلسه به زمان جدید می‌رود */
+  const movedAt = mockMovedSessions.get(id);
+  const start = movedAt ? new Date(movedAt) : new Date(Date.now() + 2 * 60_000);
   const end = new Date(start.getTime() + 30 * 60_000);
   const pad = (value: number) => String(value).padStart(2, '0');
   const localDate = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
   const localStart = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
   const localEnd = `${pad(end.getHours())}:${pad(end.getMinutes())}`;
   const completed = completedMockSessions.has(id);
+  const canceled = canceledMockSessions.has(id);
+  const proposal = mockReschedules.get(id) ?? null;
   return {
     id,
     learner_id: MOCK_LEARNER.id,
@@ -313,12 +403,16 @@ function mockSession(id: number, request: NextRequest): Record<string, unknown> 
     local_end: localEnd,
     duration: 30,
     price: 180_000,
-    status: completed ? 'done' : 'confirmed',
+    status: canceled ? 'canceled' : completed ? 'done' : 'confirmed',
     note: '',
     reject_note: '',
     instant: true,
     rated: false,
     mode: id % 2 === 0 ? 'video' : 'voice',
+    /* بند ۷ — فیلدهای جابه‌جایی — پیش از پیشنهاد خنثی می‌مانند (null و رشتهٔ خالی) */
+    reschedule_new_at: proposal?.new_at ?? null,
+    reschedule_proposed_by: proposal?.proposed_by ?? '',
+    reschedule_proposed_at: proposal?.proposed_at ?? null,
     viewer_role: viewerRole,
   };
 }
@@ -358,6 +452,82 @@ export async function previewMockResponse(request: NextRequest, path: string[]):
     completedMockSessions.add(Number(path[2]) || 0);
     return jsonResponse({ data: { ok: true } });
   }
+  /* بند ۷ — لغو جلسه از سمت استاد در پیش‌نمایش — وضعیت جلسه به canceled می‌رود */
+  if (request.method === 'POST' && head === 'teacher' && path[1] === 'sessions' && path.length === 4 && path[3] === 'cancel') {
+    canceledMockSessions.add(Number(path[2]) || 0);
+    return jsonResponse({ data: mockSession(Number(path[2]) || 9001, request) });
+  }
+  /* بند ۷ — پیشنهاد جابه‌جایی جلسه در پیش‌نمایش — پیش‌فرض زمان هفتهٔ بعد */
+  if (request.method === 'POST' && head === 'sessions' && path.length === 3 && path[2] === 'reschedule') {
+    let body: Record<string, unknown> = {};
+    try {
+      body = JSON.parse(await request.text()) as Record<string, unknown>;
+    } catch { /* بدنهٔ خالی مجاز است */ }
+    const sessionId = Number(path[1]) || 9001;
+    mockReschedules.set(sessionId, {
+      new_at: typeof body.new_at === 'string' && body.new_at ? body.new_at : new Date(Date.now() + 7 * 86_400_000).toISOString(),
+      proposed_by: mockTokenRole(request) || 'learner',
+      proposed_at: new Date().toISOString(),
+    });
+    return jsonResponse({ data: mockSession(sessionId, request) });
+  }
+  /* بند ۷ — پاسخ به پیشنهاد جابه‌جایی — پذیرش زمان جلسه را جابه‌جا و فیلدها را پاک می‌کند */
+  if (request.method === 'POST' && head === 'sessions' && path.length === 4 && path[2] === 'reschedule' && path[3] === 'respond') {
+    const sessionId = Number(path[1]) || 9001;
+    let body: Record<string, unknown> = {};
+    try {
+      body = JSON.parse(await request.text()) as Record<string, unknown>;
+    } catch { /* بدون بدنه هم مجاز */ }
+    const accepted = mockReschedules.get(sessionId);
+    mockReschedules.delete(sessionId);
+    if (body.accept === true && accepted) mockMovedSessions.set(sessionId, accepted.new_at);
+    return jsonResponse({ data: mockSession(sessionId, request) });
+  }
+  /* بند ۷ — پس‌گرفتن پیشنهاد جابه‌جایی — فیلدها پاک می‌شوند و زمان ثابت می‌ماند */
+  if (request.method === 'POST' && head === 'sessions' && path.length === 4 && path[2] === 'reschedule' && path[3] === 'withdraw') {
+    const sessionId = Number(path[1]) || 9001;
+    mockReschedules.delete(sessionId);
+    return jsonResponse({ data: mockSession(sessionId, request) });
+  }
+  /* بند ۷ — ثبت اختلاف جلسه در پیش‌نمایش — به سبد مشترک اختلاف‌ها اضافه می‌شود */
+  if (request.method === 'POST' && head === 'sessions' && path.length === 3 && path[2] === 'dispute') {
+    const sessionId = Number(path[1]) || 9001;
+    let body: Record<string, unknown> = {};
+    try {
+      body = JSON.parse(await request.text()) as Record<string, unknown>;
+    } catch { /* بدون بدنه هم مجاز */ }
+    mockDisputeSeq += 1;
+    const dispute: MockDispute = {
+      id: mockDisputeSeq,
+      session_id: sessionId,
+      reason: typeof body.reason === 'string' ? body.reason : '',
+      description: typeof body.description === 'string' ? body.description : '',
+      status: 'open',
+      opened_by_role: mockTokenRole(request) || 'learner',
+      opened_by_name: 'عارف رضائی',
+      session_title: 'آموزش الفبا و قرآن‌آموزی از پایه',
+      created_at: new Date().toISOString(),
+    };
+    mockDisputes.unshift(dispute);
+    return jsonResponse({ data: dispute });
+  }
+  /* بند ۷ — امتیاز سه‌عاملی جلسه در پیش‌نمایش (کیفیت، رعایت وقت، تعامل) */
+  if (request.method === 'POST' && head === 'reviews' && path.length === 1) {
+    let body: Record<string, unknown> = {};
+    try {
+      body = JSON.parse(await request.text()) as Record<string, unknown>;
+    } catch { /* بدون بدنه هم مجاز */ }
+    return jsonResponse({
+      data: {
+        id: 601,
+        rating: Number(body.rating) || 5,
+        quality_score: Number(body.quality_score) || 5,
+        punctuality_score: Number(body.punctuality_score) || 5,
+        interaction_score: Number(body.interaction_score) || 5,
+        text: typeof body.text === 'string' ? body.text : '',
+      },
+    });
+  }
   /* E3+ — عملیات‌های ادمین در پیش‌نمایش (پیش از گارد GET) — پاسخ موفق نمونه */
   if (request.method === 'POST' && head === 'support-staff' && path[1] === 'tickets' && path.length === 4 && path[3] === 'messages') {
     const now = new Date().toISOString();
@@ -380,6 +550,22 @@ export async function previewMockResponse(request: NextRequest, path: string[]):
   }
   if (request.method === 'DELETE' && head === 'admin' && path[1] === 'reviews' && path.length === 3) {
     return jsonResponse({ data: { ok: true } });
+  }
+  /* بند ۱۰ — رسیدگی ادمین به اختلاف جلسات (فقط mock): وضعیت صف را در حافظه عوض می‌کند */
+  if (request.method === 'POST' && head === 'admin' && path[1] === 'disputes' && path.length === 4 && path[3] === 'resolve') {
+    let body: Record<string, unknown> = {};
+    try {
+      body = JSON.parse(await request.text()) as Record<string, unknown>;
+    } catch { /* بدون بدنه هم مجاز */ }
+    const dispute = mockDisputes.find((d) => d.id === Number(path[2]));
+    if (dispute) {
+      dispute.status = body.reject ? 'rejected' : 'resolved';
+      dispute.resolution = String(body.resolution ?? '');
+      dispute.refund_amount = Number(body.refund_amount ?? 0);
+      dispute.compensation = Number(body.compensation ?? 0);
+      dispute.teacher_share = Number(body.teacher_share ?? 0);
+    }
+    return jsonResponse({ data: dispute ?? { ok: true } });
   }
   /* ═══ فراخوان اساتید — پیش‌نمایش چرخهٔ کامل (فقط mock) ═══ */
   if (request.method === 'POST' && head === 'dispatch' && path[1] === 'calls' && path.length === 2) {
@@ -432,6 +618,78 @@ export async function previewMockResponse(request: NextRequest, path: string[]):
   /* GET وضعیت فعلی فراخوان — صفحهٔ انتظار با polling هر ۲.۵ ثانیه این را می‌خواند */
   if (head === 'dispatch' && path[1] === 'calls' && path[2] === 'current' && path.length === 3) {
     return jsonResponse(mockDispatchView());
+  }
+
+  /* بند ۷ — پارامترهای عمومی مدل اقتصادی — صفحهٔ شفافیت بدون ورود هم می‌خواند */
+  if (head === 'platform' && path[1] === 'economics' && path.length === 2) {
+    return jsonResponse({ data: MOCK_ECONOMICS });
+  }
+  /* بند ۷ — گزارش تسویهٔ استاد در پیش‌نمایش — ماه جاری، کل دوره و وضعیت برداشت‌ها */
+  if (head === 'teacher' && path[1] === 'settlement' && path.length === 2) {
+    return jsonResponse({
+      data: {
+        commission_percent: MOCK_ECONOMICS.commission_percent,
+        this_month: { gross: 9_200_000, commission: -1_380_000, net: 7_820_000, adjust: 0 },
+        all_time: { gross: 64_400_000, commission: -9_660_000, net: 54_740_000, adjust: 150_000 },
+        withdrawals: { pending_amount: 3_000_000, pending_count: 1, paid_last_30_days: 8_000_000, paid_count_30_days: 2 },
+        withdrawal_review_hours: MOCK_ECONOMICS.withdrawal_review_hours,
+        settlement_max_days: MOCK_ECONOMICS.settlement_max_days,
+        wallet_balance: 2_400_000,
+        generated_at: new Date().toISOString(),
+      },
+    });
+  }
+  /* بند ۷ — پیش‌نمایش بازگشت وجه جلسه — طبق پله‌های سیاست لغو (دو حالت ساده) */
+  if (head === 'sessions' && path.length === 3 && path[2] === 'refund-preview') {
+    const session = mockSession(Number(path[1]) || 9001, request);
+    const price = Number(session.price) || 0;
+    const hoursLeft = (new Date(String(session.scheduled_at)).getTime() - Date.now()) / 3_600_000;
+    if (hoursLeft >= MOCK_ECONOMICS.refund_full_hours) {
+      return jsonResponse({ data: { percent: 100, refund_amount: price, teacher_share: 0, commission: 0, tier: 'full', title: 'بازگشت کامل وجه' } });
+    }
+    const commission = Math.round((price * MOCK_ECONOMICS.commission_percent) / 100);
+    const refundAmount = Math.round(price / 2);
+    return jsonResponse({
+      data: {
+        percent: 50,
+        refund_amount: refundAmount,
+        teacher_share: price - refundAmount - commission,
+        commission,
+        tier: 'half',
+        title: 'بازگشت ۵۰٪ + سهم رزرو وقت استاد',
+      },
+    });
+  }
+  /* بند ۷ — اختلاف‌های ثبت‌شدهٔ یک جلسه */
+  if (head === 'sessions' && path.length === 3 && path[2] === 'disputes') {
+    const sessionId = Number(path[1]) || 9001;
+    return jsonResponse({ data: mockDisputes.filter((row) => row.session_id === sessionId) });
+  }
+  /* بند ۷ — سبد اختلاف‌های کاربر جاری */
+  if (head === 'disputes' && path.length === 1) {
+    const limit = Math.min(100, Math.max(1, Number(request.nextUrl.searchParams.get('limit') ?? '30')));
+    return jsonResponse({ data: mockDisputes.slice(0, limit) });
+  }
+  /* بند ۷ — دفتر تراکنش‌ها در پیش‌نمایش — نقش‌آگاه (استاد: درآمد/کارمزد/برداشت، قرآن‌آموز: شارژ/پرداخت/بازگشت) */
+  if (head === 'wallet' && path[1] === 'transactions' && path.length === 2) {
+    const role = mockTokenRole(request);
+    const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISOString();
+    const rows = role === 'teacher'
+      ? [
+          { id: 641, type: 'earning', title: 'درآمد ناخالص جلسه — روخوانی قرآن کریم', amount: 320_000, created_at: day(2) },
+          { id: 640, type: 'commission', title: 'کارمزد پلتفرم', amount: -48_000, created_at: day(2) },
+          { id: 633, type: 'earning', title: 'درآمد ناخالص جلسه — حفظ جزء سی قرآن', amount: 340_000, created_at: day(5) },
+          { id: 632, type: 'commission', title: 'کارمزد پلتفرم', amount: -51_000, created_at: day(5) },
+          { id: 625, type: 'adjust', title: 'تعدیل تسویهٔ ماه گذشته', amount: 150_000, created_at: day(9) },
+          { id: 618, type: 'withdrawal', title: 'برداشت به حساب بانکی', amount: -2_400_000, created_at: day(12) },
+        ]
+      : [
+          { id: 552, type: 'charge', title: 'شارژ کیف پول از درگاه', amount: 3_000_000, created_at: day(3) },
+          { id: 551, type: 'session', title: 'پرداخت جلسهٔ روخوانی قرآن کریم', amount: -320_000, created_at: day(2) },
+          { id: 547, type: 'refund', title: 'بازگشت وجه جلسهٔ لغوشده', amount: 180_000, created_at: day(6) },
+          { id: 541, type: 'session', title: 'پرداخت جلسهٔ حفظ جزء سی قرآن', amount: -340_000, created_at: day(8) },
+        ];
+    return jsonResponse({ data: rows });
   }
 
   if (head === 'me' && path.length === 1) {
@@ -582,6 +840,13 @@ export async function previewMockResponse(request: NextRequest, path: string[]):
   if (head === 'support' && path[1] === 'chat' && path[2] === 'unread') {
     return jsonResponse({ data: { unread: 0 } });
   }
+  /* بند ۱۰ — صف اختلاف جلسات برای پیش‌نمایش پنل مدیریت */
+  if (head === 'admin' && path[1] === 'disputes' && path.length === 2) {
+    const statusFilter = new URL(request.url).searchParams.get('status') ?? '';
+    const rows = mockDisputes.filter((d) => (statusFilter ? d.status === statusFilter : true));
+    return jsonResponse({ data: rows, total: rows.length });
+  }
+
   /* E3 — mock مدیریت درون‌اپی (فقط dev) — داشبورد، اساتید و کاربران */
   if (head === 'admin' && path[1] === 'dashboard' && path.length === 2) {
     return jsonResponse({

@@ -170,6 +170,14 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 		authed.GET("/sessions/:id/messages", h.SessionMessages)
 		authed.POST("/sessions/:id/messages", mutationLimiter.Middleware("session-message"), ValidateSessionMediaUpload(5<<20), h.SendSessionMessage)
 		authed.POST("/sessions/:id/announce", mutationLimiter.Middleware("session-message"), h.AnnounceSessionStart)
+		// بند ۱۰ — لغو پله‌ای، جابجایی دوطرفه و اختلاف جلسه.
+		authed.GET("/sessions/:id/refund-preview", authedLimiter.Middleware("authenticated"), refundPreviewHandler(h.Session))
+		authed.POST("/sessions/:id/reschedule", mutationLimiter.Middleware("session-reschedule"), proposeRescheduleHandler(h.Session))
+		authed.POST("/sessions/:id/reschedule/respond", mutationLimiter.Middleware("session-reschedule"), respondRescheduleHandler(h.Session))
+		authed.POST("/sessions/:id/reschedule/withdraw", mutationLimiter.Middleware("session-reschedule"), withdrawRescheduleHandler(h.Session))
+		authed.POST("/sessions/:id/dispute", mutationLimiter.Middleware("session-dispute"), openDisputeHandler(h.Dispute))
+		authed.GET("/sessions/:id/disputes", authedLimiter.Middleware("authenticated"), sessionDisputesHandler(h.Dispute))
+		authed.GET("/disputes", authedLimiter.Middleware("authenticated"), myDisputesHandler(h.Dispute))
 		authed.POST("/reviews", mutationLimiter.Middleware("review"), h.Rate)
 		authed.GET("/wallet/transactions", h.Transactions)
 		authed.POST("/wallet/charge", financialLimiter.Middleware("financial"), h.Charge)
@@ -290,6 +298,10 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 		teacher.GET("/reviews", teacherReviewsHandler(h.Teacher))
 		teacher.POST("/withdrawals", financialLimiter.Middleware("financial"), h.RequestWithdrawal)
 		teacher.GET("/withdrawals", h.MyWithdrawals)
+		// بند ۱۰ — لغو جلسهٔ فعال توسط استاد (بازگشت کامل به قرآن‌آموز) و
+		// بند ۷ — گزارش تسویهٔ شفاف استاد.
+		teacher.POST("/sessions/:id/cancel", financialLimiter.Middleware("financial"), cancelSessionAsTeacherHandler(h.Session))
+		teacher.GET("/settlement", teacherSettlementHandler(h.Wallet))
 
 		// فراخوان اساتید — teacher-side live inbox and answers.
 		teacher.GET("/dispatch/inbox", h.TeacherDispatchInbox)
@@ -310,6 +322,8 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 
 	api.GET("/settings", h.PublicSettings)
 	api.GET("/catalog/services", publicLimiter.Middleware("catalog-services"), h.CatalogServices)
+	// بند ۷ — اعداد شفافیت مالی از همان پیکربندی صورت‌حساب، عمومی و بدون احراز.
+	api.GET("/platform/economics", publicLimiter.Middleware("economics"), platformEconomicsHandler(cfg))
 	// «خدمات رایگان» — public board of zero-price services (homepage).
 	api.GET("/catalog/free", publicLimiter.Middleware("catalog-free"), h.FreeServices)
 
@@ -342,6 +356,9 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 		admin.GET("/sessions", adminSessionDisplaysHandler(h.Session))
 		admin.GET("/withdrawals", h.AdminWithdrawals)
 		admin.POST("/withdrawals/:id/process", financialLimiter.Middleware("financial"), h.AdminProcessWithdrawal)
+		// بند ۱۰ — صف رسیدگی به اختلاف جلسات.
+		admin.GET("/disputes", adminDisputesHandler(h.Dispute))
+		admin.POST("/disputes/:id/resolve", mutationLimiter.Middleware("admin-mutation"), adminResolveDisputeHandler(h.Dispute))
 		admin.GET("/services", h.AdminServices)
 		admin.PUT("/services/:id/approve", mutationLimiter.Middleware("admin-mutation"), h.AdminApproveService)
 		admin.PUT("/services/:id/reject", mutationLimiter.Middleware("admin-mutation"), h.AdminRejectService)

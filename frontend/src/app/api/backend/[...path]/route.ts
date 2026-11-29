@@ -54,6 +54,8 @@ function isPublicRequest(method: string, path: string[]): boolean {
   // لاگ‌اوت‌شدهٔ وب با ۴۰۱ از پروکسی مواجه می‌شد (باگ نمایش ارائه‌دهندگان حضوری).
   if (method === 'GET' && path[0] === 'presence' && path[1] === 'providers') return true;
   if (method === 'GET' && path[0] === 'catalog' && path[1] === 'services' && path[2] === 'in_person') return true;
+  // بند ۷ — مدل اقتصادی و شفافیت — صفحهٔ عمومی /transparency بدون ورود آن را می‌خواند
+  if (method === 'GET' && path[0] === 'platform' && path[1] === 'economics' && path.length === 2) return true;
   return method === 'POST' && path[0] === 'support' && path[1] === 'messages' && path.length === 2;
 }
 

@@ -16,6 +16,7 @@ import areaParityC from "./fragments/parity-c";
 import areaParityD from "./fragments/parity-d";
 import areaSearchTeachers from "./fragments/search-teachers";
 import areaSessionsBooking from "./fragments/sessions-booking";
+import areaSessionLifecycle from "./fragments/session-lifecycle";
 import areaStart from "./fragments/start";
 import areaTeacherPanel from "./fragments/teacher-panel";
 import areaWalletMisc from "./fragments/wallet-misc";
@@ -36,6 +37,8 @@ const fragments: Array<Record<string, string>> = [
   areaWalletMisc,
   // چالش‌های قرآنی — آخرین فرگمنت تا معادل‌های حوزهٔ چالش در تداخل‌ها اولویت دارند
   areaChallenge,
+  // چرخهٔ کامل جلسه (فاز ۱) — جابجایی، لغو پلکانی، اعتراض‌ها، نظرسنجی چندعاملی و تسویه
+  areaSessionLifecycle,
 ];
 
 export const phraseMap: Map<string, string> = new Map(

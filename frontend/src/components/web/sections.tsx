@@ -636,6 +636,7 @@ export function Footer() {
     ['قوانین استفاده', '/terms'],
     ['حریم خصوصی', '/privacy'],
     ['قوانین انتشار محتوا', '/content-policy'],
+    ['مدل اقتصادی و شفافیت', '/transparency'],
   ];
 
   return (

@@ -26,6 +26,14 @@ export type TeacherSample = {
   url: string;
 };
 
+/** امتیاز چندعاملی استاد — میانگین‌های ۰..۵؛ ratedFactors=۰ یعنی جلسهٔ امتیازدهی‌شده‌ای ندارد. */
+export type TeacherRatingBreakdown = {
+  quality: number;
+  punctuality: number;
+  interaction: number;
+  ratedFactors: number;
+};
+
 export type Teacher = {
   id: number;
   userId: number;
@@ -58,6 +66,8 @@ export type Teacher = {
   reviews: number;
   sessions: number;
   followers: number;
+  /** امتیاز چندعاملی (کیفیت/وقت/تعامل) — فقط وقتی بک‌اند ارسال کند و ratedFactors>۰ نمایش داده می‌شود. */
+  ratingBreakdown?: TeacherRatingBreakdown;
   services: TeacherService[];
   samples: TeacherSample[];
   createdAt: string;
@@ -131,6 +141,8 @@ export function parseTeacher(value: unknown): Teacher {
   const user = record(data.user);
   const services = Array.isArray(data.services) ? data.services.map(parseTeacherService) : [];
   const samples = Array.isArray(data.samples) ? data.samples.map(parseTeacherSample) : [];
+  const breakdown = record(data.rating_breakdown);
+  const hasBreakdown = "quality" in breakdown || "rated_factors" in breakdown;
 
   return {
     id: numberValue(data.id),
@@ -160,6 +172,14 @@ export function parseTeacher(value: unknown): Teacher {
     reviews: numberValue(data.reviews),
     sessions: numberValue(data.sessions),
     followers: numberValue(data.followers),
+    ratingBreakdown: hasBreakdown
+      ? {
+          quality: numberValue(breakdown.quality),
+          punctuality: numberValue(breakdown.punctuality),
+          interaction: numberValue(breakdown.interaction),
+          ratedFactors: numberValue(breakdown.rated_factors),
+        }
+      : undefined,
     services,
     samples,
     createdAt: stringValue(data.created_at),

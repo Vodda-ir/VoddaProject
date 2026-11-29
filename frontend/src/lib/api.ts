@@ -244,6 +244,17 @@ export type BookingResult = {
 
 export type ListResponse<T> = { data: T[]; total: number };
 
+/* بند ۷ — مدل اقتصادی و شفافیت — پارامترهای عمومی پلتفرم (GET /platform/economics). */
+export type PlatformEconomics = {
+  commission_percent: number;
+  refund_full_hours: number;
+  refund_half_hours: number;
+  no_show_compensation_percent: number;
+  withdrawal_review_hours: number;
+  settlement_max_days: number;
+  refund_tiers: Array<{ min_hours_before: number; refund_percent: number; title: string }>;
+};
+
 /* ─── فراخوان اساتید (dispatch) types ─── */
 export type OfficialServiceItem = {
   id: number;
@@ -343,6 +354,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const auth = (token: string): HeadersInit => ({ Authorization: `Bearer ${token}` });
+
+/* بند ۷ — پارامترهای عمومی مدل اقتصادی — صفحهٔ شفافیت بدون ورود هم آن را می‌خواند؛
+ * سمت سرور مستقیم به بک‌اند و در مرورگر از راه BFF می‌رود. */
+export function platformEconomics(): Promise<{ data: PlatformEconomics }> {
+  return request<{ data: PlatformEconomics }>('/platform/economics', { cache: 'no-store' });
+}
 
 export const api = {
   /* ۱.ب.۵ — چیدمان اساتید پیشنهادی (endpoint محلی BFF؛ تکرار ≤ ۲ بین دو درخواست). */

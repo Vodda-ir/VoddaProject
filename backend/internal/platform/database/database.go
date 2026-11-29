@@ -109,5 +109,6 @@ func Migrate(db *gorm.DB) error {
 		&domain.PointBalance{},
 		&domain.PointLedger{},
 		&domain.ContentReport{},
+		&domain.SessionDispute{},
 	)
 }

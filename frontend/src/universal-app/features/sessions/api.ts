@@ -30,14 +30,30 @@ export async function cancelLearnerSession(runtime: PlatformRuntime, sessionId: 
   });
 }
 
-export async function createSessionReview(
-  runtime: PlatformRuntime,
-  input: { sessionId: number; rating: number; text: string },
-) {
+export type SessionReviewInput = {
+  sessionId: number;
+  rating: number;
+  text: string;
+  /** امتیازهای چندعاملی — هر سه الزامی (۱..۵)؛ بک‌اند بدون آن‌ها خطای اعتبارسنجی می‌دهد. */
+  qualityScore: number;
+  punctualityScore: number;
+  interactionScore: number;
+};
+
+function assertFactorScore(value: number, label: string) {
+  if (!Number.isInteger(value) || value < 1 || value > 5) {
+    throw new Error(`امتیاز «${label}» باید بین ۱ تا ۵ باشد.`);
+  }
+}
+
+export async function createSessionReview(runtime: PlatformRuntime, input: SessionReviewInput) {
   assertValidSessionId(input.sessionId);
   if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) {
     throw new Error("امتیاز باید بین ۱ تا ۵ باشد.");
   }
+  assertFactorScore(input.qualityScore, "کیفیت آموزش");
+  assertFactorScore(input.punctualityScore, "رعایت وقت");
+  assertFactorScore(input.interactionScore, "تعامل و برخورد");
 
   return runtime.request<ApiEnvelope>("/reviews", {
     method: "POST",
@@ -45,6 +61,9 @@ export async function createSessionReview(
       session_id: input.sessionId,
       rating: input.rating,
       text: input.text.trim(),
+      quality_score: input.qualityScore,
+      punctuality_score: input.punctualityScore,
+      interaction_score: input.interactionScore,
     }),
   });
 }
