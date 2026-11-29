@@ -115,9 +115,9 @@ func main() {
 		Dispatch:     dispatchUsecase,
 		Ceremony:     ceremonyUsecase,
 		Wallet: usecase.NewWalletUsecaseWithFinancial(
-				walletRepo, userRepo, teacherRepo, notifRepo, financialRepo,
-				cfg.DevWalletChargeEnabled && !cfg.IsProduction(),
-			).WithSettlementConfig(cfg.PlatformCommissionPercent, cfg.WithdrawalReviewHours, cfg.SettlementMaxDays),
+			walletRepo, userRepo, teacherRepo, notifRepo, financialRepo,
+			cfg.DevWalletChargeEnabled && !cfg.IsProduction(),
+		).WithSettlementConfig(cfg.PlatformCommissionPercent, cfg.WithdrawalReviewHours, cfg.SettlementMaxDays),
 		Review: usecase.NewReviewUsecase(reviewRepo, sessionRepo, teacherRepo, reviewTransactionRepo),
 		Admin: usecase.NewAdminUsecase(userRepo, teacherRepo, sessionRepo, walletRepo, notifRepo, analyticsRepo,
 			usecase.AdminExtendedDeps{

@@ -33,22 +33,22 @@ const (
 // exact refund/compensation amounts and the usecase applies them as audited
 // wallet adjustments (FinancialRepository.AdminAdjustWallet).
 type SessionDispute struct {
-	ID            uint          `gorm:"primaryKey" json:"id"`
-	SessionID     uint          `gorm:"index:idx_dispute_session" json:"session_id"`
-	OpenedBy      uint          `gorm:"index" json:"opened_by"`
-	OpenedByRole  string        `gorm:"size:10" json:"opened_by_role"` // learner | teacher
-	Reason        DisputeReason `gorm:"size:20;index" json:"reason"`
-	Description   string        `gorm:"size:1000" json:"description"`
-	Status        DisputeStatus `gorm:"size:16;default:open;index" json:"status"`
-	Resolution    string        `gorm:"size:1000" json:"resolution"`
-	RefundAmount  int64         `json:"refund_amount"`
-	Compensation  int64         `json:"compensation"`
-	TeacherShare  int64         `json:"teacher_share"`
-	HandledBy     *uint         `json:"handled_by,omitempty"`
-	SessionTitle  string        `gorm:"-" json:"session_title,omitempty"`
-	OpenedByName  string        `gorm:"-" json:"opened_by_name,omitempty"`
-	CreatedAt     time.Time     `gorm:"index" json:"created_at"`
-	UpdatedAt     time.Time     `json:"updated_at"`
+	ID           uint          `gorm:"primaryKey" json:"id"`
+	SessionID    uint          `gorm:"index:idx_dispute_session" json:"session_id"`
+	OpenedBy     uint          `gorm:"index" json:"opened_by"`
+	OpenedByRole string        `gorm:"size:10" json:"opened_by_role"` // learner | teacher
+	Reason       DisputeReason `gorm:"size:20;index" json:"reason"`
+	Description  string        `gorm:"size:1000" json:"description"`
+	Status       DisputeStatus `gorm:"size:16;default:open;index" json:"status"`
+	Resolution   string        `gorm:"size:1000" json:"resolution"`
+	RefundAmount int64         `json:"refund_amount"`
+	Compensation int64         `json:"compensation"`
+	TeacherShare int64         `json:"teacher_share"`
+	HandledBy    *uint         `json:"handled_by,omitempty"`
+	SessionTitle string        `gorm:"-" json:"session_title,omitempty"`
+	OpenedByName string        `gorm:"-" json:"opened_by_name,omitempty"`
+	CreatedAt    time.Time     `gorm:"index" json:"created_at"`
+	UpdatedAt    time.Time     `json:"updated_at"`
 
 	Session *Session `gorm:"foreignKey:SessionID" json:"session,omitempty"`
 }
