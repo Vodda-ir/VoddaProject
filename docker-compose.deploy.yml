@@ -66,6 +66,9 @@ services:
       OTP_TEST_BYPASS_ENABLED: "false"
       AUTO_SEED: "false"
       DEV_WALLET_CHARGE_ENABLED: "false"
+      # ربات بله — بدون پیکربندی secret کل مسیرهای /bot خاموش می‌مانند (503)
+      BOT_API_SECRET: ${BOT_API_SECRET:-}
+      BOT_BALE_USERNAME: ${BOT_BALE_USERNAME:-voddabot}
       ZARINPAL_MERCHANT_ID: ${ZARINPAL_MERCHANT_ID:-}
       ZARINPAL_SANDBOX: ${ZARINPAL_SANDBOX:-false}
       PLATFORM_COMMISSION_PERCENT: ${PLATFORM_COMMISSION_PERCENT:-15}

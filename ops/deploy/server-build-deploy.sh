@@ -131,7 +131,8 @@ deploy_bot() {
     rm -f "$BASE_DIR/bale-token.uploading"
   fi
   # رمز بک‌اند از .env.production سرور (باید با BOT_API_SECRET بک‌اند یکی باشد)؛
-  # اگر وجود نداشت، تولید و افزودن + بازسازی بک‌اند برای بار اول
+  # اگر وجود نداشت، تولید و افزودن. بازسازی بک‌اند همیشه انجام می‌شود تا هر
+  # تغییر پیکربندی ربات قطعاً اعمال شود (health-gated، حدود ۱۰ ثانیه).
   local backend_restart_needed=0
   if [ -f "$BASE_DIR/.env.production" ]; then
     if ! grep -qE '^BOT_API_SECRET=' "$BASE_DIR/.env.production"; then
@@ -139,7 +140,6 @@ deploy_bot() {
       new_secret="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
       printf '\nBOT_API_SECRET=%s\n' "$new_secret" >> "$BASE_DIR/.env.production"
       chmod 600 "$BASE_DIR/.env.production" 2>/dev/null || true
-      backend_restart_needed=1
       info "BOT_API_SECRET generated and appended to .env.production"
     fi
     if [ ! -s "$BOT_DIR/bot-secret" ]; then
@@ -153,6 +153,7 @@ deploy_bot() {
         warn "BOT_API_SECRET could not be extracted — account features stay disabled"
       fi
     fi
+    backend_restart_needed=1
   fi
   # بکاپ نسخهٔ فعلی برای rollback
   local backup="$BOT_DIR/.backup-$SHORT_SHA"
