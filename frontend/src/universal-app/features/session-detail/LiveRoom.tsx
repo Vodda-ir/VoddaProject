@@ -44,6 +44,21 @@ type LiveRoomProps = {
   onClose: () => void;
 };
 
+// فاز C — در خطای رسانه/اتاق، ادامهٔ جلسه از طریق تماس تصویری بله
+function openBaleFallback(runtime: { request<T>(path: string, init?: { method?: string; body?: string }): Promise<unknown> }, sessionId: number): void {
+  void runtime
+    .request("/bot/vc-link", {
+      method: "POST",
+      body: JSON.stringify({ session_id: sessionId }),
+    })
+    .then((res) => {
+      const data = (res as { data?: { url?: string } })?.data;
+      const url = typeof data?.url === "string" ? data.url : "";
+      if (url) window.open(url, "_blank", "noopener,noreferrer");
+    })
+    .catch(() => {});
+}
+
 const REACTIONS = ["👍", "❤️", "👏", "🎉", "🤲", "✨"];
 
 function uid(): string {
@@ -954,13 +969,22 @@ export function LiveRoom({
                   <span style={{ fontSize: 12.5, color: "#c9d1ba", fontWeight: 600 }}>{waitingText}</span>
                 )}
                 {status === "error" && (
-                  <button
-                    type="button"
-                    onClick={() => void retryLiveMedia()}
-                    style={{ border: 0, borderRadius: 12, padding: "9px 18px", background: colors.gold, color: colors.onGold, fontWeight: 800, fontSize: 12.5, cursor: "pointer" }}
-                  >
-                    {fa ? "تلاش دوباره" : "Retry"}
-                  </button>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => void retryLiveMedia()}
+                      style={{ border: 0, borderRadius: 12, padding: "9px 18px", background: colors.gold, color: colors.onGold, fontWeight: 800, fontSize: 12.5, cursor: "pointer" }}
+                    >
+                      {fa ? "تلاش دوباره" : "Retry"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openBaleFallback(runtime, sessionId)}
+                      style={{ border: 0, borderRadius: 12, padding: "9px 18px", background: "rgba(255,255,255,.14)", color: "#f2f5ea", fontWeight: 800, fontSize: 12.5, cursor: "pointer" }}
+                    >
+                      {fa ? "💬 ادامه در بله" : "💬 Continue in Bale"}
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -994,13 +1018,22 @@ export function LiveRoom({
                 <strong style={{ fontSize: 16, fontWeight: 800, color: "#fffaf0" }}>{peerLabel}</strong>
                 <span style={{ fontSize: 12.5, color: "#c9d1ba", fontWeight: 600 }}>{waitingText}</span>
                 {status === "error" && (
-                  <button
-                    type="button"
-                    onClick={() => void retryLiveMedia()}
-                    style={{ border: 0, borderRadius: 12, padding: "9px 18px", background: colors.gold, color: colors.onGold, fontWeight: 800, fontSize: 12.5, cursor: "pointer" }}
-                  >
-                    {fa ? "تلاش دوباره" : "Retry"}
-                  </button>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => void retryLiveMedia()}
+                      style={{ border: 0, borderRadius: 12, padding: "9px 18px", background: colors.gold, color: colors.onGold, fontWeight: 800, fontSize: 12.5, cursor: "pointer" }}
+                    >
+                      {fa ? "تلاش دوباره" : "Retry"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openBaleFallback(runtime, sessionId)}
+                      style={{ border: 0, borderRadius: 12, padding: "9px 18px", background: "rgba(255,255,255,.14)", color: "#f2f5ea", fontWeight: 800, fontSize: 12.5, cursor: "pointer" }}
+                    >
+                      {fa ? "💬 ادامه در بله" : "💬 Continue in Bale"}
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -1083,6 +1116,13 @@ export function LiveRoom({
                   style={{ border: 0, borderRadius: 10, padding: "8px 14px", background: "#b3403a", color: "#fff", fontWeight: 800, fontSize: 12, cursor: "pointer" }}
                 >
                   {fa ? "تلاش دوباره" : "Retry"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openBaleFallback(runtime, sessionId)}
+                  style={{ border: 0, borderRadius: 10, padding: "8px 14px", background: "rgba(255,255,255,.14)", color: "#f2f5ea", fontWeight: 800, fontSize: 12, cursor: "pointer" }}
+                >
+                  {fa ? "💬 بله" : "💬 Bale"}
                 </button>
               </div>
             </div>

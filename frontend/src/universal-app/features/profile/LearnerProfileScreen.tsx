@@ -25,6 +25,7 @@ import { localizedDigits } from "../../ui/persian";
 import { RoleModeSheet } from "../auth/RoleModeSheet";
 import { fetchMyPoints, pointReasonLabel, type PointSnapshotData } from "../challenge/api";
 import { avatarSrc, onAvatarUpdated, uploadsOriginOf } from "@/lib/avatarImage";
+import { BaleLinkCard } from "./BaleLinkCard";
 
 export type LearnerProfileScreenProps = {
   config: UniversalAppConfig;
@@ -355,6 +356,9 @@ export function LearnerProfileScreen({ config }: LearnerProfileScreenProps) {
           </span>
         </button>
       </Card>
+
+      {/* اتصال به ربات بله — گزارش‌ها و یادآورها در پیام‌رسان */}
+      <BaleLinkCard delay={2} />
 
       <Card className="vodda-enter vodda-enter-delay-2" style={{ padding: 0, overflow: "hidden", borderRadius: 24 }}>
         {(() => {

@@ -27,6 +27,7 @@ import {
   typography,
 } from "../../ui";
 import { messageOf } from "../../ui/errorMessage";
+import { getBaleVCLink, openBaleLink } from "../bale/api";
 import { formatWalletAmount } from "../wallet/WalletTransactionCard";
 import { localizedDigits } from "../../ui/persian";
 import { formatAppDate, formatAppDateTime } from "../../ui/jalali";
@@ -335,6 +336,8 @@ export function SessionDetailScreen({
   const [actionError, setActionError] = useState<string | null>(null);
   const [liveOpen, setLiveOpen] = useState(false);
   const [bbbBusy, setBbbBusy] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [vcBusy, setVcBusy] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -468,6 +471,22 @@ export function SessionDetailScreen({
       setBbbBusy(false);
     }
   }, [detail, runtime, L, t]);
+
+  // جلسهٔ فوری بله — اگر اتاق/اینترنت مشکل داشت، تماس تصویری بله بین طرفین
+  const continueInBale = useCallback(async () => {
+    if (!detail || vcBusy) return;
+    setVcBusy(true);
+    try {
+      const url = await getBaleVCLink(runtime, detail.id);
+      if (url) openBaleLink(url);
+      else setActionError(L("فعال‌سازی جلسهٔ فوری بله در حال آماده‌سازی است."));
+    } catch {
+      setActionError(L("فعال‌سازی جلسهٔ فوری بله در حال آماده‌سازی است."));
+    } finally {
+      setVcBusy(false);
+      setHelpOpen(false);
+    }
+  }, [detail, runtime, vcBusy, L]);
 
   async function runAction(action: () => Promise<void>) {
     if (busy) return;
@@ -874,6 +893,31 @@ export function SessionDetailScreen({
               {t("session_bbb_join")}
             </Button>
           ) : null}
+          {/* بند فاز C — اگر اتاق یا اینترنت مشکل داشت، از بله ادامه بده */}
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            className="vodda-tappable"
+            style={{
+              width: "100%",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 7,
+              padding: "9px 12px",
+              border: 0,
+              borderRadius: 12,
+              cursor: "pointer",
+              fontFamily: typography.fontFamily,
+              fontSize: 12,
+              fontWeight: 700,
+              color: colors.goldDark,
+              background: colors.surfaceSoft,
+            }}
+          >
+            <Icon name="info" size={14} />
+            {L("مشکل در برگزاری جلسه دارید؟ ادامه از طریق بله")}
+          </button>
           {isTeacher && endReady ? (
             <Button
               variant="secondary"
@@ -1408,6 +1452,32 @@ export function SessionDetailScreen({
           >
             <Icon name="calendar" size={17} />
             {L("ارسال پیشنهاد")}
+          </Button>
+        </div>
+      </Sheet>
+
+      {/* فاز C — شیت کمک جلسه: ادامه از طریق بله / تلاش اتاق / گزارش مشکل */}
+      <Sheet open={helpOpen} title={L("مشکل در برگزاری جلسه")} onClose={() => setHelpOpen(false)}>
+        <div style={{ display: "grid", gap: spacing.md }}>
+          <span style={{ fontSize: 12.5, fontWeight: 600, color: colors.inkMuted, lineHeight: 2 }}>
+            {L("اگر اتاق جلسه باز نشد یا صدا و تصویر مشکل داشت، می‌توانید همین حالا از طریق تماس تصویری بله با طرف مقابل جلسه را ادامه دهید؛ هر دو طرف مطلع می‌شوند.")}
+          </span>
+          <Button fullWidth loading={vcBusy} onClick={() => void continueInBale()} style={{ minHeight: 48 }}>
+            <Icon name="video" size={18} />
+            {L("ادامه از طریق تماس تصویری بله")}
+          </Button>
+          <Button
+            variant="secondary"
+            fullWidth
+            loading={bbbBusy}
+            onClick={() => {
+              setHelpOpen(false);
+              void openBbb();
+            }}
+            style={{ minHeight: 48 }}
+          >
+            <Icon name="refresh" size={17} />
+            {L("تلاش دوباره اتاق جلسه")}
           </Button>
         </div>
       </Sheet>

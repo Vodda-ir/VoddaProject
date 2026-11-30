@@ -29,6 +29,7 @@ import { TierBadge } from "../teachers/TierBadge";
 import { AmountPicker, CityPicker } from "../ceremony/fields";
 import { formatWalletAmount } from "../wallet/WalletTransactionCard";
 import { avatarSrc, uploadsOriginOf } from "@/lib/avatarImage";
+import { BaleLinkCard } from "../profile/BaleLinkCard";
 
 type UserProfile = {
   name: string;
@@ -539,6 +540,9 @@ export function TeacherProfileScreen({ config }: { config: UniversalAppConfig })
           </button>
         ))}
       </Card>
+
+      {/* اتصال به ربات بله — گزارش‌ها و یادآورها در پیام‌رسان */}
+      <BaleLinkCard delay={2} />
 
       <button
         type="button"
