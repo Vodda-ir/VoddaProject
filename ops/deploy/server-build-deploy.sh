@@ -62,6 +62,15 @@ git -C "$REPO_DIR" clean -fdq frontend backend
 SHORT_SHA="$(git -C "$REPO_DIR" rev-parse --short HEAD)"
 info "commit $SHORT_SHA — $(git -C "$REPO_DIR" log -1 --format='%s' | head -c 90)"
 
+# تک‌منبع حقیقت: همگام‌سازی فایل compose از مخزن تا environmentهای جدید
+# (مثل BOT_API_SECRET) قطعاً به کانتینرها برسد.
+if [ -f "$REPO_DIR/docker-compose.deploy.yml" ]; then
+  if ! cmp -s "$REPO_DIR/docker-compose.deploy.yml" "$COMPOSE_FILE"; then
+    cp "$REPO_DIR/docker-compose.deploy.yml" "$COMPOSE_FILE"
+    info "docker-compose.deploy.yml synced from repo (changed)"
+  fi
+fi
+
 # ── ۲) تگ‌گذاری ایمیج فعلی برای rollback ────────────────────
 step "[2/6] Tagging current images for rollback"
 if [ "$INJECT_FAILURE" = "1" ]; then
@@ -231,6 +240,9 @@ deploy_bot() {
     # ربات با رمز جدید دوباره چک می‌شود
     sleep 3
   fi
+  # لاگ پایانی کانتینر ربات — همیشه، برای شفافیت کامل وضعیت polling
+  echo "--- bale-bot container logs (last 15) ---"
+  docker logs vodda-bale-bot --tail 15 2>&1 || true
   log_result ok
   step "✓ DONE — vodda-bale-bot on $SHORT_SHA"
   echo "DEPLOY_OK"
