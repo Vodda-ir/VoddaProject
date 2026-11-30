@@ -121,6 +121,27 @@ deploy_bot() {
   local src="$REPO_DIR/ops/bale-bot"
   [ -d "$src" ] || { fail "bot source not found: $src"; echo "DEPLOY_FAILED"; exit 1; }
   mkdir -p "$BOT_DIR"
+  # توکن ربات از فایل انتقالی CI (فقط وقتی فایل فعلی خالی/ناموجود است)
+  if [ -f "$BASE_DIR/bale-token.uploading" ]; then
+    if [ ! -s "$BOT_DIR/token" ]; then
+      install -m 600 "$BASE_DIR/bale-token.uploading" "$BOT_DIR/token" && info "bale token installed (600)"
+    else
+      info "bale token already present — keeping server copy"
+    fi
+    rm -f "$BASE_DIR/bale-token.uploading"
+  fi
+  # رمز بک‌اند از .env.production سرور (باید با BOT_API_SECRET بک‌اند یکی باشد)
+  if [ ! -s "$BOT_DIR/bot-secret" ] && [ -f "$BASE_DIR/.env.production" ]; then
+    secret_val="$(grep -E '^BOT_API_SECRET=' "$BASE_DIR/.env.production" | head -1 | cut -d= -f2- | tr -d '"' | tr -d '\r')"
+    if [ -n "$secret_val" ]; then
+      install -m 600 /dev/null "$BOT_DIR/bot-secret" 2>/dev/null || touch "$BOT_DIR/bot-secret"
+      printf '%s\n' "$secret_val" > "$BOT_DIR/bot-secret"
+      chmod 600 "$BOT_DIR/bot-secret"
+      info "bot-secret installed from .env.production (600)"
+    else
+      warn "BOT_API_SECRET not found in .env.production — account features stay disabled"
+    fi
+  fi
   # بکاپ نسخهٔ فعلی برای rollback
   local backup="$BOT_DIR/.backup-$SHORT_SHA"
   rm -rf "$backup" 2>/dev/null || true
@@ -167,6 +188,7 @@ deploy_bot() {
     echo "DEPLOY_FAILED"; exit 1
   fi
   # بررسی سلامت: getMe + backend (خروجی فقط در لاگ)
+  info "container image: $(docker inspect vodda-bale-bot --format '{{.Config.Image}}' 2>/dev/null || echo '?')"
   if docker exec vodda-bale-bot node bot.mjs --check >/dev/null 2>&1; then
     info "bot health ✓ (getMe + backend)"
   else

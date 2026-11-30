@@ -552,6 +552,13 @@ deploy_prod() {
     SSHPASS="$SSH_PASSWORD" sshpass -e scp "${SSH_PROXY_OPTIONS[@]}" -o StrictHostKeyChecking=accept-new \
         "$PROJECT_DIR/ops/deploy/server-build-deploy.sh" \
         "$SERVER_USER@$SERVER_IP:$SERVER_PATH/server-build-deploy.sh"
+    # توکن ربات بله (اگر CI از secret ساخته باشد) — انتقال فایلی، هرگز در لاگ
+    if [ -f "$PROJECT_DIR/bale-token.secrets" ]; then
+        SSHPASS="$SSH_PASSWORD" sshpass -e scp "${SSH_PROXY_OPTIONS[@]}" -o StrictHostKeyChecking=accept-new \
+            "$PROJECT_DIR/bale-token.secrets" \
+            "$SERVER_USER@$SERVER_IP:$SERVER_PATH/bale-token.uploading" || true
+        rm -f "$PROJECT_DIR/bale-token.secrets"
+    fi
     ssh_cmd "$SERVER_USER@$SERVER_IP" \
         "cd '$SERVER_PATH' && REPO_GIT_URL='$REPO_GIT_URL' bash server-build-deploy.sh --ref='$ref' --services='$services'"
 

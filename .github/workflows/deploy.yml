@@ -88,11 +88,18 @@ jobs:
           PY
 
       - name: Deploy to production (server-side build + health + auto-rollback)
+        env:
+          BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
         run: |
+          # توکن ربات بله برای انتقال فایلی به سرور (هرگز در لاگ چاپ نمی‌شود)
+          if [ -n "$BALE_BOT_TOKEN" ]; then
+            printf '%s\n' "$BALE_BOT_TOKEN" > bale-token.secrets
+          fi
           ./deploy.sh prod \
             --ref=${{ github.sha }} \
             --services=${{ github.event.inputs.services || 'all' }} \
             --skip-tests
+          rm -f bale-token.secrets
 
       - name: Summary
         if: always()
