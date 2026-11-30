@@ -27,6 +27,7 @@ export {
   WalletHero,
 } from "./patterns";
 export { UniversalVisualStyles } from "./UniversalVisualStyles";
+export { VerticalStepRail, type VerticalStep, type VerticalStepStatus } from "./VerticalStepRail";
 export { MobileAppShell, TeacherAppShell } from "./shells";
 export { CornerOrnament, OrnamentDivider, StarOrnament } from "./ornaments";
 export {

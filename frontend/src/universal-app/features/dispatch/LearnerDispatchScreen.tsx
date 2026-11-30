@@ -10,12 +10,14 @@ import {
   Avatar,
   Button,
   Card,
+  Dialog,
   EmptyState,
   ErrorState,
   Icon,
   IllustrationDispatch,
   LoadingState,
   MenuSelect,
+  VerticalStepRail,
   colors,
   gradients,
   radii,
@@ -23,6 +25,8 @@ import {
   spacing,
   typography,
   type MenuGroup,
+  type VerticalStep,
+  type VerticalStepStatus,
 } from "../../ui";
 import { messageOf } from "../../ui/errorMessage";
 import { showToast } from "../../ui/toast";
@@ -39,6 +43,7 @@ import {
 } from "../ceremony/schedule";
 import { localizedDigits } from "../../ui/persian";
 import {
+  abandonAwaitingSession,
   cancelDispatchCall,
   chooseDispatchOffer,
   createDispatchCall,
@@ -268,6 +273,9 @@ export function LearnerDispatchScreen({ config }: { config: UniversalAppConfig }
   const [view, setView] = useState<DispatchCallView | null>(null);
   const [busyOffer, setBusyOffer] = useState(0);
   const [canceling, setCanceling] = useState(false);
+  // صرف‌نظر از رزرو در انتظار پرداخت (کارت «پرداخت ناتمام») + پنجرهٔ قوانین لغو
+  const [abandoning, setAbandoning] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [resuming, setResuming] = useState(true);
   const [payMethod, setPayMethod] = useState<"wallet" | "gateway">("gateway");
   const [tick, setTick] = useState(0);
@@ -433,6 +441,28 @@ export function LearnerDispatchScreen({ config }: { config: UniversalAppConfig }
     }
   }, [call, canceling, runtime]);
 
+  // صرف‌نظر آگاهانه از رزرو در انتظار پرداخت — چاهِ مرگِ «فراخوان جدید» قبلی این بود که
+  // رزرو awaiting سر جایش می‌ماند و فراخوان تازه با خطای PENDING_CALL می‌بُرد؛
+  // اکنون با POST /sessions/:id/abandon فراخوان سمت سرور آزاد می‌شود.
+  const abandonAwaiting = useCallback(async () => {
+    const sessionId = call?.session_id;
+    if (!sessionId || abandoning) return;
+    setAbandoning(true);
+    setActionError("");
+    try {
+      await abandonAwaitingSession(runtime, sessionId);
+      showToast(L("رزرو لغو شد؛ اکنون می‌توانید فراخوان جدید ثبت کنید"));
+      if (call) dismissedCallIdRef.current = call.id;
+      setView({ call: null, candidates: [] });
+      // فراخوان به‌صورت خودکار سمت سرور آزاد شده — وضعیت تازه گرفته می‌شود
+      void refresh();
+    } catch (error) {
+      setActionError(messageOf(error, "صرف‌نظر از رزرو انجام نشد."));
+    } finally {
+      setAbandoning(false);
+    }
+  }, [abandoning, call, runtime, refresh, L]);
+
   const choose = useCallback(
     async (offerId: number) => {
       if (!call || busyOffer) return;
@@ -504,6 +534,49 @@ export function LearnerDispatchScreen({ config }: { config: UniversalAppConfig }
     [grouped, L],
   );
 
+  // پنجرهٔ قوانین لغو — از هر سه نما (جست‌وجو، موفقیت، انتظار پرداخت) با پیوند «قوانین لغو» باز می‌شود
+  const rulesDialog = (
+    <Dialog open={rulesOpen} title={L("قوانین لغو فراخوان و رزرو")} onClose={() => setRulesOpen(false)}>
+      <div style={{ display: "grid", gap: 12 }}>
+        <div style={{ display: "flex", gap: 9, alignItems: "flex-start" }}>
+          <span aria-hidden="true" style={ruleBadge}>{localizedDigits(1, lang)}</span>
+          <span style={ruleText}>{L("فراخوان در حال جست‌وجو: لغو در هر لحظه رایگان است؛ اساتیدِ آماده‌شده مطلع می‌شوند.")}</span>
+        </div>
+        <div style={{ display: "flex", gap: 9, alignItems: "flex-start" }}>
+          <span aria-hidden="true" style={ruleBadge}>{localizedDigits(2, lang)}</span>
+          <span style={ruleText}>
+            {L("رزرو توافق‌شده — لغو توسط کاربر:")}
+            <span style={{ display: "grid", gap: 6, marginTop: 6 }}>
+              {[
+                L("تا ۱۲ ساعت پیش از شروع جلسه: بازگشت کامل وجه"),
+                L("بین ۴ تا ۱۲ ساعت: بازگشت ۵۰٪ — بخشِ زمانِ رزروشده به استاد تعلق می‌گیرد"),
+                L("کمتر از ۴ ساعت پیش از شروع: بدون بازگشت (جریمهٔ کامل — جبران رزرو وقت استاد؛ الگوی بازار italki/Verbling)"),
+              ].map((line) => (
+                <span key={line} style={{ display: "flex", gap: 7, alignItems: "flex-start" }}>
+                  <span aria-hidden="true" style={{ flex: "0 0 auto", color: colors.gold, fontWeight: 900 }}>•</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>{line}</span>
+                </span>
+              ))}
+            </span>
+          </span>
+        </div>
+        <div style={{ display: "flex", gap: 9, alignItems: "flex-start" }}>
+          <span aria-hidden="true" style={ruleBadge}>{localizedDigits(3, lang)}</span>
+          <span style={ruleText}>{L("لغو توسط استاد: در هر لحظه بازگشت کامل وجه به کاربر + اعلان.")}</span>
+        </div>
+        <div style={{ display: "flex", gap: 9, alignItems: "flex-start" }}>
+          <span aria-hidden="true" style={ruleBadge}>{localizedDigits(4, lang)}</span>
+          <span style={ruleText}>{L("رزرو در انتظار پرداخت: تا ۴۵ دقیقه فرصت پرداخت؛ صرف‌نظر = لغو فوری بدون هرگونه مبلغ.")}</span>
+        </div>
+        <div style={{ display: "flex", gap: 9, alignItems: "flex-start" }}>
+          <span aria-hidden="true" style={ruleBadge}>{localizedDigits(5, lang)}</span>
+          <span style={ruleText}>{L("اختلاف و غیبت: از طریق رسیدگی ادمین و پاداش غیبت.")}</span>
+        </div>
+      </div>
+      <Button variant="secondary" fullWidth style={{ marginTop: spacing.md }} onClick={() => setRulesOpen(false)}>{L("بستن")}</Button>
+    </Dialog>
+  );
+
   // ── success state ──
   if (mode === "matched" && call) {
     const candidate = (view?.candidates ?? []).find((item) => item.teacher_id === call.matched_teacher_id);
@@ -542,19 +615,23 @@ export function LearnerDispatchScreen({ config }: { config: UniversalAppConfig }
                 </div>
               </div>
             ) : null}
+            {actionError ? (
+              <p role="alert" style={{ ...typography.bodySmall, padding: spacing.md, borderRadius: radii.md, background: colors.dangerBackground, color: colors.danger, margin: 0 }}>
+                {L(actionError)}
+              </p>
+            ) : null}
             <Button fullWidth onClick={() => navigateApp("/sessions", config)}>{L("پرداخت دوباره از جلسات من")}</Button>
-            <Button
-              variant="secondary"
-              fullWidth
-              onClick={() => {
-                if (call) dismissedCallIdRef.current = call.id;
-                setView({ call: null, candidates: [] });
-                void refresh();
-              }}
-            >
-              {L("فراخوان جدید")}
+            {/* صرف‌نظر واقعی از رزرو awaiting — جای دکمهٔ مردهٔ «فراخوان جدید» که فقط محو می‌کرد؛
+                اکنون POST /sessions/:id/abandon فراخوان را آزاد می‌کند و بن‌بست PENDING_CALL می‌شکند. */}
+            <Button variant="danger" fullWidth loading={abandoning} onClick={() => void abandonAwaiting()}>
+              {L("صرف‌نظر از این رزرو")}
             </Button>
+            <button type="button" className="vodda-tappable" onClick={() => setRulesOpen(true)} style={linkQuiet}>
+              <Icon name="shield" size={14} />
+              {L("قوانین لغو")}
+            </button>
           </Card>
+          {rulesDialog}
         </div>
       );
     }
@@ -601,7 +678,23 @@ export function LearnerDispatchScreen({ config }: { config: UniversalAppConfig }
           >
             {L("فراخوان جدید")}
           </Button>
+          {/* لغو رزرو جلسه — به جزئیات جلسه می‌رود که لغو پلکانی با پیش‌نمایش بازگشت وجه دارد؛
+              پس از لغو آن‌جا، فراخوان سمت سرور آزاد و فراخوان جدید ممکن می‌شود. */}
+          {call.session_id ? (
+            <Button
+              variant="danger"
+              fullWidth
+              onClick={() => navigateApp(`/session/${String(call.session_id)}`, config)}
+            >
+              {L("لغو رزرو جلسه")}
+            </Button>
+          ) : null}
+          <button type="button" className="vodda-tappable" onClick={() => setRulesOpen(true)} style={linkQuiet}>
+            <Icon name="shield" size={14} />
+            {L("قوانین لغو")}
+          </button>
         </Card>
+        {rulesDialog}
       </div>
     );
   }
@@ -755,17 +848,23 @@ export function LearnerDispatchScreen({ config }: { config: UniversalAppConfig }
           </p>
         ) : null}
 
-        <div style={{ position: "sticky", zIndex: 12, bottom: "calc(68px + env(safe-area-inset-bottom))", padding: "8px 0 12px", background: colors.sand50 }}>
+        <div style={{ position: "sticky", zIndex: 12, bottom: "calc(68px + env(safe-area-inset-bottom))", padding: "8px 0 12px", background: colors.sand50, display: "flex", gap: 10, alignItems: "center" }}>
           <button
             type="button"
             className="vodda-tappable"
             disabled={canceling}
             onClick={() => void cancel()}
-            style={{ ...fancyGhost, minHeight: 50, opacity: canceling ? 0.65 : 1, cursor: canceling ? "wait" : "pointer" }}
+            style={{ ...fancyGhost, minHeight: 50, flex: 1, opacity: canceling ? 0.65 : 1, cursor: canceling ? "wait" : "pointer" }}
           >
             {canceling ? L("در حال لغو…") : L("لغو فراخوان")}
           </button>
+          {/* قوانین لغو — در کنار دکمهٔ چسبان لغو، بدون ترک صفحه */}
+          <button type="button" className="vodda-tappable" onClick={() => setRulesOpen(true)} style={{ ...linkQuiet, flex: "0 0 auto" }}>
+            <Icon name="shield" size={14} />
+            {L("قوانین لغو")}
+          </button>
         </div>
+        {rulesDialog}
       </div>
     );
   }
@@ -786,133 +885,22 @@ export function LearnerDispatchScreen({ config }: { config: UniversalAppConfig }
           const option = dayOptions.find((item) => item.value === when.localDate);
           return `${option?.label ?? when.localDate} · ${localizedDigits(String(when.hh).padStart(2, "0"), lang)}:${localizedDigits(String(when.mm).padStart(2, "0"), lang)}`;
         })();
-  return (
-    <div className="vodda-screen" style={{ display: "grid", gap: spacing.lg }}>
-      <div
-        className="vodda-enter"
-        style={{
-          position: "relative",
-          overflow: "hidden",
-          borderRadius: 22,
-          padding: 22,
-          color: colors.onOlive,
-          background: gradients.hero,
-          boxShadow: shadows.olive,
-        }}
-      >
-        {/* تذهیب گوشه — هویت قرآنی روی هیروی فراخوان (فاز ۲) */}
-        <CornerOrnament tone="light" size={124} style={{ insetInlineEnd: -32, top: -36, opacity: 0.9 }} />
-        <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ display: "grid", placeItems: "center", width: 46, height: 46, borderRadius: 15, background: "rgba(255,255,255,.15)" }}>
-            <Icon name="bell" size={24} />
-          </div>
-          <div>
-            <h1 className="vodda-display" style={{ margin: 0, fontSize: 23, lineHeight: 1.65 }}>{L("فراخوان اساتید")}</h1>
-            <span style={{ fontSize: 12.5, opacity: 0.85 }}>{L("به‌سرعت و بدون تماس تلفنی؛ اساتید اعلام آمادگی می‌کنند و شما انتخاب می‌کنید")}</span>
-          </div>
-        </div>
-        <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginTop: 16 }}>
-          {[
-            { icon: "search" as const, text: L("موضوع را انتخاب کنید") },
-            { icon: "bell" as const, text: L("فراخوان را ثبت کنید") },
-            { icon: "checkCircle" as const, text: L("از پاسخ‌ها انتخاب کنید") },
-          ].map((step) => (
-            <div key={step.text} style={{ background: "rgba(255,255,255,.1)", borderRadius: 13, padding: "10px 8px", textAlign: "center" }}>
-              <Icon name={step.icon} size={18} style={{ opacity: 0.9 }} />
-              <span style={{ display: "block", fontSize: 12, marginTop: 5, lineHeight: 1.6, opacity: 0.92 }}>{step.text}</span>
-            </div>
-          ))}
-        </div>
-      </div>
 
-      {/* ─── ویزارد مرحله‌ای فراخوان — هر مرحله چرخهٔ مستقل خودش، نه زیرشاخهٔ مراحل قبل ─── */}
-      <Card className="vodda-enter vodda-enter-delay-1" style={{ padding: 18, borderRadius: 20, display: "grid", gap: spacing.md }}>
-        {/* سرستون چرخه: عنوان + شمار مرحله + نوار پیشرفت + برچسب‌ها */}
-        <div style={{ display: "grid", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-            <strong style={{ fontSize: 15.5, fontWeight: 900, color: colors.ink, minWidth: 0 }}>
-              {L("چرخهٔ فراخوان اساتید")}
-            </strong>
-            <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
-                padding: "4px 12px",
-                borderRadius: 999,
-                background: colors.olive50,
-                border: `1px solid ${colors.olive100}`,
-                color: colors.olive700,
-                fontSize: 11.5,
-                fontWeight: 800,
-                flex: "0 0 auto",
-                whiteSpace: "nowrap",
-              }}
-            >
-              <Icon name="list" size={13} />
-              {L("مرحلهٔ {n} از {m}")
-                .replace("{n}", localizedDigits(composerStep + 1, lang))
-                .replace("{m}", localizedDigits(composerSteps.length, lang))}
-            </span>
-          </div>
+  /* وضعیت هر مرحله روی ریل — پیشِ فعال «انجام‌شده»، فعلی «چراغ تپنده»، بعدی «خاموش» */
+  const stepStatus = (index: number): VerticalStepStatus =>
+    index < composerStep ? "done" : index === composerStep ? "active" : "todo";
 
-          {/* نوار پیشرفت — هر پاره‌خط یک مرحله؛ انجام‌شده پررنگ */}
-          <div role="progressbar" aria-valuemin={1} aria-valuemax={composerSteps.length} aria-valuenow={composerStep + 1} style={{ display: "flex", gap: 5 }}>
-            {composerSteps.map((step, index) => (
-              <span
-                key={step.key}
-                aria-hidden="true"
-                style={{
-                  flex: 1,
-                  height: 5,
-                  borderRadius: 999,
-                  background: index <= composerStep ? colors.olive600 : colors.sand150,
-                  transition: "background .3s ease",
-                }}
-              />
-            ))}
-          </div>
-
-          {/* برچسب مراحل — انجام‌شده تیک، فعلی برجسته؛ مراحل قبلی برای بازگشت کلیک‌پذیرند */}
-          <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
-            {composerSteps.map((step, index) => {
-              const done = index < composerStep;
-              const active = index === composerStep;
-              return (
-                <button
-                  key={step.key}
-                  type="button"
-                  onClick={() => { if (index <= composerStep) setComposerStep(index); }}
-                  aria-current={active ? "step" : undefined}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 5,
-                    padding: "5px 11px",
-                    borderRadius: 999,
-                    flex: "0 0 auto",
-                    whiteSpace: "nowrap",
-                    fontSize: 11,
-                    fontWeight: 800,
-                    cursor: index <= composerStep ? "pointer" : "default",
-                    fontFamily: typography.fontFamily,
-                    color: done ? "#fffaf0" : active ? colors.olive700 : colors.inkMuted,
-                    background: done ? colors.olive600 : active ? colors.olive50 : colors.surface,
-                    border: `1px solid ${done ? colors.olive600 : active ? colors.olive100 : colors.sand150}`,
-                  }}
-                >
-                  <Icon name={done ? "check" : step.icon} size={12} stroke={2.2} />
-                  {step.title}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div style={{ height: 1, background: colors.sand150 }} />
-
-        {/* ───── مرحلهٔ ۱: موضوع — لیست کشویی زیبا با جستجو ───── */}
-        {composerStep === 0 ? (
+  /* ویزارد عمودی چراغ سبز — مرحلهٔ کامل به ردیف فشردهٔ خلاصه‌دار جمع می‌شود و فقط
+   * بدنهٔ مرحلهٔ فعلی رندر می‌شود؛ با تکمیل مراحل صفحه بلند نمی‌شود (فرم ثابت می‌ماند). */
+  const wizardSteps: VerticalStep[] = [
+    {
+      key: composerSteps[0].key,
+      title: composerSteps[0].title,
+      icon: composerSteps[0].icon,
+      status: stepStatus(0),
+      summary: stepStatus(0) === "done" && topic ? L(topic.title) : undefined,
+      body:
+        composerStep === 0 ? (
           <div style={{ display: "grid", gap: 12 }}>
             {catalogLoading ? (
               <LoadingState label={L("در حال دریافت موضوعات…")} />
@@ -974,11 +962,28 @@ export function LearnerDispatchScreen({ config }: { config: UniversalAppConfig }
                 )}
               </>
             )}
+            {/* ادامه — تا انتخاب موضوع غیرفعال است؛ بدنه فقط برای مرحلهٔ فعلی باز می‌ماند */}
+            <button
+              type="button"
+              className="vodda-tappable"
+              disabled={!composerValid(0)}
+              onClick={() => setComposerStep(1)}
+              style={{ ...fancyPrimary, opacity: composerValid(0) ? 1 : 0.55, cursor: composerValid(0) ? "pointer" : "not-allowed" }}
+            >
+              {L("ادامه")}
+              <Icon name="chevronL" size={15} />
+            </button>
           </div>
-        ) : null}
-
-        {/* ───── مرحلهٔ ۲: زمان — دکمه‌های فانتزی فوری/زمان‌دار ───── */}
-        {composerStep === 1 ? (
+        ) : undefined,
+    },
+    {
+      key: composerSteps[1].key,
+      title: composerSteps[1].title,
+      icon: composerSteps[1].icon,
+      status: stepStatus(1),
+      summary: stepStatus(1) === "done" ? whenLabelValue : undefined,
+      body:
+        composerStep === 1 ? (
           <div style={{ display: "grid", gap: 12 }}>
             <strong style={{ fontSize: 13.5, color: colors.ink }}>{L("چه زمانی؟")}</strong>
             <div style={{ display: "flex", gap: spacing.sm, flexWrap: "wrap" }}>
@@ -1037,11 +1042,32 @@ export function LearnerDispatchScreen({ config }: { config: UniversalAppConfig }
                 ? L("ساعت‌ها به وقت تهران است؛ زمان نهایی با تأیید استاد قطعی می‌شود.")
                 : L("بعد از ثبت، اساتید آماده اعلام حضور می‌کنند و شما یکی را انتخاب می‌کنید.")}
             </p>
+            {/* ناوبری مرحلهٔ زمان — بازگشت به موضوع یا ادامه به ثبت */}
+            <div style={{ display: "flex", gap: spacing.sm }}>
+              <button type="button" className="vodda-tappable" onClick={() => setComposerStep(0)} style={{ ...fancyGhost, flex: "0 0 auto", width: "auto", minWidth: 118 }}>
+                {L("بازگشت")}
+              </button>
+              <button
+                type="button"
+                className="vodda-tappable"
+                disabled={!composerValid(1)}
+                onClick={() => setComposerStep(2)}
+                style={{ ...fancyPrimary, flex: 1, opacity: composerValid(1) ? 1 : 0.55, cursor: composerValid(1) ? "pointer" : "not-allowed" }}
+              >
+                {L("ادامه")}
+                <Icon name="chevronL" size={15} />
+              </button>
+            </div>
           </div>
-        ) : null}
-
-        {/* ───── مرحلهٔ ۳: بازبینی و ثبت ───── */}
-        {composerStep === 2 ? (
+        ) : undefined,
+    },
+    {
+      key: composerSteps[2].key,
+      title: composerSteps[2].title,
+      icon: composerSteps[2].icon,
+      status: stepStatus(2),
+      body:
+        composerStep === 2 ? (
           <div style={{ display: "grid", gap: 12 }}>
             <strong style={{ fontSize: 13.5, color: colors.ink }}>{L("بازبینی و ثبت فراخوان")}</strong>
             <div style={{ display: "grid", gap: 8 }}>
@@ -1082,29 +1108,77 @@ export function LearnerDispatchScreen({ config }: { config: UniversalAppConfig }
               {L("یا مشاهدهٔ اساتید همین موضوع")}
             </button>
           </div>
-        ) : null}
+        ) : undefined,
+    },
+  ];
 
-        {/* ─── ناوبری چرخه — بازگشت / مرحلهٔ بعد ─── */}
-        {composerStep < composerSteps.length - 1 ? (
-          <div style={{ display: "flex", gap: spacing.sm }}>
-            {composerStep > 0 ? (
-              <button type="button" className="vodda-tappable" onClick={() => setComposerStep((value) => value - 1)} style={{ ...fancyGhost, flex: "0 0 auto", width: "auto", minWidth: 118 }}>
-                {L("بازگشت")}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="vodda-tappable"
-              disabled={!composerValid(composerStep)}
-              onClick={() => setComposerStep((value) => Math.min(composerSteps.length - 1, value + 1))}
-              style={{ ...fancyPrimary, flex: 1, opacity: composerValid(composerStep) ? 1 : 0.55, cursor: composerValid(composerStep) ? "pointer" : "not-allowed" }}
-            >
-              {L("مرحلهٔ بعد")}
-              <Icon name="chevronL" size={15} />
-            </button>
+  return (
+    <div className="vodda-screen" style={{ display: "grid", gap: spacing.lg }}>
+      <div
+        className="vodda-enter"
+        style={{
+          position: "relative",
+          overflow: "hidden",
+          borderRadius: 22,
+          padding: 22,
+          color: colors.onOlive,
+          background: gradients.hero,
+          boxShadow: shadows.olive,
+        }}
+      >
+        {/* تذهیب گوشه — هویت قرآنی روی هیروی فراخوان (فاز ۲) */}
+        <CornerOrnament tone="light" size={124} style={{ insetInlineEnd: -32, top: -36, opacity: 0.9 }} />
+        <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ display: "grid", placeItems: "center", width: 46, height: 46, borderRadius: 15, background: "rgba(255,255,255,.15)" }}>
+            <Icon name="bell" size={24} />
           </div>
-        ) : null}
+          <div>
+            <h1 className="vodda-display" style={{ margin: 0, fontSize: 23, lineHeight: 1.65 }}>{L("فراخوان اساتید")}</h1>
+            <span style={{ fontSize: 12.5, opacity: 0.85 }}>{L("به‌سرعت و بدون تماس تلفنی؛ اساتید اعلام آمادگی می‌کنند و شما انتخاب می‌کنید")}</span>
+          </div>
+        </div>
+        <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginTop: 16 }}>
+          {[
+            { icon: "search" as const, text: L("موضوع را انتخاب کنید") },
+            { icon: "bell" as const, text: L("فراخوان را ثبت کنید") },
+            { icon: "checkCircle" as const, text: L("از پاسخ‌ها انتخاب کنید") },
+          ].map((step) => (
+            <div key={step.text} style={{ background: "rgba(255,255,255,.1)", borderRadius: 13, padding: "10px 8px", textAlign: "center" }}>
+              <Icon name={step.icon} size={18} style={{ opacity: 0.9 }} />
+              <span style={{ display: "block", fontSize: 12, marginTop: 5, lineHeight: 1.6, opacity: 0.92 }}>{step.text}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ─── ویزارد مرحله‌ای فراخوان — هر مرحله چرخهٔ مستقل خودش، نه زیرشاخهٔ مراحل قبل ─── */}
+      <Card className="vodda-enter vodda-enter-delay-1" style={{ padding: 18, borderRadius: 20, display: "grid", gap: spacing.md }}>
+        {/* سرستون چرخه — عنوان + شمار مرحله (نوار پیشرفت افقی و چیپ‌های مراحل حذف شدند؛ ریل عمودی جای آن‌ها) */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <strong style={{ fontSize: 15.5, fontWeight: 900, color: colors.ink, minWidth: 0 }}>
+            {L("چرخهٔ فراخوان اساتید")}
+          </strong>
+          <span style={chipStyle}>
+            <Icon name="list" size={13} />
+            {L("مرحلهٔ {n} از {m}")
+              .replace("{n}", localizedDigits(composerStep + 1, lang))
+              .replace("{m}", localizedDigits(composerSteps.length, lang))}
+          </span>
+        </div>
+
+        <div style={{ height: 1, background: colors.sand150 }} />
+
+        {/* ریل عمودی چراغ سبز — چراغ‌ها و خط ریل در انتهای درون‌خطی (چپِ دید RTL)؛
+            مراحل کامل به ردیف فشردهٔ خلاصه‌دار جمع می‌شوند و فقط بدنهٔ مرحلهٔ فعلی باز است */}
+        <VerticalStepRail
+          steps={wizardSteps}
+          onStepClick={(index) => setComposerStep(index)}
+          editLabel={L("ویرایش")}
+          ariaLabel={L("مراحل ثبت فراخوان")}
+        />
+
       </Card>
+      {rulesDialog}
     </div>
   );
 }
@@ -1146,4 +1220,47 @@ const liveDotStyle: React.CSSProperties = {
   borderRadius: "50%",
   background: colors.olive600,
   animation: "vodda-live-dot 1.6s ease-out infinite",
+};
+
+/* پیوند متنی کوچک «قوانین لغو» — بدون کادر، هم‌تراز دکمه‌های اصلی هر کارت */
+const linkQuiet: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 5,
+  background: "transparent",
+  border: "none",
+  padding: "6px 10px",
+  borderRadius: 999,
+  color: colors.olive700,
+  fontSize: 12,
+  fontWeight: 800,
+  cursor: "pointer",
+  fontFamily: typography.fontFamily,
+};
+
+/* شمارهٔ هر بند قوانین در پنجرهٔ دیالوگ — دایرهٔ زیتونی کوچک */
+const ruleBadge: React.CSSProperties = {
+  flex: "0 0 24px",
+  width: 24,
+  height: 24,
+  display: "grid",
+  placeItems: "center",
+  borderRadius: "50%",
+  background: colors.olive50,
+  border: `1px solid ${colors.olive100}`,
+  color: colors.olive700,
+  fontSize: 11.5,
+  fontWeight: 900,
+  fontFamily: typography.fontFamily,
+};
+
+/* متن هر بند قوانین */
+const ruleText: React.CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  fontSize: 12.5,
+  lineHeight: 1.95,
+  color: colors.inkSecondary,
+  fontWeight: 600,
+  fontFamily: typography.fontFamily,
 };

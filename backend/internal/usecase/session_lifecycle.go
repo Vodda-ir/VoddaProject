@@ -197,6 +197,38 @@ func (uc *SessionUsecase) CancelAsLearner(ctx context.Context, learnerID, sessio
 	return s, preview, nil
 }
 
+// AbandonAwaitingSession صرف‌نظرِ آگاهانهٔ قرآن‌آموز از رزروی که پنجرهٔ پرداختش
+// باز مانده — بدون جابه‌جایی مالی (هیچ مبلغی پرداخت نشده)، جلسه لغو و فراخوانِ
+// مرتبط آزاد می‌شود تا کاربر بتواند بلافاصله فراخوان تازه بسازد.
+func (uc *SessionUsecase) AbandonAwaitingSession(ctx context.Context, learnerID, sessionID uint) (*domain.Session, error) {
+	s, err := uc.sessions.ByID(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if s.LearnerID != learnerID {
+		return nil, domain.ErrForbidden
+	}
+	if s.Status != domain.SessionAwaitingPayment {
+		return nil, domain.ErrConflict
+	}
+
+	previousStatus := s.Status
+	s.Status = domain.SessionCanceled
+	s.RejectNote = "صرف‌نظر از رزرو در انتظار پرداخت"
+	if err := uc.sessions.Update(ctx, s); err != nil {
+		s.Status = previousStatus
+		return nil, err
+	}
+
+	// هیچ عملیات مالی در کار نیست — در awaiting_payment هنوز پولی از کیف پول
+	// بلاک نشده است؛ فقط استاد مطلع می‌شود.
+	if teacher, err := uc.teachers.ByID(ctx, s.TeacherID); err == nil {
+		uc.notify(ctx, teacher.UserID, "رزرو در انتظار پرداخت لغو شد",
+			"قرآن‌آموز پیش از پرداخت از رزرو «"+s.Title+"» صرف‌نظر کرد و وقت شما آزاد شد.")
+	}
+	return s, nil
+}
+
 // CancelAsTeacher lets the teacher cancel a pending or confirmed session any
 // time before its start; the learner always receives a full refund (بند ۱۰ —
 // هیچ لغوی از سمت استاد به ضرر قرآن‌آموز نیست).

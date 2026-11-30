@@ -617,6 +617,11 @@ type MockDispatchCall = {
 let mockDispatchCall: MockDispatchCall | null = null;
 let mockDispatchSeq = 8800;
 const mockDeclinedOffers = new Set<number>();
+/* صرف‌نظر از رزرو در انتظار پرداخت (فراخوان) — جلسه‌های صرف‌نظرشده با توضیح لغو؛
+ * mockSession بدون فروشگاه جلسات، همین نقشهٔ درون‌حافظه را وضعیت canceled می‌کند. */
+const abandonedMockSessions = new Map<number, string>();
+/* روش پرداخت choose — درگاه یعنی پنجرهٔ پرداخت رها شده و جلسه awaiting_payment می‌ماند */
+let mockDispatchAwaitingPayment = false;
 
 function mockDispatchTopic(serviceId: number): { title: string; icon: string } {
   for (const group of MOCK_CATALOG_CATEGORIES) {
@@ -680,7 +685,8 @@ function mockDispatchView(): Record<string, unknown> {
       },
       candidates,
       topic_teachable: true,
-      ...(call.status === 'matched' ? { payment_state: 'paid' } : {}),
+      // وضعیت پرداخت جلسهٔ رزروشده — درگاهِ رهاشده کارت «پرداخت ناتمام» را با session_id روشن می‌کند
+      ...(call.status === 'matched' ? { payment_state: mockDispatchAwaitingPayment ? 'awaiting_payment' : 'paid' } : {}),
     },
   };
 }
@@ -708,6 +714,8 @@ function mockSession(id: number, request: NextRequest): Record<string, unknown> 
   const localEnd = `${pad(end.getHours())}:${pad(end.getMinutes())}`;
   const completed = completedMockSessions.has(id);
   const canceled = canceledMockSessions.has(id);
+  /* فراخوان — صرف‌نظر از رزرو awaiting جلسه را canceled با توضیح می‌کند */
+  const abandoned = abandonedMockSessions.get(id);
   const proposal = mockReschedules.get(id) ?? null;
   return {
     id,
@@ -722,9 +730,9 @@ function mockSession(id: number, request: NextRequest): Record<string, unknown> 
     local_end: localEnd,
     duration: 30,
     price: 180_000,
-    status: canceled ? 'canceled' : completed ? 'done' : 'confirmed',
+    status: canceled || abandoned ? 'canceled' : completed ? 'done' : 'confirmed',
     note: '',
-    reject_note: '',
+    reject_note: abandoned ?? '',
     instant: true,
     rated: false,
     mode: id % 2 === 0 ? 'video' : 'voice',
@@ -1147,6 +1155,8 @@ export async function previewMockResponse(request: NextRequest, path: string[]):
     const topic = mockDispatchTopic(serviceId);
     mockDispatchSeq += 1;
     mockDeclinedOffers.clear();
+    // فراخوان تازه = وضعیت پرداخت تازه؛ پرچم awaiting از فراخوان قبلی نمی‌ماند
+    mockDispatchAwaitingPayment = false;
     mockDispatchCall = {
       id: mockDispatchSeq,
       official_service_id: serviceId,
@@ -1176,12 +1186,33 @@ export async function previewMockResponse(request: NextRequest, path: string[]):
     return jsonResponse({ data: { ok: true } });
   }
   if (request.method === 'POST' && head === 'dispatch' && path[1] === 'calls' && path.length === 4 && path[3] === 'choose') {
+    let chooseBody: Record<string, unknown> = {};
+    try {
+      chooseBody = JSON.parse(await request.text()) as Record<string, unknown>;
+    } catch { /* بدون بدنه هم مجاز */ }
     if (mockDispatchCall) {
       mockDispatchCall.status = 'matched';
       mockDispatchCall.matched_teacher_id = 4;
       mockDispatchCall.session_id = 9002;
     }
-    return jsonResponse({ data: { session: { id: 9002, status: 'awaiting_confirmation', price: 360_000 }, paid_via_wallet: true } });
+    /* درگاه → پنجرهٔ پرداخت رها می‌شود و جلسه awaiting_payment می‌ماند (کارت «پرداخت
+     * ناتمام» با session_id ۹۰۰۲)؛ کیف پول/رایگان → رزرو قطعی با payment_state paid. */
+    mockDispatchAwaitingPayment = chooseBody.payment_method === 'gateway';
+    return jsonResponse({
+      data: {
+        session: { id: 9002, status: mockDispatchAwaitingPayment ? 'awaiting_payment' : 'awaiting_confirmation', price: 360_000 },
+        paid_via_wallet: !mockDispatchAwaitingPayment,
+      },
+    });
+  }
+  /* صرف‌نظر از رزرو در انتظار پرداخت (فراخوان) — جلسه canceled می‌شود و فراخوان آزاد می‌ماند */
+  if (request.method === 'POST' && head === 'sessions' && path.length === 3 && path[2] === 'abandon') {
+    const sessionId = Number(path[1]) || 9002;
+    abandonedMockSessions.set(sessionId, 'صرف‌نظر از رزرو در انتظار پرداخت — بدون جابه‌جایی مالی');
+    mockDispatchAwaitingPayment = false;
+    // فراخوان سمت سرور خودکار آزاد می‌شود — mock هم همین‌جا فراخوان را می‌بندد
+    if (mockDispatchCall && mockDispatchCall.session_id === sessionId) mockDispatchCall = null;
+    return jsonResponse({ data: { ...mockSession(sessionId, request), status: 'canceled' } });
   }
   /* ═══ فاز دو — بند ۴: ثبت نتیجهٔ آزمون تعیین سطح در پیش‌نمایش ═══ */
   if (request.method === 'POST' && head === 'me' && path[1] === 'placement' && path.length === 2) {

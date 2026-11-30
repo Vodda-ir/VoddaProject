@@ -493,6 +493,11 @@ export function UniversalVisualStyles() {
       @keyframes vodda-neon-sweep {
         to { transform: rotate(1turn); }
       }
+      /* چراغ تپندهٔ مرحلهٔ فعال در ریل عمودی مراحل فراخوان — reduced-motion-safe */
+      @keyframes vodda-steprail-pulse {
+        0%, 100% { box-shadow: 0 0 0 3px rgba(191, 149, 64, .18), 0 0 14px rgba(191, 149, 64, .5); }
+        50% { box-shadow: 0 0 0 5px rgba(191, 149, 64, .12), 0 0 22px rgba(191, 149, 64, .7); }
+      }
       .vodda-neon-feature {
         position: relative;
         display: block;

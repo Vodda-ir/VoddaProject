@@ -310,6 +310,19 @@ f["مثلاً: مراسم ختم قرآن است؛ تلاوت سورهٔ رعد 
 f["یادداشت فراخوان مراسم"] = "Ceremony call note";
 f["فراخوان مراسم ثبت شد و برای قاریان ارسال گردید"] = "The ceremony call was registered and sent to reciters";
 
+/* ───────────  ویزارد مرحله‌ای ثبت فراخوان (ریل عمودی چراغ‌دار — VerticalStepRail)  ─────────── */
+f["موضوع مراسم"] = "Ceremony topic";
+f["زمان برگزاری"] = "Ceremony time";
+f["مکان برگزاری"] = "Ceremony venue";
+f["مکان و مهمانان"] = "Venue & guests";
+f["مهمانان و قاریان"] = "Guests & reciters";
+f["بودجه و ثبت"] = "Budget & submit";
+f["بودجه"] = "Budget";
+f["یادداشت"] = "Note";
+f["ادامه"] = "Continue";
+f["بازبینی فراخوان"] = "Call review";
+f["مراحل ثبت فراخوان مراسم"] = "Ceremony call registration steps";
+
 /* ───────────  کیت فیلدها (fields.tsx)  ─────────── */
 f["مثلاً ۱۵۰۰۰۰۰"] = "e.g. 1500000";
 f["مبلغ توافقی — بدون مبلغ ثابت"] = "Negotiable — no fixed amount";

@@ -588,6 +588,17 @@ func (h *Handler) CancelSession(c *gin.Context) {
 	ok(c, session)
 }
 
+// AbandonSession صرف‌نظرِ قرآن‌آموز از رزروی که در انتظار پرداخت درگاه مانده —
+// بدون جابه‌جایی مالی (هیچ مبلغی پرداخت نشده) و با آزادسازی فوری فراخوان.
+func (h *Handler) AbandonSession(c *gin.Context) {
+	session, err := h.Session.AbandonAwaitingSession(c, userID(c), paramID(c))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, session)
+}
+
 func (h *Handler) TeacherSessions(c *gin.Context) {
 	var statuses []domain.SessionStatus
 	switch c.Query("when") {

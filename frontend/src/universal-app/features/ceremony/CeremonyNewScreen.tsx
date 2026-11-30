@@ -2,6 +2,12 @@
 
 // فرم ثبت «فراخوان مراسم حضوری» — موضوع از کاتالوگ رسمی خدمات حضوری، تاریخ
 // جلالی، شهر/محل، تعداد مهمانان و قاریان، بودجه و مخاطبان.
+//
+// بازطراحی مرحله‌ای با ریل عمودی چراغ‌دار (VerticalStepRail): چهار مرحلهٔ ثابت —
+// موضوع، زمان برگزاری، مکان و مهمانان، بودجه و ثبت. هر مرحله یک کادر است؛
+// مراحل انجام‌شده سبز و فشرده می‌شوند و فقط بدنهٔ مرحلهٔ فعلی باز می‌ماند تا
+// هیچ‌وقت لازم نباشد کاربر کل صفحه را بالا و پایین اسکرول کند. نام فیلدها و
+// قواعد اعتبارسنجی دقیقاً همان فرم قبلی است؛ فقط چینش نمایش عوض شده.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
@@ -19,6 +25,8 @@ import {
   ErrorState,
   Icon,
   LoadingState,
+  VerticalStepRail,
+  type VerticalStep,
   colors,
   gradients,
   radii,
@@ -32,6 +40,7 @@ import {
   JalaliWhenPicker,
   TopicIcon,
   chipStyle,
+  formatBudgetRange,
   inputStyle,
 } from "./elements";
 import { isWhenInFuture, tehranWallToRfc3339, type WhenValue } from "./schedule";
@@ -108,6 +117,8 @@ export function CeremonyNewScreen({ config }: { config: UniversalAppConfig }) {
   const [creating, setCreating] = useState(false);
   const [validationError, setValidationError] = useState("");
   const [actionError, setActionError] = useState("");
+  // مرحلهٔ فعلی ویزارد — ۰ تا ۳؛ مراحل قبلیِ انجام‌شده سبز و جمع می‌شوند.
+  const [wizardStep, setWizardStep] = useState(0);
 
   const loadCatalog = useCallback(async () => {
     setCatalogLoading(true);
@@ -192,47 +203,48 @@ export function CeremonyNewScreen({ config }: { config: UniversalAppConfig }) {
     }
   }, [audience, budgetMaxValue, budgetMinValue, city, config, creating, guestsValue, L, note, reciters, runtime, topic, venue, when]);
 
-  return (
-    <div className="vodda-screen" style={{ display: "grid", gap: spacing.lg }}>
-      <div
-        className="vodda-enter"
-        style={{
-          position: "relative",
-          overflow: "hidden",
-          borderRadius: 22,
-          padding: 20,
-          color: colors.onOlive,
-          background: gradients.goldRich,
-          boxShadow: "0 14px 34px rgba(139,104,31,.3)",
-        }}
-      >
-        {/* تذهیب گوشه — هویت قرآنی روی هیروی مراسم (فاز ۲) */}
-        <CornerOrnament tone="light" size={120} style={{ insetInlineEnd: -30, top: -34, opacity: 0.85 }} />
-        <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ display: "grid", placeItems: "center", width: 46, height: 46, borderRadius: 15, background: "rgba(255,255,255,.16)" }}>
-            <Icon name="calendar" size={24} />
-          </div>
-          <div>
-            <h1 className="vodda-display" style={{ margin: 0, fontSize: 22, lineHeight: 1.65 }}>{L("فراخوان مراسم")}</h1>
-            <span style={{ fontSize: 12.5, opacity: 0.9 }}>{L("مراسم خود را ثبت کنید؛ قاریان حق‌الزحمهٔ خود را اعلام می‌کنند")}</span>
-          </div>
-        </div>
-        <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginTop: 14 }}>
-          {[
-            { icon: "doc" as const, text: L("جزئیات مراسم را ثبت کنید") },
-            { icon: "bell" as const, text: L("قاریان اعلام آمادگی می‌کنند") },
-            { icon: "checkCircle" as const, text: L("یک را قطعی کنید") },
-          ].map((step) => (
-            <div key={step.text} style={{ background: "rgba(255,255,255,.12)", borderRadius: 13, padding: "10px 8px", textAlign: "center" }}>
-              <Icon name={step.icon} size={18} style={{ opacity: 0.92 }} />
-              <span style={{ display: "block", fontSize: 10.5, marginTop: 5, lineHeight: 1.6, opacity: 0.94 }}>{step.text}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+  // اعتبارسنجیِ هر مرحله — همان قواعد «ثبتِ» قبلی، فقط بین مراحل توزیع شده تا
+  // دکمهٔ «ادامه» تا معتبرشدن مرحله فعال نشود.
+  const topicValid = topic !== null;
+  const whenValid = isWhenInFuture(when);
+  const placeValid =
+    city.trim().length > 0 &&
+    guestsValue >= 1 &&
+    guestsValue <= 100000 &&
+    reciters >= 1 &&
+    reciters <= 10;
 
+  // برچسب زمان انتخاب‌شده — همان قالب تراشهٔ قبلی «تاریخ · ساعت hh:mm»؛ در بدنهٔ
+  // مرحلهٔ زمان، خلاصهٔ مرحلهٔ انجام‌شده و ردیف بازبینی استفاده می‌شود.
+  const whenLabel =
+    `${formatAppDate(when.localDate, lang)} · ${L("ساعت {time}").replace("{time}", `${localizedDigits(String(when.hh).padStart(2, "0"), lang)}:${localizedDigits(String(when.mm).padStart(2, "0"), lang)}`)}`;
+  // برچسب مکان «شهر · محل» و برچسب مهمان/قاری برای خلاصهٔ مرحلهٔ سوم و بازبینی.
+  const venueLabel = [city.trim(), venue.trim()].filter(Boolean).join(" · ");
+  const peopleLabel =
+    `${localizedDigits(guestsValue, lang)} ${L("مهمان")} · ${localizedDigits(reciters, lang)} ${L("قاری")}`;
+  const audienceLabel = audienceOptions.find((option) => option.value === audience)?.label ?? "";
+  const budgetLabel = formatBudgetRange(budgetMinValue, budgetMaxValue, lang);
+
+  // ردیف ناوبری داخل بدنهٔ هر مرحله — «بازگشت» مرحلهٔ قبل و «ادامه» مرحلهٔ بعد؛
+  // «ادامه» تا وقتی مرحله معتبر نشده غیرفعال است.
+  const stepNav = (canContinue: boolean, onContinue: () => void) => (
+    <div style={{ display: "flex", alignItems: "center", gap: spacing.md }}>
+      {wizardStep > 0 ? (
+        <Button variant="secondary" onClick={() => setWizardStep((step) => Math.max(0, step - 1))} style={{ flex: "0 0 auto" }}>
+          {L("بازگشت")}
+        </Button>
+      ) : null}
+      <Button onClick={onContinue} disabled={!canContinue} style={{ flex: 1, minWidth: 0 }}>
+        {L("ادامه")}
+      </Button>
+    </div>
+  );
+
+  /* ───────────  بدنهٔ مرحلهٔ ۱ — موضوع مراسم (کاتالوگ خدمات حضوری)  ─────────── */
+  const topicBody = (
+    <>
       {topic ? (
-        <Card className="vodda-enter" style={{ padding: 16, borderRadius: 20, display: "flex", alignItems: "flex-start", gap: 10 }}>
+        <Card style={{ padding: 16, borderRadius: 20, display: "flex", alignItems: "flex-start", gap: 10 }}>
           <div style={{ display: "grid", placeItems: "center", width: 42, height: 42, borderRadius: 13, background: colors.goldBackground, color: colors.goldDark, flex: "0 0 42px" }}>
             <TopicIcon icon={topic.icon} size={21} />
           </div>
@@ -250,7 +262,7 @@ export function CeremonyNewScreen({ config }: { config: UniversalAppConfig }) {
           </button>
         </Card>
       ) : (
-        <Card className="vodda-enter" style={{ padding: 18, borderRadius: 20 }}>
+        <Card style={{ padding: 18, borderRadius: 20 }}>
           <strong style={{ fontSize: 15, fontWeight: 800, color: colors.ink, display: "block" }}>{L("۱. موضوع مراسم را انتخاب کنید")}</strong>
           <span style={{ fontSize: 12, color: colors.inkMuted, display: "block", margin: "4px 0 12px" }}>
             {L("از خدمات حضوری رسمی وُدّا — {count} خدمت تأییدشده").replace("{count}", localizedDigits(catalog.length, lang))}
@@ -303,31 +315,37 @@ export function CeremonyNewScreen({ config }: { config: UniversalAppConfig }) {
           )}
         </Card>
       )}
+      {stepNav(topicValid, () => setWizardStep(1))}
+    </>
+  );
 
-      <Card className="vodda-enter vodda-enter-delay-1" style={{ padding: 18, borderRadius: 20, display: "grid", gap: spacing.lg }}>
-        <strong style={{ fontSize: 15, fontWeight: 800, color: colors.ink }}>{L("۲. زمان و مکان")}</strong>
-
-        <div style={{ display: "grid", gap: spacing.md }}>
-          <div style={{ display: "flex", gap: spacing.sm, flexWrap: "wrap" }}>
-            <span style={chipStyle}>
-              <Icon name="calendar" size={12} />
-              {formatAppDate(when.localDate, lang)} · {L("ساعت {time}").replace("{time}", `${localizedDigits(String(when.hh).padStart(2, "0"), lang)}:${localizedDigits(String(when.mm).padStart(2, "0"), lang)}`)}
-            </span>
-          </div>
-          <JalaliWhenPicker value={when} onChange={setWhen} label={L("تاریخ و ساعت برگزاری")} />
-          <TimePresetSelect hh={when.hh} mm={when.mm} onPick={({ hh, mm }) => setWhen((current) => ({ ...current, hh, mm }))} />
+  /* ───────────  بدنهٔ مرحلهٔ ۲ — زمان برگزاری (پیکر جلالی + ساعت‌های پیشنهادی)  ─────────── */
+  const whenBody = (
+    <>
+      <div style={{ display: "grid", gap: spacing.md }}>
+        <div style={{ display: "flex", gap: spacing.sm, flexWrap: "wrap" }}>
+          <span style={chipStyle}>
+            <Icon name="calendar" size={12} />
+            {whenLabel}
+          </span>
         </div>
+        <JalaliWhenPicker value={when} onChange={setWhen} label={L("تاریخ و ساعت برگزاری")} />
+        <TimePresetSelect hh={when.hh} mm={when.mm} onPick={({ hh, mm }) => setWhen((current) => ({ ...current, hh, mm }))} />
+      </div>
+      {stepNav(whenValid, () => setWizardStep(2))}
+    </>
+  );
 
+  /* ───────────  بدنهٔ مرحلهٔ ۳ — مکان و مهمانان (شهر/محل، مهمان، قاری، مخاطب)  ─────────── */
+  const placeBody = (
+    <>
+      <div style={{ display: "grid", gap: spacing.lg }}>
         <VenuePicker
           city={city}
           venue={venue}
           onCityChange={setCity}
           onVenueChange={setVenue}
         />
-      </Card>
-
-      <Card className="vodda-enter vodda-enter-delay-2" style={{ padding: 18, borderRadius: 20, display: "grid", gap: spacing.lg }}>
-        <strong style={{ fontSize: 15, fontWeight: 800, color: colors.ink }}>{L("۳. مهمانان و قاریان")}</strong>
 
         <CountField
           label={L("تعداد مهمانان")}
@@ -397,19 +415,6 @@ export function CeremonyNewScreen({ config }: { config: UniversalAppConfig }) {
             </div>
           </div>
         </div>
-      </Card>
-
-      <Card className="vodda-enter vodda-enter-delay-3" style={{ padding: 18, borderRadius: 20, display: "grid", gap: spacing.lg }}>
-        <strong style={{ fontSize: 15, fontWeight: 800, color: colors.ink }}>{L("۴. بودجه و مخاطبان")}</strong>
-
-        <PriceRangePicker
-          minValue={budgetMinValue}
-          maxValue={budgetMaxValue}
-          onChange={({ min, max }) => {
-            setBudgetMin(min);
-            setBudgetMax(max);
-          }}
-        />
 
         <div>
           <FieldLabel hint={L("برای رعایت شرعی فضای مراسم")}>مخاطبان مراسم</FieldLabel>
@@ -428,6 +433,23 @@ export function CeremonyNewScreen({ config }: { config: UniversalAppConfig }) {
             ))}
           </div>
         </div>
+      </div>
+      {stepNav(placeValid, () => setWizardStep(3))}
+    </>
+  );
+
+  /* ───────────  بدنهٔ مرحلهٔ ۴ — بودجه، یادداشت، بازبینی و دکمهٔ ثبت  ─────────── */
+  const finalBody = (
+    <>
+      <div style={{ display: "grid", gap: spacing.lg }}>
+        <PriceRangePicker
+          minValue={budgetMinValue}
+          maxValue={budgetMaxValue}
+          onChange={({ min, max }) => {
+            setBudgetMin(min);
+            setBudgetMax(max);
+          }}
+        />
 
         <div style={{ display: "grid", gap: 10 }}>
           <FieldLabel hint={L("{count} از ۳۰۰").replace("{count}", localizedDigits(note.length, lang))}>یادداشت برای قاریان (اختیاری)</FieldLabel>
@@ -441,7 +463,28 @@ export function CeremonyNewScreen({ config }: { config: UniversalAppConfig }) {
             aria-label={L("یادداشت فراخوان مراسم")}
           />
         </div>
-      </Card>
+
+        {/* بازبینی فشردهٔ همهٔ انتخاب‌ها پیش از ثبت — بدون اسکرول طولانی */}
+        <div style={{ display: "grid", gap: 7, padding: 14, borderRadius: 16, background: colors.sand50, border: `1px solid ${colors.sand200}` }}>
+          <strong style={{ fontSize: 13, fontWeight: 900, color: colors.ink, marginBottom: 2 }}>{L("بازبینی فراخوان")}</strong>
+          {(
+            [
+              { label: L("موضوع مراسم"), value: topic ? L(topic.title) : "—" },
+              { label: L("زمان برگزاری"), value: whenLabel },
+              { label: L("مکان برگزاری"), value: venueLabel || "—" },
+              { label: L("مهمانان و قاریان"), value: peopleLabel },
+              { label: L("مخاطبان مراسم"), value: L(audienceLabel) },
+              { label: L("بودجه"), value: budgetLabel },
+              ...(note.trim() ? [{ label: L("یادداشت"), value: note.trim() }] : []),
+            ] as Array<{ label: string; value: string }>
+          ).map((row) => (
+            <div key={row.label} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: spacing.md }}>
+              <span style={{ fontSize: 12, color: colors.inkMuted, flex: "0 0 auto" }}>{row.label}</span>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: colors.ink, textAlign: "left", minWidth: 0, overflowWrap: "anywhere" }}>{row.value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
 
       {validationError ? (
         <p role="alert" style={{ ...typography.bodySmall, padding: spacing.md, borderRadius: radii.md, background: colors.goldBackground, color: colors.goldDark, margin: 0 }}>
@@ -454,10 +497,95 @@ export function CeremonyNewScreen({ config }: { config: UniversalAppConfig }) {
         </p>
       ) : null}
 
-      <div style={{ position: "sticky", zIndex: 12, bottom: "calc(68px + env(safe-area-inset-bottom))", padding: "8px 0 12px", background: colors.sand50 }}>
-        <Button fullWidth loading={creating} disabled={creating} onClick={() => void submit()} style={{ minHeight: 52 }}>
-          {L("ثبت فراخوان مراسم")}
-        </Button>
+      <Button fullWidth loading={creating} disabled={creating} onClick={() => void submit()} style={{ minHeight: 52 }}>
+        {L("ثبت فراخوان مراسم")}
+      </Button>
+    </>
+  );
+
+  // چهار مرحلهٔ ریل — مراحل قبل از مرحلهٔ فعلی «انجام‌شده» و بعد از آن «بعدی».
+  const steps: Array<VerticalStep> = [
+    {
+      key: "topic",
+      title: L("موضوع مراسم"),
+      icon: "book",
+      status: wizardStep === 0 ? "active" : wizardStep > 0 ? "done" : "todo",
+      summary: topic ? L(topic.title) : undefined,
+      body: topicBody,
+    },
+    {
+      key: "when",
+      title: L("زمان برگزاری"),
+      icon: "calendar",
+      status: wizardStep === 1 ? "active" : wizardStep > 1 ? "done" : "todo",
+      summary: whenLabel,
+      body: whenBody,
+    },
+    {
+      key: "place",
+      title: L("مکان و مهمانان"),
+      icon: "pin",
+      status: wizardStep === 2 ? "active" : wizardStep > 2 ? "done" : "todo",
+      summary: city.trim() ? `${city.trim()} · ${peopleLabel}` : peopleLabel,
+      body: placeBody,
+    },
+    {
+      key: "review",
+      title: L("بودجه و ثبت"),
+      icon: "checkCircle",
+      status: wizardStep === 3 ? "active" : "todo",
+      body: finalBody,
+    },
+  ];
+
+  return (
+    <div className="vodda-screen" style={{ display: "grid", gap: spacing.lg }}>
+      <div
+        className="vodda-enter"
+        style={{
+          position: "relative",
+          overflow: "hidden",
+          borderRadius: 22,
+          padding: 20,
+          color: colors.onOlive,
+          background: gradients.goldRich,
+          boxShadow: "0 14px 34px rgba(139,104,31,.3)",
+        }}
+      >
+        {/* تذهیب گوشه — هویت قرآنی روی هیروی مراسم (فاز ۲) */}
+        <CornerOrnament tone="light" size={120} style={{ insetInlineEnd: -30, top: -34, opacity: 0.85 }} />
+        <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ display: "grid", placeItems: "center", width: 46, height: 46, borderRadius: 15, background: "rgba(255,255,255,.16)" }}>
+            <Icon name="calendar" size={24} />
+          </div>
+          <div>
+            <h1 className="vodda-display" style={{ margin: 0, fontSize: 22, lineHeight: 1.65 }}>{L("فراخوان مراسم")}</h1>
+            <span style={{ fontSize: 12.5, opacity: 0.9 }}>{L("مراسم خود را ثبت کنید؛ قاریان حق‌الزحمهٔ خود را اعلام می‌کنند")}</span>
+          </div>
+        </div>
+        <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginTop: 14 }}>
+          {[
+            { icon: "doc" as const, text: L("جزئیات مراسم را ثبت کنید") },
+            { icon: "bell" as const, text: L("قاریان اعلام آمادگی می‌کنند") },
+            { icon: "checkCircle" as const, text: L("یک را قطعی کنید") },
+          ].map((step) => (
+            <div key={step.text} style={{ background: "rgba(255,255,255,.12)", borderRadius: 13, padding: "10px 8px", textAlign: "center" }}>
+              <Icon name={step.icon} size={18} style={{ opacity: 0.92 }} />
+              <span style={{ display: "block", fontSize: 10.5, marginTop: 5, lineHeight: 1.6, opacity: 0.94 }}>{step.text}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ریل عمودی مراحل — فرم ثابت می‌ماند؛ فقط بدنهٔ مرحلهٔ فعلی باز است.
+          کلیک روی «ویرایش» مراحل انجام‌شده همان مرحله را دوباره باز می‌کند. */}
+      <div className="vodda-enter">
+        <VerticalStepRail
+          steps={steps}
+          onStepClick={(index) => setWizardStep(index)}
+          editLabel={L("ویرایش")}
+          ariaLabel={L("مراحل ثبت فراخوان مراسم")}
+        />
       </div>
     </div>
   );

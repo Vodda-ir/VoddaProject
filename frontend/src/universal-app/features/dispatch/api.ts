@@ -58,7 +58,14 @@ export async function getCurrentDispatchCall(runtime: PlatformRuntime): Promise<
   const call = asObject(data.call ?? null);
   const candidates = asArray(data.candidates);
   return {
-    call: call && Number(call.id) > 0 ? (call as unknown as DispatchCallView["call"]) : null,
+    call:
+      call && Number(call.id) > 0
+        ? ({
+            ...call,
+            // session_id جلسهٔ رزروشده — پارس تدافعی؛ دکمه‌های «صرف‌نظر» و «لغو رزرو جلسه» به آن تکیه می‌کنند
+            session_id: call.session_id == null ? null : Number(call.session_id) || null,
+          } as unknown as DispatchCallView["call"])
+        : null,
     candidates: candidates.map(asObject) as unknown as DispatchCallView["candidates"],
     topic_teachable: data.topic_teachable !== false,
     // وضعیت پرداخت جلسهٔ رزروشده — کلید تمایز موفقیت واقعی از پنجرهٔ درگاه رهاشده.
@@ -127,6 +134,11 @@ export async function declineDispatchOffer(
 /** Cancel the whole broadcast. */
 export async function cancelDispatchCall(runtime: PlatformRuntime, callId: number): Promise<void> {
   await runtime.request<ApiEnvelope>(`/dispatch/calls/${callId}/cancel`, { method: "POST" });
+}
+
+/** صرف‌نظر آگاهانه از رزرو در انتظار پرداخت — لغو بدون جابه‌جایی مالی؛ فراخوان آزاد می‌شود. */
+export async function abandonAwaitingSession(runtime: PlatformRuntime, sessionId: number): Promise<void> {
+  await runtime.request<ApiEnvelope>(`/sessions/${sessionId}/abandon`, { method: "POST" });
 }
 
 /** Teacher inbox: open calls + my offers. */

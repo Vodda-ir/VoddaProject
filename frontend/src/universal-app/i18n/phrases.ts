@@ -10,6 +10,7 @@ import areaAuthProfile from "./fragments/auth-profile";
 import areaCeremony from "./fragments/ceremony";
 import areaChallenge from "./fragments/challenge";
 import areaCourses from "./fragments/courses";
+import areaDispatchV2 from "./fragments/dispatch-v2";
 import areaHomeSessions from "./fragments/home-sessions";
 import areaHomeNeon from "./fragments/home-neon";
 import areaLearning from "./fragments/learning";
@@ -42,6 +43,8 @@ const fragments: Array<Record<string, string>> = [
   areaStart,
   areaTeacherPanel,
   areaWalletMisc,
+  // بازطراحی فراخوان اساتید (نسخهٔ ۲) — مسیرهای لغو، قوانین لغو و ریل عمودی ویزارد
+  areaDispatchV2,
   // چالش‌های قرآنی — آخرین فرگمنت تا معادل‌های حوزهٔ چالش در تداخل‌ها اولویت دارند
   areaChallenge,
   // چرخهٔ کامل جلسه (فاز ۱) — جابجایی، لغو پلکانی، اعتراض‌ها، نظرسنجی چندعاملی و تسویه

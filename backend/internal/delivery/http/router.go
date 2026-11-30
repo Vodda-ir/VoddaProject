@@ -182,6 +182,8 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 		authed.GET("/sessions", learnerSessionDisplaysHandler(h.Session))
 		authed.POST("/sessions/:id/pay", financialLimiter.Middleware("financial"), h.PaySession)
 		authed.POST("/sessions/:id/cancel", financialLimiter.Middleware("financial"), cancelSessionBeforeStartHandler(h.Session))
+		// صرف‌نظر از رزرو در انتظار پرداخت — آزادسازی فوری فراخوان.
+		authed.POST("/sessions/:id/abandon", mutationLimiter.Middleware("session-abandon"), h.AbandonSession)
 		authed.GET("/sessions/:id", h.SessionDetail)
 		authed.GET("/sessions/:id/messages", h.SessionMessages)
 		authed.POST("/sessions/:id/messages", mutationLimiter.Middleware("session-message"), ValidateSessionMediaUpload(5<<20), h.SendSessionMessage)
