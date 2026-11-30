@@ -112,7 +112,7 @@ export function mainReplyKeyboard(linked, role) {
   }
   rows.push([{ text: "🆘 پشتیبانی" }, { text: "⚙️ تنظیمات" }]);
   rows.push([{ text: "🚀 مینی‌اپ وُدّا" }]);
-  return { keyboard: rows, resize_keyboard: true, is_persistent: true };
+  return { keyboard: rows, resize_keyboard: true };
 }
 
 // ---------- کارت منوی اصلی ----------
