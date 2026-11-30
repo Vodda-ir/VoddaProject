@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       services:
-        description: "all | frontend | backend"
+        description: "all | frontend | backend | bot (ربات بله)"
         required: false
         default: all
 

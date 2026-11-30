@@ -112,6 +112,76 @@ build_one() {
   t1=$(date +%s)
   info "built vodda-$name:$SHORT_SHA in $((t1 - t0))s"
 }
+
+# ── استقرار ربات بله (سرویس سبک — بدون build ایمیج) ─────────
+# ops/bale-bot → /opt/vodda-bale-bot + restart کانتینر با حفظ env
+BOT_DIR="/opt/vodda-bale-bot"
+deploy_bot() {
+  step "[bot/3] Syncing ops/bale-bot → $BOT_DIR (sha=$SHORT_SHA)"
+  local src="$REPO_DIR/ops/bale-bot"
+  [ -d "$src" ] || { fail "bot source not found: $src"; echo "DEPLOY_FAILED"; exit 1; }
+  mkdir -p "$BOT_DIR"
+  # بکاپ نسخهٔ فعلی برای rollback
+  local backup="$BOT_DIR/.backup-$SHORT_SHA"
+  rm -rf "$backup" 2>/dev/null || true
+  mkdir -p "$backup"
+  for f in "$BOT_DIR"/*.mjs "$BOT_DIR"/calendar.json "$BOT_DIR"/occasions.json; do
+    [ -f "$f" ] && cp "$f" "$backup/" || true
+  done
+  # همگام‌سازی کد و محتوا — token/bot-secret/state.json هرگز دست نمی‌خورند
+  cp "$src"/*.mjs "$BOT_DIR/" || { fail "copy mjs failed"; echo "DEPLOY_FAILED"; exit 1; }
+  [ -f "$src/calendar.json" ] && cp "$src/calendar.json" "$BOT_DIR/" || true
+  [ -f "$src/occasions.json" ] && cp "$src/occasions.json" "$BOT_DIR/" || true
+  # اعتبارسنجی نحوی داخل ایمیج node پیش از ری‌استارت
+  if ! docker run --rm -v "$BOT_DIR:/app" -w /app node:22-alpine sh -c '
+      for f in bot.mjs api.mjs ui.mjs router.mjs flows.mjs events.mjs digest.mjs calendar.mjs content.mjs; do
+        node --check "/app/$f" || exit 1
+      done'; then
+    fail "bot syntax validation failed → restoring backup"
+    cp "$backup"/*.mjs "$BOT_DIR/" 2>/dev/null || true
+    echo "DEPLOY_FAILED"; exit 1
+  fi
+  info "bot files synced + syntax validated"
+  # env فعلی کانتینر حفظ می‌شود (CHANNEL_CHAT_ID / ADMIN_CHAT_ID / …)
+  local env_args=""
+  if docker inspect vodda-bale-bot >/dev/null 2>&1; then
+    while IFS= read -r kv; do
+      case "$kv" in
+        PATH=*|NODE_*|HOME=*|HOSTNAME=*|TOKEN_FILE=*|BOT_SECRET_FILE=*|STATE_FILE=*) continue ;;
+        *) env_args="$env_args -e $kv" ;;
+      esac
+    done < <(docker inspect vodda-bale-bot --format '{{range .Config.Env}}{{println .}}{{end}}')
+    docker stop vodda-bale-bot >/dev/null 2>&1 || true
+    docker rm vodda-bale-bot >/dev/null 2>&1 || true
+  fi
+  docker run -d --name vodda-bale-bot --restart unless-stopped --network host \
+    -v "$BOT_DIR:/app" -w /app -e TZ=Asia/Tehran $env_args node:22-alpine node bot.mjs >/dev/null \
+    || { fail "bot container start failed → restoring backup"; cp "$backup"/*.mjs "$BOT_DIR/" 2>/dev/null || true; echo "DEPLOY_FAILED"; exit 1; }
+  sleep 4
+  if ! docker ps --format '{{.Names}}' | grep -q '^vodda-bale-bot$'; then
+    fail "bot container not running → restoring backup"
+    docker rm vodda-bale-bot >/dev/null 2>&1 || true
+    cp "$backup"/*.mjs "$BOT_DIR/" 2>/dev/null || true
+    docker run -d --name vodda-bale-bot --restart unless-stopped --network host \
+      -v "$BOT_DIR:/app" -w /app -e TZ=Asia/Tehran $env_args node:22-alpine node bot.mjs >/dev/null 2>&1 || true
+    echo "DEPLOY_FAILED"; exit 1
+  fi
+  # بررسی سلامت: getMe + backend (خروجی فقط در لاگ)
+  if docker exec vodda-bale-bot node bot.mjs --check >/dev/null 2>&1; then
+    info "bot health ✓ (getMe + backend)"
+  else
+    warn "bot health check not fully green — see: docker logs vodda-bale-bot --tail 30"
+  fi
+  log_result ok
+  step "✓ DONE — vodda-bale-bot on $SHORT_SHA"
+  echo "DEPLOY_OK"
+  exit 0
+}
+
+if [ "$SERVICES" = "bot" ]; then
+  deploy_bot
+fi
+
 step "[3/6] Building images (services=$SERVICES, sha=$SHORT_SHA)"
 case "$SERVICES" in
   all)      build_one backend backend && build_one frontend frontend || { fail "build failed"; echo "DEPLOY_FAILED"; log_result failed; exit 1; } ;;
