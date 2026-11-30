@@ -130,16 +130,28 @@ deploy_bot() {
     fi
     rm -f "$BASE_DIR/bale-token.uploading"
   fi
-  # رمز بک‌اند از .env.production سرور (باید با BOT_API_SECRET بک‌اند یکی باشد)
-  if [ ! -s "$BOT_DIR/bot-secret" ] && [ -f "$BASE_DIR/.env.production" ]; then
-    secret_val="$(grep -E '^BOT_API_SECRET=' "$BASE_DIR/.env.production" | head -1 | cut -d= -f2- | tr -d '"' | tr -d '\r')"
-    if [ -n "$secret_val" ]; then
-      install -m 600 /dev/null "$BOT_DIR/bot-secret" 2>/dev/null || touch "$BOT_DIR/bot-secret"
-      printf '%s\n' "$secret_val" > "$BOT_DIR/bot-secret"
-      chmod 600 "$BOT_DIR/bot-secret"
-      info "bot-secret installed from .env.production (600)"
-    else
-      warn "BOT_API_SECRET not found in .env.production — account features stay disabled"
+  # رمز بک‌اند از .env.production سرور (باید با BOT_API_SECRET بک‌اند یکی باشد)؛
+  # اگر وجود نداشت، تولید و افزودن + بازسازی بک‌اند برای بار اول
+  local backend_restart_needed=0
+  if [ -f "$BASE_DIR/.env.production" ]; then
+    if ! grep -qE '^BOT_API_SECRET=' "$BASE_DIR/.env.production"; then
+      local new_secret
+      new_secret="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+      printf '\nBOT_API_SECRET=%s\n' "$new_secret" >> "$BASE_DIR/.env.production"
+      chmod 600 "$BASE_DIR/.env.production" 2>/dev/null || true
+      backend_restart_needed=1
+      info "BOT_API_SECRET generated and appended to .env.production"
+    fi
+    if [ ! -s "$BOT_DIR/bot-secret" ]; then
+      secret_val="$(grep -E '^BOT_API_SECRET=' "$BASE_DIR/.env.production" | head -1 | cut -d= -f2- | tr -d '"' | tr -d '\r')"
+      if [ -n "$secret_val" ]; then
+        install -m 600 /dev/null "$BOT_DIR/bot-secret" 2>/dev/null || touch "$BOT_DIR/bot-secret"
+        printf '%s\n' "$secret_val" > "$BOT_DIR/bot-secret"
+        chmod 600 "$BOT_DIR/bot-secret"
+        info "bot-secret installed (600)"
+      else
+        warn "BOT_API_SECRET could not be extracted — account features stay disabled"
+      fi
     fi
   fi
   # بکاپ نسخهٔ فعلی برای rollback
@@ -199,6 +211,24 @@ deploy_bot() {
     ls -1 "$BOT_DIR" 2>/dev/null | grep -v '^\.backup' || true
     echo "--- container logs (last 25) ---"
     docker logs vodda-bale-bot --tail 25 2>&1 || true
+  fi
+  # اگر BOT_API_SECRET تازه ساخته شده، بک‌اند باید آن را بخواند (بازسازی کوتاه — بار اول)
+  if [ "$backend_restart_needed" = "1" ]; then
+    step "[bot/4] Restarting backend to load BOT_API_SECRET"
+    (cd "$BASE_DIR" && docker compose -f docker-compose.deploy.yml --env-file .env.production up -d --no-deps --pull never backend) \
+      || warn "backend compose restart failed — restart manually"
+    local be_ok=0
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+      if curl -fsS -m 5 "http://127.0.0.1:$BE_PORT/health" 2>/dev/null | grep -q '"status":"ok"'; then
+        info "backend healthy after restart (attempt $i)"
+        be_ok=1
+        break
+      fi
+      sleep 6
+    done
+    [ "$be_ok" = "1" ] || warn "backend health not green after restart — check docker logs vodda-backend"
+    # ربات با رمز جدید دوباره چک می‌شود
+    sleep 3
   fi
   log_result ok
   step "✓ DONE — vodda-bale-bot on $SHORT_SHA"
