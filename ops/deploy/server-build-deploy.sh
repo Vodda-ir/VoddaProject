@@ -170,7 +170,13 @@ deploy_bot() {
   if docker exec vodda-bale-bot node bot.mjs --check >/dev/null 2>&1; then
     info "bot health ✓ (getMe + backend)"
   else
-    warn "bot health check not fully green — see: docker logs vodda-bale-bot --tail 30"
+    warn "bot health check not fully green — diagnostics:"
+    echo "--- container status ---"
+    docker ps -a --filter name=vodda-bale-bot --format '{{.Names}} {{.Status}}' || true
+    echo "--- bot dir files (names only) ---"
+    ls -1 "$BOT_DIR" 2>/dev/null | grep -v '^\.backup' || true
+    echo "--- container logs (last 25) ---"
+    docker logs vodda-bale-bot --tail 25 2>&1 || true
   fi
   log_result ok
   step "✓ DONE — vodda-bale-bot on $SHORT_SHA"
