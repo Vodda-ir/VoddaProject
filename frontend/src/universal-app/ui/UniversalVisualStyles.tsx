@@ -486,6 +486,135 @@ export function UniversalVisualStyles() {
         0%, 100% { box-shadow: 0 0 0 1px rgba(191, 149, 64, 0.14), 0 0 16px rgba(191, 149, 64, 0.16), inset 0 0 18px rgba(191, 149, 64, 0.05) !important; }
         50% { box-shadow: 0 0 0 1px rgba(191, 149, 64, 0.2), 0 0 26px rgba(191, 149, 64, 0.26), inset 0 0 26px rgba(191, 149, 64, 0.08) !important; }
       }
+      /* ── کارت ویژگی نئونی خانه (بنر سه‌گام یادگیری / بنر چالش‌ها) ──
+         حاشیهٔ نئونی چرخان: conic-gradient داخل حلقهٔ ماسک‌شده + هالهٔ بیرونی محو؛
+         تصویر پس‌زمینه با لایهٔ تیره برای خوانایی متن. بازنشانی سراسری
+         prefers-reduced-motion چرخش را متوقف می‌کند (حاشیهٔ نئونی ایستا می‌ماند). */
+      @keyframes vodda-neon-sweep {
+        to { transform: rotate(1turn); }
+      }
+      .vodda-neon-feature {
+        position: relative;
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: none;
+        border-radius: 22px;
+        overflow: hidden;
+        isolation: isolate;
+        background: #10180f;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .vodda-neon-feature__ring,
+      .vodda-neon-feature__halo {
+        position: absolute;
+        border-radius: inherit;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      .vodda-neon-feature__ring {
+        inset: 0;
+        padding: 2.5px;
+        z-index: 3;
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        mask-composite: exclude;
+      }
+      .vodda-neon-feature__ring::before,
+      .vodda-neon-feature__halo::before {
+        content: "";
+        position: absolute;
+        inset: -120%;
+        background: conic-gradient(from 0deg, #4fe0a7, #8be9c9, #ffd35c, #3ec9b7, #4fe0a7);
+        animation: vodda-neon-sweep 5.5s linear infinite;
+      }
+      .vodda-neon-feature__halo {
+        inset: -1px;
+        z-index: 0;
+        filter: blur(16px);
+        opacity: 0.5;
+      }
+      .vodda-neon-feature--challenge .vodda-neon-feature__ring::before,
+      .vodda-neon-feature--challenge .vodda-neon-feature__halo::before {
+        background: conic-gradient(from 0deg, #ffd35c, #ffb84d, #ff8a5c, #ffe98a, #ffd35c);
+      }
+      .vodda-neon-feature--learn .vodda-neon-feature__ring::before,
+      .vodda-neon-feature--learn .vodda-neon-feature__halo::before {
+        background: conic-gradient(from 0deg, #4fe0a7, #8be9c9, #ffd35c, #3ec9b7, #4fe0a7);
+      }
+      .vodda-neon-feature:hover .vodda-neon-feature__ring::before,
+      .vodda-neon-feature:hover .vodda-neon-feature__halo::before {
+        animation-duration: 1.8s;
+      }
+      .vodda-neon-feature__image {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        z-index: 1;
+      }
+      .vodda-neon-feature__shade {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        background: linear-gradient(to top, rgba(10, 16, 10, 0.92) 0%, rgba(10, 16, 10, 0.62) 46%, rgba(10, 16, 10, 0.16) 100%);
+      }
+      .vodda-neon-feature__body {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: flex-start;
+        gap: 7px;
+        padding: 16px 18px;
+        text-align: start;
+      }
+      .vodda-neon-feature__badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        color: #ffe9b8;
+        background: rgba(255, 211, 92, 0.14);
+        border: 1px solid rgba(255, 211, 92, 0.4);
+        backdrop-filter: blur(4px);
+      }
+      .vodda-neon-feature__title {
+        font-size: 17px;
+        font-weight: 900;
+        color: #fffdf5;
+        letter-spacing: -0.01em;
+        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+        font-family: "IRANYekanXFaNum", system-ui, sans-serif;
+      }
+      .vodda-neon-feature__subtitle {
+        font-size: 12.5px;
+        font-weight: 600;
+        line-height: 1.7;
+        color: rgba(255, 250, 240, 0.82);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-family: "IRANYekanXFaNum", system-ui, sans-serif;
+      }
+      .vodda-neon-feature__cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #ffd35c;
+        font-family: "IRANYekanXFaNum", system-ui, sans-serif;
+      }
       .vodda-dispatch-pulse {
         width: 11px;
         height: 11px;

@@ -15,7 +15,6 @@ import { usePlatform } from "../../platform/context";
 import type { AuthUser } from "../../platform/types";
 import { navigateApp, navigateAppRoute } from "../../router";
 import {
-  ActionTile,
   Avatar,
   Button,
   Card,
@@ -71,6 +70,8 @@ import { StoryViewer } from "../stories/StoryViewer";
 import { fetchStoriesEnabled, fetchStoriesFeed, type Story } from "../stories/api";
 import { StoryComposer } from "../stories/StoryComposer";
 import { PromoBannerMonafeseh, PromoBannerInstaQuran } from "./PromoBanners";
+import { NeonFeatureCard } from "./NeonFeatureCard";
+import { fetchChallenges } from "../challenge/api";
 import { BanoTeachersCarousel } from "./BanoTeachersCarousel";
 import type { Teacher } from "../teachers/types";
 import { nearestCity } from "@/lib/cities";
@@ -1108,6 +1109,9 @@ export function LearnerHomeScreen({ config }: LearnerHomeScreenProps) {
   const [storySeenKey, setStorySeenKey] = useState(0);
   const [storyMyAuthorId, setStoryMyAuthorId] = useState("");
   const [storyMyRole, setStoryMyRole] = useState("");
+  /* ── بازطراحی خانه — بنر نئونی چالش: فقط وقتی دست‌کم یک چالش با «بنر فعال»
+   * (توگل ادمین، banner_visible) باشد کارت رندر می‌شود؛ null = هنوز نامعلوم. */
+  const [challengeBanner, setChallengeBanner] = useState<boolean | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -1216,6 +1220,22 @@ export function LearnerHomeScreen({ config }: LearnerHomeScreenProps) {
   useEffect(() => {
     void loadStories();
   }, [loadStories]);
+
+  /* ── بازطراحی خانه — بررسی وجود چالش با بنر فعال (توگل ادمین)؛ شکست ساکت یعنی
+   * کارت چالش پنهان می‌ماند و هیچ‌گاه رندر خانه را خراب نمی‌کند. ── */
+  useEffect(() => {
+    let active = true;
+    fetchChallenges(runtime, { bannerVisible: true })
+      .then((rows) => {
+        if (active) setChallengeBanner(rows.length > 0);
+      })
+      .catch(() => {
+        if (active) setChallengeBanner(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [runtime]);
 
   /* ۱.ب.۳/۵/۶ — کاتالوگ رسمی خدمات برای خانه‌های دسته، پرکاربرد و رایگان */
   useEffect(() => {
@@ -1467,67 +1487,18 @@ export function LearnerHomeScreen({ config }: LearnerHomeScreenProps) {
         </div>
       </header>
 
-      {/* فاز ۰ — ورودی برجستهٔ «مسیر شروع»: ویزارد سه‌قدمی هدف ← دسته ← موضوع */}
-      <button
-        type="button"
+      {/* ── بازطراحی خانه — بنر نئونی «سه‌گام یادگیری»: نخستین عنصر خانه؛ کاربر تازه
+           با دیدن آن متوجه کارکرد اصلی اپ می‌شود و مسیر را پیش می‌برد ── */}
+      <NeonFeatureCard
+        palette="learn"
+        image="/images/home/neon-learn-steps.png"
+        badge={L("شروع کنید")}
+        title={L("یادگیری قرآن در سه گام")}
+        subtitle={L("هدف، دسته و موضوع خود را انتخاب کنید تا به استادِ درست برسید.")}
+        ctaLabel={L("بزن بریم")}
+        ariaLabel={L("شروع یادگیری در ۳ قدم")}
         onClick={() => navigateAppRoute("start", config)}
-        className="vodda-card vodda-card--interactive vodda-tappable"
-        aria-label={L("شروع یادگیری در ۳ قدم")}
-        style={{
-          width: "100%",
-          display: "flex",
-          alignItems: "center",
-          gap: spacing.md,
-          padding: spacing.lg,
-          textAlign: "right",
-          borderRadius: 22,
-          border: "1px solid rgba(191,149,64,.45)",
-          background: gradients.gold,
-          boxShadow: "0 6px 18px rgba(191,149,64,.16)",
-          color: colors.goldInk,
-          fontFamily: typography.fontFamily,
-          cursor: "pointer",
-          minWidth: 0,
-          animation: "vodda-enter .34s ease-out both",
-        }}
-      >
-        <span
-          aria-hidden="true"
-          style={{
-            flex: "0 0 48px",
-            width: 48,
-            height: 48,
-            display: "grid",
-            placeItems: "center",
-            borderRadius: 15,
-            background: colors.goldBackground,
-            border: "1px solid rgba(191,149,64,.45)",
-            color: colors.goldDark,
-          }}
-        >
-          <Icon name="sparkle" size={24} />
-        </span>
-        <span style={{ minWidth: 0, flex: 1, display: "grid", gap: 3 }}>
-          <strong style={{ fontSize: 14.5, fontWeight: 900, color: colors.goldInk }}>
-            {L("شروع یادگیری در ۳ قدم")}
-          </strong>
-          <span style={{ ...typography.caption, color: colors.inkMuted }}>
-            {L("سه قدم تا استادِ درست — هدف، دسته و موضوع خود را انتخاب کنید.")}
-          </span>
-        </span>
-        <Icon name="chevronL" size={18} stroke={1.8} style={{ color: colors.goldInk }} />
-      </button>
-
-      {/* ۱.۱۲.۰ — بنر تبلیغاتی «منافسه» بالای خانه — کلیک به monafeseh.ir (هم‌تراز وب) */}
-      <PromoBannerMonafeseh wide={wide} />
-
-      {/* چالش‌های قرآنی — ورودی درون‌اپی رقابت‌ها (سبک ActionTile موجود خانه) */}
-      <ActionTile
-        icon="sparkle"
-        tone="gold"
-        title={L("چالش‌های قرآنی")}
-        description={L("رقابت‌های تلاوت و تشریح — ثبت‌نام، ارسال، رأی و امتیاز اینستاقرآن")}
-        onClick={() => navigateAppRoute("challenges", config)}
+        wide={wide}
       />
 
       {/* E1/E2 — بخش ② استوری‌های وُدّا — کاشی جدا برای هر استوری خودم + کاشی هر نویسنده
@@ -1541,6 +1512,22 @@ export function LearnerHomeScreen({ config }: LearnerHomeScreenProps) {
           seenRefreshKey={storySeenKey}
           onOpen={(index) => setStoryViewerIndex(index)}
           onCompose={() => setStoryComposerOpen(true)}
+        />
+      ) : null}
+
+      {/* ── بازطراحی خانه — بنر نئونی «چالش‌های قرآنی» بین استوری‌ها و دسته‌بندی‌ها (چیدمان یکی‌درمیان)؛
+           فقط وقتی دست‌کم یک چالش با بنر فعال (توگل ادمین) وجود دارد رندر می‌شود ── */}
+      {challengeBanner === true ? (
+        <NeonFeatureCard
+          palette="challenge"
+          image="/images/home/neon-challenge.png"
+          badge={L("رقابت قرآنی")}
+          title={L("چالش‌های قرآنی وُدّا")}
+          subtitle={L("ثبت‌نام، ضبط و ارسال صوت، رأی مخاطبان و امتیاز اینستاقرآن — خودت را محک بزن.")}
+          ctaLabel={L("دیدن چالش‌ها")}
+          ariaLabel={L("چالش‌های قرآنی")}
+          onClick={() => navigateAppRoute("challenges", config)}
+          wide={wide}
         />
       ) : null}
 
@@ -1565,6 +1552,9 @@ export function LearnerHomeScreen({ config }: LearnerHomeScreenProps) {
         wide={wide}
         config={config}
       />
+
+      {/* ۱.۱۲.۰ — بنر تبلیغاتی «منافسه» — در چیدمان یکی‌درمیان پس از خانه‌های دسته */}
+      <PromoBannerMonafeseh wide={wide} />
 
       {/* ۱.ب.۲ — بخش ۵ خدمات پرکاربرد */}
       <PopularServicesGrid services={popular} loading={discoverLoading} wide={wide} config={config} />

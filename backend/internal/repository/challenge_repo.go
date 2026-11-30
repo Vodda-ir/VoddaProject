@@ -80,6 +80,11 @@ func (r *challengeRepo) List(ctx context.Context, f domain.ChallengeFilter) ([]d
 	if !f.All && f.Status == "" {
 		q = q.Where("status IN ?", domain.PublicChallengeStatuses)
 	}
+	// پالایش بنر خانه — چالش‌هایی که مدیر نمایش کارتشان را خاموش کرده، از
+	// فهرست عمومی صفحهٔ اصلی حذف می‌شوند (با همهٔ پالایش‌های وضعیت ترکیب می‌شود).
+	if f.BannerVisibleOnly {
+		q = q.Where("banner_visible = ?", true)
+	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
 		return nil, 0, err

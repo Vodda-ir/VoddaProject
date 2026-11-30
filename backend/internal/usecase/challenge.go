@@ -61,6 +61,8 @@ type ChallengeInput struct {
 	WeightAudience   int
 	WeightJudges     int
 	WeightAdmin      int
+	// BannerVisible اختیاری (nil = بدون تغییر) — بنر خانه؛ فقط در ویرایش اعمال می‌شود.
+	BannerVisible *bool
 }
 
 const (
@@ -166,23 +168,60 @@ func (uc *ChallengeUsecase) Update(ctx context.Context, id uint, in ChallengeInp
 	ch.WeightAudience = in.WeightAudience
 	ch.WeightJudges = in.WeightJudges
 	ch.WeightAdmin = in.WeightAdmin
+	// بنر خانه اختیاری است — فقط وقتی در درخواست آمده باشد تغییر می‌کند.
+	if in.BannerVisible != nil {
+		ch.BannerVisible = *in.BannerVisible
+	}
 	if err := uc.challenges.Update(ctx, ch); err != nil {
 		return nil, err
 	}
 	return ch, nil
 }
 
-// Delete حذف کامل چالش — در ثبت‌نام حتی با شرکت‌کننده (با حذف آبشاریِ اعضا و
-// رأی‌ها) و برای پاک‌سازی چالش لغوشده مجاز است. در اجرا/رأی‌گیری/پایان باید
-// اول لغو شود (نتایجِ پایان‌یافته سابقهٔ امتیاز دارد و پاک نمی‌شود).
+// SetBannerVisible خاموش/روشن‌کردن کارت چالش در صفحهٔ اصلی — بدون محدودیت فاز،
+// چون نمایش بنر ارتباطی به مرحلهٔ چالش ندارد (حتی نتایج منتشرشده ممکن است
+// تبلیغ شود). مقدار تازه را برمی‌گرداند.
+func (uc *ChallengeUsecase) SetBannerVisible(ctx context.Context, id uint, visible bool) (*domain.Challenge, error) {
+	ch, err := uc.challenges.ByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if ch.BannerVisible == visible {
+		return ch, nil
+	}
+	if err := uc.challenges.ApplyStatusUpdate(ctx, ch, map[string]any{"banner_visible": visible}); err != nil {
+		return nil, err
+	}
+	ch.BannerVisible = visible
+	return ch, nil
+}
+
+// Delete حذف کامل چالش در هر وضعیت (ثبت‌نام/در حال اجرا/رأی‌گیری/پایان/لغوشده)
+// — تصمیم صریح مدیر. پیش از پاک‌سازی، امتیاز ثبت‌نامِ همهٔ شرکت‌کنندگان دقیقاً
+// مثل لغو بازگردانده می‌شود (پاداش رتبهٔ چالش پایان‌یافته دست‌نخورده می‌ماند؛
+// حذف یعنی پاک‌کردن آگاهانهٔ کل کارنامه) و شرکت‌کنندگان مطلع می‌شوند؛ سپس اعضا،
+// رأی‌ها و خود چالش با هم پاک می‌شوند.
 func (uc *ChallengeUsecase) Delete(ctx context.Context, id uint) error {
 	ch, err := uc.challenges.ByID(ctx, id)
 	if err != nil {
 		return err
 	}
-	if ch.Status != domain.ChallengeRegistration && ch.Status != domain.ChallengeCanceled {
-		return domain.ErrChallengePhase
+	// بازگشت امتیاز مشارکت — فقط برای هر کس که امتیازِ عضویت گرفته باشد.
+	participants, err := uc.challenges.Participants(ctx, id)
+	if err != nil {
+		return err
 	}
+	for _, p := range participants {
+		if p.PointsJoin <= 0 {
+			continue
+		}
+		if _, gerr := uc.points.Grant(ctx, p.UserID, -domain.PointsChallengeJoin, domain.PointReasonChallengeJoinRefund, id); gerr == nil {
+			p.PointsJoin = 0
+			_ = uc.challenges.UpdateParticipant(ctx, &p)
+		}
+	}
+	uc.notifyParticipants(ctx, id, "چالش حذف شد",
+		"چالش «"+ch.Title+"» توسط مدیریت حذف شد؛ امتیاز ثبت‌نام شما بازگردانده شد.")
 	if err := uc.challenges.PurgeParticipants(ctx, id); err != nil {
 		return err
 	}
@@ -688,9 +727,10 @@ type ChallengeListItem struct {
 	Joined           bool  `json:"joined"`
 }
 
-// PublicList فهرست چالش‌های قابل نمایش با وضعیت عضویت کاربر جاری.
-func (uc *ChallengeUsecase) PublicList(ctx context.Context, userID uint) ([]ChallengeListItem, error) {
-	challenges, _, err := uc.challenges.List(ctx, domain.ChallengeFilter{Limit: 100})
+// PublicList فهرست چالش‌های قابل نمایش با وضعیت عضویت کاربر جاری — با
+// bannerVisibleOnly فقط چالش‌های دارای بنرِ خانهٔ روشن برمی‌گردند.
+func (uc *ChallengeUsecase) PublicList(ctx context.Context, userID uint, bannerVisibleOnly bool) ([]ChallengeListItem, error) {
+	challenges, _, err := uc.challenges.List(ctx, domain.ChallengeFilter{Limit: 100, BannerVisibleOnly: bannerVisibleOnly})
 	if err != nil {
 		return nil, err
 	}

@@ -36,6 +36,8 @@ export type ChallengeData = {
   weightAudience: number;
   weightJudges: number;
   weightAdmin: number;
+  /** کارت بنر خانه فعال است یا پنهان (توگل ادمین، پیش‌فرض true). */
+  bannerVisible: boolean;
   status: ChallengeStatus;
   startedAt: string;
   submissionDeadline: string;
@@ -160,6 +162,8 @@ export type ChallengeAdminInput = {
   weightAudience?: number | null;
   weightJudges?: number | null;
   weightAdmin?: number | null;
+  /** اختیاری — نمایش کارت بنر خانه (فقط در فرم ویرایش کامل استفاده می‌شود). */
+  bannerVisible?: boolean;
 };
 
 export type JoinChallengeResult = {
@@ -213,6 +217,7 @@ export function parseChallenge(row: Record<string, unknown>): ChallengeData | nu
     weightAudience: asInteger(row.weight_audience, 0),
     weightJudges: asInteger(row.weight_judges, 0),
     weightAdmin: asInteger(row.weight_admin, 0),
+    bannerVisible: row.banner_visible === undefined ? true : row.banner_visible === true,
     status: statusOf(row.status),
     startedAt: asString(row.started_at),
     submissionDeadline: asString(row.submission_deadline),
@@ -359,8 +364,13 @@ export function pointReasonLabel(reason: string, L: (text: string) => string): s
 
 /* ── نقاط انتهایی کاربر ── */
 
-export async function fetchChallenges(runtime: PlatformRuntime): Promise<ChallengeItem[]> {
-  const response = await runtime.request<ApiEnvelope>("/challenges");
+export async function fetchChallenges(
+  runtime: PlatformRuntime,
+  options?: { bannerVisible?: boolean },
+): Promise<ChallengeItem[]> {
+  // bannerVisible=true — فقط چالش‌هایی که مدیر کارت بنر خانهشان را فعال کرده.
+  const query = options?.bannerVisible ? "?banner_visible=true" : "";
+  const response = await runtime.request<ApiEnvelope>(`/challenges${query}`);
   return rowsOf(dataOf(response.data).data ?? response.data)
     .map(parseChallengeItem)
     .filter((item): item is ChallengeItem => item !== null);
@@ -543,7 +553,20 @@ function adminChallengeBody(input: ChallengeAdminInput): Record<string, unknown>
     body.weight_judges = Math.trunc(input.weightJudges);
     body.weight_admin = Math.trunc(input.weightAdmin);
   }
+  if (input.bannerVisible != null) body.banner_visible = input.bannerVisible;
   return body;
+}
+
+/** توگل بنر خانه — مسیر مستقل بدون محدودیت فاز؛ در هر مرحلهٔ چالش مجاز است. */
+export async function adminSetBannerVisible(
+  runtime: PlatformRuntime,
+  id: number,
+  visible: boolean,
+): Promise<void> {
+  await runtime.request<ApiEnvelope>(`/admin/challenges/${id}/banner`, {
+    method: "PUT",
+    body: JSON.stringify({ banner_visible: visible }),
+  });
 }
 
 export async function adminCreateChallenge(runtime: PlatformRuntime, input: ChallengeAdminInput): Promise<ChallengeData | null> {

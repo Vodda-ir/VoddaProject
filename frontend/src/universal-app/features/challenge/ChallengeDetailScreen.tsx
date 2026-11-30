@@ -572,6 +572,317 @@ function RankingRow({ row }: { row: RankRowData }) {
   );
 }
 
+/* ── ضبط صوت درون‌اپی (ارسال صوت فعال) ──
+ * ضبط میکروفون با MediaRecorder مرورگر، کنار انتخاب فایل — بدون وابستگی بیرونی.
+ * ترتیب mime: audio/webm → audio/mp4 (سافاری iOS) → پیش‌فرض مرورگر.
+ * قانون بک‌اند (usecase چالش، متد Submit): صوت در هر دو حوزهٔ صوتی و تشریحی
+ * پذیرفته می‌شود و بر اساس mode فیلتر نمی‌شود — پس ضبط و انتخاب فایل در هر
+ * دو حالت نمایش داده می‌شوند. */
+
+/** بهترین mime ضبطِ پشتیبانی‌شده — رشتهٔ خالی یعنی انتخاب پیش‌فرض مرورگر. */
+function pickRecorderMimeType(): string {
+  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return "";
+  if (MediaRecorder.isTypeSupported("audio/webm")) return "audio/webm";
+  if (MediaRecorder.isTypeSupported("audio/mp4")) return "audio/mp4"; // سافاری iOS
+  return "";
+}
+
+/** پسوند فایل ضبط‌شده از mime ضبط‌کننده — webm برای کروم/فایرفاکس و m4a برای سافاری. */
+function recorderFileExtension(mime: string): string {
+  return mime.includes("mp4") ? "m4a" : "webm";
+}
+
+/** پنل ضبط صوت — ضبط، پیش‌شنیدن و استفاده از اثر ضبط‌شده در ویرایشگر ارسال. */
+function AudioRecorderPanel({
+  disabled,
+  currentAudio,
+  onUse,
+}: {
+  disabled: boolean;
+  /** فایل صوتی انتخابیِ فعلی صفحه — «حذف ضبط» فقط وقتی اثرِ صفحه همان ضبط است پاک می‌کند. */
+  currentAudio: File | null;
+  /** «استفاده از این ضبط» همان state فایل صوتی صفحه را تنظیم می‌کند (null = پاک‌کردن). */
+  onUse: (file: File | null) => void;
+}) {
+  const { L, lang } = useAppearance();
+  const [recording, setRecording] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [hint, setHint] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ file: File; url: string } | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // MediaRecorder و میکروفون امکانات مرورگرند؛ نبودشان یعنی فقط راهنما نمایش داده می‌شود
+  const supported =
+    typeof navigator !== "undefined" &&
+    typeof navigator.mediaDevices?.getUserMedia === "function" &&
+    typeof MediaRecorder !== "undefined";
+
+  async function start() {
+    if (!supported || recording || starting || disabled) return;
+    setHint(null);
+    setStarting(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const mime = pickRecorderMimeType();
+      const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      recorderRef.current = recorder;
+      chunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        const type = recorder.mimeType || mime || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type });
+        chunksRef.current = [];
+        if (timerRef.current !== null) {
+          clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
+        stream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+        setRecording(false);
+        if (blob.size > MAX_AUDIO_BYTES) {
+          // گارد حجم ضبط — همان سقف و همان پیامِ انتخاب فایل
+          setHint(L("حجم فایل صوتی باید حداکثر ۵ مگابایت باشد."));
+          return;
+        }
+        const extension = recorderFileExtension(type);
+        const file = new File([blob], `قرائت-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" });
+        // URL پیشین در اثر پاک‌سازیِ effect پایین باطل می‌شود
+        setDraft({ file, url: URL.createObjectURL(blob) });
+      };
+      recorder.start();
+      setSeconds(0);
+      setRecording(true);
+      timerRef.current = setInterval(() => setSeconds((value) => value + 1), 1000);
+    } catch {
+      // اجازهٔ میکروفون داده نشد یا ضبط آغاز نشد — انتخاب فایل همچنان در دسترس می‌ماند
+      if (timerRef.current !== null) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      recorderRef.current = null;
+      setRecording(false);
+      setHint(L("دسترسی به میکروفون ممکن نشد؛ اجازهٔ ضبط را در مرورگر بدهید یا فایل صوتی را از دستگاه انتخاب کنید."));
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  function stop() {
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state === "recording") recorder.stop();
+  }
+
+  /** «حذف ضبط» — پیش‌نمایش پاک می‌شود؛ اگر اثرِ صفحه از همین ضبط باشد آن هم پاک می‌شود. */
+  function discard() {
+    if (draft && currentAudio === draft.file) onUse(null);
+    setDraft(null);
+  }
+
+  /** «استفاده از این ضبط» — فایل ضبط‌شده به‌جای انتخاب فایل می‌نشیند. */
+  function applyDraft() {
+    if (draft) onUse(draft.file);
+  }
+
+  // باطل‌کردن URL پیش‌نمایش با هر جایگزینی و هنگام جدا شدن از صفحه
+  useEffect(() => {
+    return () => {
+      if (draft) URL.revokeObjectURL(draft.url);
+    };
+  }, [draft]);
+
+  // خاموش‌کردن ضبط و آزادسازی میکروفون هنگام جدا شدن از صفحه
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) clearInterval(timerRef.current);
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state === "recording") recorder.stop();
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    };
+  }, []);
+
+  if (!supported) {
+    // جایگزین آرام — راهنمای فارسی؛ انتخاب فایل بیرون این پنل همچنان کار می‌کند
+    return (
+      <div style={{ display: "grid", gap: 7, padding: 12, borderRadius: 14, border: `1px dashed ${colors.sand200}`, background: colors.surfaceSoft }}>
+        <span style={{ fontSize: 11.5, fontWeight: 800, color: colors.ink, display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <Icon name="mic" size={14} style={{ color: colors.goldDark }} />
+          {L("ضبط صوت با میکروفون")}
+        </span>
+        <span aria-live="polite" style={{ fontSize: 10.5, fontWeight: 600, color: colors.inkMuted, lineHeight: 1.8 }}>
+          {L("ضبط صوت در این مرورگر پشتیبانی نمی‌شود؛ می‌توانید فایل صوتی را از دستگاه انتخاب کنید.")}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: "grid", gap: 8, padding: 12, borderRadius: 14, border: `1px dashed ${colors.sand200}`, background: colors.surfaceSoft }}>
+      {/* ناشر انیمیشن نقطهٔ چشمک‌زن ضبط — محدود به همین پنل */}
+      <style>{`@keyframes voddaRecPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: .55; } }`}</style>
+      <span style={{ fontSize: 11.5, fontWeight: 800, color: colors.ink, display: "inline-flex", alignItems: "center", gap: 6 }}>
+        <Icon name="mic" size={14} style={{ color: colors.goldDark }} />
+        {L("ضبط صوت با میکروفون")}
+      </span>
+
+      {recording ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <span
+            aria-hidden="true"
+            style={{
+              flex: "0 0 auto",
+              width: 10,
+              height: 10,
+              borderRadius: "50%",
+              background: colors.danger,
+              animation: "voddaRecPulse 1.2s ease-in-out infinite",
+            }}
+          />
+          <span aria-live="polite" style={{ minWidth: 0, flex: "1 1 auto", fontSize: 12, fontWeight: 800, color: colors.danger, display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {L("در حال ضبط")}
+            <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums" }}>
+              {localizedDigits(seconds, lang)} {L("ثانیه")}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={stop}
+            aria-label={L("توقف ضبط")}
+            className="vodda-tappable"
+            style={{
+              flex: "0 0 auto",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              minHeight: 44,
+              padding: "10px 14px",
+              borderRadius: 12,
+              border: 0,
+              background: colors.danger,
+              color: "#fffaf0",
+              fontSize: 12,
+              fontWeight: 800,
+              fontFamily: typography.fontFamily,
+              cursor: "pointer",
+            }}
+          >
+            <Icon name="x" size={14} />
+            {L("توقف ضبط")}
+          </button>
+        </div>
+      ) : draft ? (
+        <>
+          {/* پیش‌شنیدن ضبط — URL آبجکت با هر ضبط تازه و هنگام خروج باطل می‌شود */}
+          <audio controls preload="metadata" src={draft.url} style={{ width: "100%", height: 40 }} />
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={applyDraft}
+              disabled={disabled}
+              className="vodda-tappable"
+              style={{
+                flex: "1 1 auto",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
+                minHeight: 44,
+                padding: "10px 14px",
+                borderRadius: 12,
+                border: 0,
+                background: colors.olive600,
+                color: colors.onOlive,
+                fontSize: 12,
+                fontWeight: 800,
+                fontFamily: typography.fontFamily,
+                cursor: disabled ? "wait" : "pointer",
+                opacity: disabled ? 0.7 : 1,
+              }}
+            >
+              <Icon name="check" size={14} />
+              {L("استفاده از این ضبط")}
+            </button>
+            <button
+              type="button"
+              onClick={discard}
+              aria-label={L("حذف ضبط")}
+              className="vodda-tappable"
+              style={{
+                flex: "0 0 auto",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                minHeight: 44,
+                padding: "10px 13px",
+                borderRadius: 12,
+                border: `1px solid ${colors.sand200}`,
+                background: colors.surface,
+                color: colors.danger,
+                fontSize: 12,
+                fontWeight: 800,
+                fontFamily: typography.fontFamily,
+                cursor: "pointer",
+              }}
+            >
+              <Icon name="trash" size={14} />
+              {L("حذف ضبط")}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            onClick={() => void start()}
+            disabled={starting || disabled}
+            aria-label={L("شروع ضبط صوت")}
+            className="vodda-tappable"
+            style={{
+              flex: "0 0 auto",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              minHeight: 44,
+              padding: "10px 14px",
+              borderRadius: 12,
+              border: 0,
+              background: colors.olive600,
+              color: colors.onOlive,
+              fontSize: 12,
+              fontWeight: 800,
+              fontFamily: typography.fontFamily,
+              cursor: starting || disabled ? "wait" : "pointer",
+              opacity: starting || disabled ? 0.7 : 1,
+            }}
+          >
+            <Icon name="mic" size={14} />
+            {starting ? L("در حال آماده‌سازی میکروفون…") : L("شروع ضبط")}
+          </button>
+          <span aria-live="polite" style={{ minWidth: 0, flex: "1 1 auto", fontSize: 10.5, fontWeight: 600, color: colors.inkMuted, lineHeight: 1.8 }}>
+            {L("تا ۵ مگابایت — معادل چند دقیقه تلاوت")}
+          </span>
+        </div>
+      )}
+
+      {hint ? (
+        <span aria-live="polite" style={{ fontSize: 10.5, fontWeight: 700, color: colors.danger, lineHeight: 1.8 }}>
+          {L(hint)}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 export function ChallengeDetailScreen({
   challengeId,
   config,
@@ -677,6 +988,12 @@ export function ChallengeDetailScreen({
       setActionError(L("حجم فایل صوتی باید حداکثر ۵ مگابایت باشد."));
       return;
     }
+    setActionError(null);
+    setAudioFile(file);
+  }
+
+  /** استفاده از ضبط میکروفون — همان state فایل صوتیِ انتخاب فایل را تنظیم می‌کند. */
+  function useRecordedAudio(file: File | null) {
     setActionError(null);
     setAudioFile(file);
   }
@@ -1188,6 +1505,10 @@ export function ChallengeDetailScreen({
               </button>
             ) : null}
           </div>
+
+          {/* ضبط درون‌اپی — کنار انتخاب فایل؛ بک‌اند صوت را در هر دو حوزه می‌پذیرد
+           * (Submit برحسب mode فیلتر نمی‌کند) پس در هر دو حالت نمایش داده می‌شود. */}
+          <AudioRecorderPanel disabled={submitting} currentAudio={audioFile} onUse={useRecordedAudio} />
 
           {/* فاز ۰ — سطح نمایش اثر: انتخاب دوگانه + راهنمای یک‌خطی */}
           <div style={{ display: "grid", gap: 8, minWidth: 0 }}>

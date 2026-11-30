@@ -26,6 +26,7 @@ import {
   adminJudgingChallenge,
   adminPublishChallenge,
   adminRestoreChallenge,
+  adminSetBannerVisible,
   adminSetScore,
   adminStartChallenge,
   adminUpdateChallenge,
@@ -41,6 +42,7 @@ import {
   AdminError,
   AdminPanel,
   AdminTile,
+  AdminToggle,
   faDateTime,
   faNumber,
   type AdminTone,
@@ -74,6 +76,8 @@ type ChallengeForm = {
   weightAudience: string;
   weightJudges: string;
   weightAdmin: string;
+  /** نمایش کارت بنر خانه — با بدنهٔ ساخت/ویرایش ارسال می‌شود. */
+  bannerVisible: boolean;
 };
 
 const EMPTY_FORM: ChallengeForm = {
@@ -89,6 +93,7 @@ const EMPTY_FORM: ChallengeForm = {
   weightAudience: "",
   weightJudges: "",
   weightAdmin: "",
+  bannerVisible: true,
 };
 
 function intFromInput(value: string, fallback = 0): number {
@@ -203,6 +208,9 @@ export function AdminChallengesSection({ config }: { config: UniversalAppConfig 
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
+  // توگل بنر خانه — هر ردیف در لحظه فقط یک درخواست در حال اجرا دارد
+  const [bannerBusyId, setBannerBusyId] = useState<number | null>(null);
+
   const fetchRows = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -261,6 +269,7 @@ export function AdminChallengesSection({ config }: { config: UniversalAppConfig 
         weightAudience: row.weightAudience > 0 ? String(row.weightAudience) : "",
         weightJudges: row.weightJudges > 0 ? String(row.weightJudges) : "",
         weightAdmin: row.weightAdmin > 0 ? String(row.weightAdmin) : "",
+        bannerVisible: row.bannerVisible,
       });
     } else {
       setForm({ ...EMPTY_FORM });
@@ -330,6 +339,7 @@ export function AdminChallengesSection({ config }: { config: UniversalAppConfig 
         weightAudience: allWeights ? intFromInput(weights[0], 40) : null,
         weightJudges: allWeights ? intFromInput(weights[1], 40) : null,
         weightAdmin: allWeights ? intFromInput(weights[2], 20) : null,
+        bannerVisible: form.bannerVisible,
       };
       if (form.id) {
         await adminUpdateChallenge(runtime, form.id, input);
@@ -375,6 +385,34 @@ export function AdminChallengesSection({ config }: { config: UniversalAppConfig 
       setError(messageOf(cause, L("تغییر وضعیت چالش انجام نشد.")));
     } finally {
       setBusyId(null);
+    }
+  }
+
+  /** توگل بنر خانه — به‌روزرسانی خوش‌بینانه با بازگشت و اعلان خطا؛ مسیر PUT /admin/challenges/:id/banner. */
+  async function toggleBanner(row: AdminChallengeData) {
+    if (bannerBusyId !== null) return;
+    const next = !row.bannerVisible;
+    const rowsSnapshot = rows;
+    const detailSnapshot = detail;
+    const wasOpen = openId === row.id;
+    setBannerBusyId(row.id);
+    setError(null);
+    // به‌روزرسانی خوش‌بینانه — در خطا به عکس پیشین برمی‌گردیم
+    setRows((current) => current.map((item) => (item.id === row.id ? { ...item, bannerVisible: next } : item)));
+    if (wasOpen && detailSnapshot && detailSnapshot.id === row.id) {
+      setDetail({ ...detailSnapshot, bannerVisible: next });
+    }
+    try {
+      await adminSetBannerVisible(runtime, row.id, next);
+      showToast(next ? L("بنر خانه فعال شد.") : L("بنر خانه پنهان شد."), "success");
+    } catch (cause) {
+      setRows(rowsSnapshot);
+      if (wasOpen && detailSnapshot && detailSnapshot.id === row.id) {
+        setDetail({ ...detailSnapshot, bannerVisible: row.bannerVisible });
+      }
+      showToast(messageOf(cause, L("تغییر وضعیت بنر انجام نشد.")), "info");
+    } finally {
+      setBannerBusyId(null);
     }
   }
 
@@ -575,12 +613,16 @@ export function AdminChallengesSection({ config }: { config: UniversalAppConfig 
                     <strong style={{ fontSize: 13, fontWeight: 800, color: colors.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {L(row.title)}
                     </strong>
-                    <span style={{ fontSize: 10, fontWeight: 700, color: colors.inkMuted }}>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: colors.inkMuted, display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                       {row.mode === "audio" ? L("حوزهٔ صوتی") : L("حوزهٔ تشریحی")} ·{" "}
                       {L("ظرفیت: {a} از {b}")
                         .replace("{a}", faNumber(row.participantsCount))
                         .replace("{b}", faNumber(row.capacity))}{" "}
                       · {L("ایجاد")}: {faDateTime(row.createdAt)}
+                      {/* تراشهٔ وضعیت بنر خانه — طلایی یعنی کارت چالش در صفحهٔ اصلی دیده می‌شود */}
+                      <AdminBadge tone={row.bannerVisible ? "gold" : "muted"}>
+                        {row.bannerVisible ? L("بنر فعال") : L("بنر پنهان")}
+                      </AdminBadge>
                     </span>
                   </div>
                   <AdminBadge tone={PHASE_TONES[row.status] ?? "muted"}>{challengePhaseLabel(row.status, L)}</AdminBadge>
@@ -792,6 +834,17 @@ export function AdminChallengesSection({ config }: { config: UniversalAppConfig 
                       <Icon name="trash" size={13} />
                     </button>
                   ) : null}
+                  {/* توگل بنر خانه — پنهان‌سازی/فعال‌سازی کارت چالش در صفحهٔ اصلی؛ در هر مرحله مجاز است */}
+                  <span style={{ marginInlineStart: "auto", display: "inline-flex", alignItems: "center" }}>
+                    <AdminToggle
+                      checked={row.bannerVisible}
+                      disabled={bannerBusyId === row.id}
+                      label="نمایش بنر خانه"
+                      onLabel="بنر روشن"
+                      offLabel="بنر خاموش"
+                      onToggle={() => void toggleBanner(row)}
+                    />
+                  </span>
                 </div>
 
                 {/* نمای جزئیات — شرکت‌کنندگان و امتیازدهی */}
@@ -1071,6 +1124,24 @@ export function AdminChallengesSection({ config }: { config: UniversalAppConfig 
               <small style={{ fontSize: 9.5, fontWeight: 600, color: colors.inkMuted }}>
                 {L("مجموع وزن‌ها باید ۱۰۰ باشد؛ خالی = ۴۰/۴۰/۲۰")}
               </small>
+            </div>
+
+            {/* نمایش کارت بنر خانه — سوییچ مستقل از فاز چالش (توگل جداگانه هم در فهرست هست) */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "11px 12px", borderRadius: 12, border: `1px solid ${colors.sand200}`, background: colors.surfaceSoft }}>
+              <span style={{ minWidth: 0, display: "grid", gap: 2 }}>
+                <span style={{ fontSize: 11.5, fontWeight: 800, color: colors.ink }}>{L("نمایش کارت بنر خانه")}</span>
+                <small style={{ fontSize: 9.5, fontWeight: 600, color: colors.inkMuted, lineHeight: 1.7 }}>
+                  {L("روشن = کارت چالش در صفحهٔ اصلی دیده می‌شود؛ بعداً از فهرست هم قابل تغییر است.")}
+                </small>
+              </span>
+              <AdminToggle
+                checked={form.bannerVisible}
+                disabled={saving}
+                label="نمایش بنر خانه"
+                onLabel="فعال"
+                offLabel="پنهان"
+                onToggle={() => setForm({ ...form, bannerVisible: !form.bannerVisible })}
+              />
             </div>
 
             <button

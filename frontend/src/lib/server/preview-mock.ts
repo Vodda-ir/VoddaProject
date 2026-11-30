@@ -758,6 +758,257 @@ function mockAvailability(): Array<Record<string, unknown>> {
   return rows;
 }
 
+/* ═══ چالش‌های قرآنی — وضعیت درون‌حافظهٔ پیش‌نمایش (فقط dev) ═══
+ * قرارداد پاسخ دقیقاً همان بک‌اند است (challenge_handler.go و usecase/challenge.go)
+ * تا در پیش‌نمایش ثبت‌نام، ارسال اثر، رأی‌گیری، نتایج و پنل ادمین زنده دیده شوند.
+ * فایل صوتی واقعاً ذخیره نمی‌شود؛ نشانی اثر صوتی به نمونهٔ عمومی اشاره می‌کند. */
+
+type MockChallenge = {
+  id: number;
+  title: string;
+  description: string;
+  mode: 'audio' | 'description';
+  audio_url: string;
+  audio_teacher_name: string;
+  capacity: number;
+  duration_hours: number;
+  voting_hours: number;
+  weight_audience: number;
+  weight_judges: number;
+  weight_admin: number;
+  banner_visible: boolean;
+  status: 'registration' | 'active' | 'judging' | 'finished' | 'canceled';
+  started_at: string | null;
+  submission_deadline: string | null;
+  voting_deadline: string | null;
+  published_at: string | null;
+  created_by: number;
+  created_at: string;
+  updated_at: string;
+};
+
+type MockParticipant = {
+  id: number;
+  challenge_id: number;
+  user_id: number;
+  status: 'joined' | 'submitted';
+  visibility: 'public' | 'judges_only';
+  submission_text: string;
+  submission_audio_url: string;
+  submitted_at: string | null;
+  admin_score: number;
+  audience_votes: number;
+  judge_votes: number;
+  audience_score: number;
+  judge_score: number;
+  final_score: number;
+  rank: number;
+  points_join: number;
+  points_bonus: number;
+  created_at: string;
+  updated_at: string;
+};
+
+type MockVote = { id: number; challenge_id: number; participant_id: number; voter_id: number; is_judge: boolean; created_at: string };
+
+type MockContentReport = {
+  id: number;
+  challenge_id: number;
+  participant_id: number;
+  reporter_id: number;
+  reason: string;
+  note: string;
+  status: 'pending';
+  created_at: string;
+};
+
+type MockPointLedgerEntry = {
+  id: number;
+  user_id: number;
+  amount: number;
+  balance_after: number;
+  reason: string;
+  ref_id: number;
+  created_at: string;
+};
+
+/* کاربر mock — همان قرآن‌آموز پیش‌نمایش؛ ثبت‌نام‌ها، آثار و رأی‌ها به نام اوست */
+const MOCK_CHALLENGE_USER_ID = MOCK_LEARNER.id;
+const mockChallengeUserName = (userId: number) => (userId === MOCK_CHALLENGE_USER_ID ? MOCK_LEARNER.name : 'شرکت‌کنندهٔ وُدّا');
+
+const mockNowIso = () => new Date().toISOString();
+const mockHoursFromNow = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+
+const mockChallenges: MockChallenge[] = [
+  {
+    id: 1,
+    title: 'چالش تلاوت رمضان',
+    description:
+      'مقطع صوتی استاد را بشنوید و بخش پایانی آن را با رعایت تجوید بازخوانی کنید؛ بهترین تلاوت‌ها با رأی مخاطبان، داوران و مدیریت برگزیده می‌شوند.',
+    mode: 'audio',
+    audio_url: '/videos/mock-intro.mp4',
+    audio_teacher_name: 'استاد مشهور قرائت',
+    capacity: 20,
+    duration_hours: 48,
+    voting_hours: 24,
+    weight_audience: 50,
+    weight_judges: 30,
+    weight_admin: 20,
+    banner_visible: true,
+    status: 'registration',
+    started_at: null,
+    submission_deadline: null,
+    voting_deadline: null,
+    published_at: null,
+    created_by: 1,
+    created_at: '2026-02-10T08:00:00Z',
+    updated_at: '2026-02-10T08:00:00Z',
+  },
+  {
+    id: 2,
+    title: 'چالش تشریح سورهٔ یس',
+    description:
+      'با متن کوتاه (حداکثر ۲۰۰۰ نویسه) پیام اصلی سورهٔ یس را از نگاه خود تشریح کنید؛ مهلت ارسال گذشته است و آثار در مرحلهٔ رأی‌گیری هستند.',
+    mode: 'description',
+    audio_url: '',
+    audio_teacher_name: '',
+    capacity: 30,
+    duration_hours: 72,
+    voting_hours: 48,
+    weight_audience: 40,
+    weight_judges: 40,
+    weight_admin: 20,
+    banner_visible: true,
+    status: 'judging',
+    started_at: mockHoursFromNow(-80),
+    submission_deadline: mockHoursFromNow(-8), // مهلت ارسال گذشته
+    voting_deadline: mockHoursFromNow(16),
+    published_at: null,
+    created_by: 1,
+    created_at: '2026-02-01T08:00:00Z',
+    updated_at: '2026-02-12T08:00:00Z',
+  },
+];
+
+const mockChallengeParticipants: MockParticipant[] = [];
+const mockChallengeVotes: MockVote[] = [];
+const mockChallengeReports: MockContentReport[] = [];
+let mockChallengeSeq = 100;
+let mockParticipantSeq = 500;
+let mockVoteSeq = 900;
+let mockReportSeq = 60;
+let mockLedgerSeq = 700;
+/* موجودی و دفتر امتیاز اینستاقرآن کاربر پیش‌نمایش — ثبت‌نام چالش و پاداش رتبه به آن می‌افزاید */
+let mockChallengeBalance = 120;
+const mockChallengeLedger: MockPointLedgerEntry[] = [];
+
+/** پاسخ خطای هم‌شکل بک‌اند — {"error": "پیام فارسی"} با وضعیت مناسب. */
+function mockChallengeError(message: string, status: number): Response {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  });
+}
+
+/** خواندن بدنهٔ JSON اختیاری — نبودِ بدنه یعنی پذیرفتن پیش‌فرض‌ها. */
+async function mockChallengeBody(request: NextRequest): Promise<Record<string, unknown>> {
+  try {
+    return JSON.parse(await request.text()) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+function mockChallengeParticipantsOf(challengeId: number): MockParticipant[] {
+  return mockChallengeParticipants.filter((row) => row.challenge_id === challengeId);
+}
+
+/** سطر چالش + شمار شرکت‌کنندگان — نام فیلدها دقیقاً مطابق JSON بک‌اند. */
+function mockChallengeRow(challenge: MockChallenge): Record<string, unknown> {
+  return { ...challenge, participants_count: mockChallengeParticipantsOf(challenge.id).length };
+}
+
+/** نمای اثر برای فهرست رأی‌گیری — همان SubmissionView بک‌اند. */
+function mockSubmissionView(row: MockParticipant, myVotes: Set<number>): Record<string, unknown> {
+  return {
+    participant_id: row.id,
+    user_id: row.user_id,
+    name: mockChallengeUserName(row.user_id),
+    avatar_url: '',
+    visibility: row.visibility,
+    text: row.submission_text,
+    audio_url: row.submission_audio_url,
+    audience_votes: row.audience_votes,
+    judge_votes: row.judge_votes,
+    my_vote: myVotes.has(row.id),
+    rank: row.rank,
+  };
+}
+
+/** ثبت امتیاز اینستاقرآن در mock — موجودی پس از عملیات را برمی‌گرداند. */
+function mockGrantPoints(userId: number, amount: number, reason: string, refId: number): number {
+  mockChallengeBalance += amount;
+  mockLedgerSeq += 1;
+  mockChallengeLedger.unshift({
+    id: mockLedgerSeq,
+    user_id: userId,
+    amount,
+    balance_after: mockChallengeBalance,
+    reason,
+    ref_id: refId,
+    created_at: mockNowIso(),
+  });
+  return mockChallengeBalance;
+}
+
+/** بازگشت امتیاز ثبت‌نام شرکت‌کننده — در لغو و حذف چالش مثل بک‌اند. */
+function mockRefundJoinPoints(participant: MockParticipant, challengeId: number) {
+  if (participant.points_join <= 0) return;
+  mockGrantPoints(participant.user_id, -participant.points_join, 'challenge_join_refund', challengeId);
+  participant.points_join = 0;
+}
+
+/** اعتبارسنجی ورودی ساخت/ویرایش چالش ادمین — همان سقف‌های usecase بک‌اند. */
+function mockChallengeInput(body: Record<string, unknown>): { challenge: Omit<MockChallenge, 'id' | 'status' | 'started_at' | 'submission_deadline' | 'voting_deadline' | 'published_at' | 'created_by' | 'created_at' | 'updated_at' | 'banner_visible'>; bannerVisible: boolean } | { error: Response } {
+  const title = String(body.title ?? '').trim();
+  const description = String(body.description ?? '').trim();
+  if (!title || !description) return { error: mockChallengeError('اطلاعات نامعتبر است', 400) };
+  const mode: MockChallenge['mode'] = body.mode === 'audio' ? 'audio' : 'description';
+  const audioUrl = String(body.audio_url ?? '').trim();
+  if (mode === 'audio' && !audioUrl) return { error: mockChallengeError('اطلاعات نامعتبر است', 400) };
+  const capacity = Math.trunc(Number(body.capacity) || 0);
+  if (capacity < 2 || capacity > 500) return { error: mockChallengeError('اطلاعات نامعتبر است', 400) };
+  const durationHours = Math.trunc(Number(body.duration_hours) || 72);
+  const votingHours = Math.trunc(Number(body.voting_hours) || 48);
+  if (durationHours < 1 || durationHours > 720 || votingHours < 1 || votingHours > 336) {
+    return { error: mockChallengeError('اطلاعات نامعتبر است', 400) };
+  }
+  const weightAudience = Math.trunc(Number(body.weight_audience) || 0);
+  const weightJudges = Math.trunc(Number(body.weight_judges) || 0);
+  const weightAdmin = Math.trunc(Number(body.weight_admin) || 0);
+  let weights = [weightAudience, weightJudges, weightAdmin];
+  if (weights[0] + weights[1] + weights[2] === 0) weights = [40, 40, 20];
+  else if (weights[0] + weights[1] + weights[2] !== 100 || weights.some((value) => value < 0)) {
+    return { error: mockChallengeError('اطلاعات نامعتبر است', 400) };
+  }
+  return {
+    challenge: {
+      title,
+      description,
+      mode,
+      audio_url: mode === 'audio' ? audioUrl : '',
+      audio_teacher_name: mode === 'audio' ? String(body.audio_teacher_name ?? '').trim() : '',
+      capacity,
+      duration_hours: durationHours,
+      voting_hours: votingHours,
+      weight_audience: weights[0],
+      weight_judges: weights[1],
+      weight_admin: weights[2],
+    },
+    bannerVisible: body.banner_visible === undefined ? true : body.banner_visible === true,
+  };
+}
+
 /** پاسخ نمونه برای مسیرهای GET پیش‌نمایش — null یعنی این مسیر mock ندارد. */
 export async function previewMockResponse(request: NextRequest, path: string[]): Promise<Response | null> {
   const head = path[0] ?? '';
@@ -1043,7 +1294,443 @@ export async function previewMockResponse(request: NextRequest, path: string[]):
     mockEnrollments.delete(Number(path[2]) || 0);
     return jsonResponse({ data: { ok: true } });
   }
+  /* ═══ چالش‌های قرآنی — عملیات‌ها (پوشش کامل چالش در پیش‌نمایش) ═══ */
+
+  /* POST /challenges/:id/join — ثبت‌نام؛ تکمیل ظرفیت چالش را خودکار آغاز می‌کند */
+  if (request.method === 'POST' && head === 'challenges' && path.length === 3 && path[2] === 'join') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[1]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    if (challenge.status !== 'registration') {
+      return mockChallengeError('چالش در مرحله‌ای است که این عملیات را نمی‌پذیرد', 409);
+    }
+    if (mockChallengeParticipantsOf(challenge.id).some((row) => row.user_id === MOCK_CHALLENGE_USER_ID)) {
+      return mockChallengeError('شما قبلاً در این چالش ثبت‌نام کرده‌اید', 409);
+    }
+    const count = mockChallengeParticipantsOf(challenge.id).length;
+    if (count >= challenge.capacity) return mockChallengeError('ظرفیت این چالش تکمیل شده است', 409);
+    const body = await mockChallengeBody(request);
+    const visibility: MockParticipant['visibility'] = body.visibility === 'judges_only' ? 'judges_only' : 'public';
+    mockParticipantSeq += 1;
+    const participant: MockParticipant = {
+      id: mockParticipantSeq,
+      challenge_id: challenge.id,
+      user_id: MOCK_CHALLENGE_USER_ID,
+      status: 'joined',
+      visibility,
+      submission_text: '',
+      submission_audio_url: '',
+      submitted_at: null,
+      admin_score: 0,
+      audience_votes: 0,
+      judge_votes: 0,
+      audience_score: 0,
+      judge_score: 0,
+      final_score: 0,
+      rank: 0,
+      points_join: 10,
+      points_bonus: 0,
+      created_at: mockNowIso(),
+      updated_at: mockNowIso(),
+    };
+    mockChallengeParticipants.push(participant);
+    mockGrantPoints(MOCK_CHALLENGE_USER_ID, 10, 'challenge_join', challenge.id);
+    let started = false;
+    if (count + 1 >= challenge.capacity) {
+      /* تکمیل ظرفیت → آغاز خودکار با مهلت ارسال اثر */
+      challenge.status = 'active';
+      challenge.started_at = mockNowIso();
+      challenge.submission_deadline = mockHoursFromNow(challenge.duration_hours);
+      challenge.updated_at = mockNowIso();
+      started = true;
+    }
+    return jsonResponse({ data: { participant, started } });
+  }
+
+  /* POST /challenges/:id/submission — multipart: فایل صوتی «file» و/یا متن «text».
+   * باینری ذخیره نمی‌شود؛ هر اثر صوتی به نمونهٔ عمومی اشاره می‌کند. */
+  if (request.method === 'POST' && head === 'challenges' && path.length === 3 && path[2] === 'submission') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[1]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    if (challenge.status !== 'active') {
+      return mockChallengeError('چالش در مرحله‌ای است که این عملیات را نمی‌پذیرد', 409);
+    }
+    if (challenge.submission_deadline && new Date(challenge.submission_deadline).getTime() < Date.now()) {
+      return mockChallengeError('مهلت این مرحله به پایان رسیده است', 409);
+    }
+    const participant = mockChallengeParticipantsOf(challenge.id).find((row) => row.user_id === MOCK_CHALLENGE_USER_ID);
+    if (!participant) return mockChallengeError('ابتدا باید در این چالش ثبت‌نام کنید', 403);
+    const form = await request.formData().catch(() => null);
+    if (!form) return mockChallengeError('اطلاعات نامعتبر است', 400);
+    const rawText = form.get('text');
+    const text = (typeof rawText === 'string' ? rawText : '').trim().slice(0, 2000);
+    const audio = form.get('file');
+    const hasAudio = audio instanceof File && audio.size > 0;
+    if (!text && !hasAudio) return mockChallengeError('برای ارسال اثر، متن یا فایل صوتی لازم است', 400);
+    if (form.get('visibility') === 'judges_only') participant.visibility = 'judges_only';
+    participant.submission_text = text;
+    participant.submission_audio_url = hasAudio ? '/videos/mock-intro.mp4' : '';
+    participant.submitted_at = mockNowIso();
+    participant.status = 'submitted';
+    participant.updated_at = mockNowIso();
+    challenge.updated_at = mockNowIso();
+    return jsonResponse({ data: participant });
+  }
+
+  /* PUT /challenges/:id/submission/visibility — تغییر سطح نمایش تا پایان مهلت ارسال */
+  if (request.method === 'PUT' && head === 'challenges' && path.length === 4 && path[2] === 'submission' && path[3] === 'visibility') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[1]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    if (challenge.status !== 'registration' && challenge.status !== 'active') {
+      return mockChallengeError('چالش در مرحله‌ای است که این عملیات را نمی‌پذیرد', 409);
+    }
+    const participant = mockChallengeParticipantsOf(challenge.id).find((row) => row.user_id === MOCK_CHALLENGE_USER_ID);
+    if (!participant) return mockChallengeError('ابتدا باید در این چالش ثبت‌نام کنید', 403);
+    const body = await mockChallengeBody(request);
+    const visibility = body.visibility === 'judges_only' ? 'judges_only' : body.visibility === 'public' ? 'public' : null;
+    if (!visibility) {
+      return mockChallengeError('سطح نمایش اثر نامعتبر است؛ فقط public یا judges_only پذیرفته می‌شود', 400);
+    }
+    participant.visibility = visibility;
+    participant.updated_at = mockNowIso();
+    return jsonResponse({ data: participant });
+  }
+
+  /* POST /challenges/:id/vote — رأی مخاطب در مرحلهٔ رأی‌گیری؛ رأی تکراری تعارض است */
+  if (request.method === 'POST' && head === 'challenges' && path.length === 3 && path[2] === 'vote') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[1]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    if (challenge.status !== 'judging') {
+      return mockChallengeError('چالش در مرحله‌ای است که این عملیات را نمی‌پذیرد', 409);
+    }
+    if (challenge.voting_deadline && new Date(challenge.voting_deadline).getTime() < Date.now()) {
+      return mockChallengeError('مهلت این مرحله به پایان رسیده است', 409);
+    }
+    const body = await mockChallengeBody(request);
+    const target = mockChallengeParticipantsOf(challenge.id).find((row) => row.id === Number(body.participant_id));
+    if (!target) return mockChallengeError('موردی یافت نشد', 404);
+    if (target.user_id === MOCK_CHALLENGE_USER_ID) {
+      return mockChallengeError('نمی‌توانید به اثر خودتان رأی بدهید', 400);
+    }
+    if (mockChallengeVotes.some((row) => row.challenge_id === challenge.id && row.participant_id === target.id && row.voter_id === MOCK_CHALLENGE_USER_ID)) {
+      return mockChallengeError('شما قبلاً به این اثر رأی داده‌اید', 409);
+    }
+    mockVoteSeq += 1;
+    mockChallengeVotes.push({
+      id: mockVoteSeq,
+      challenge_id: challenge.id,
+      participant_id: target.id,
+      voter_id: MOCK_CHALLENGE_USER_ID,
+      is_judge: false,
+      created_at: mockNowIso(),
+    });
+    target.audience_votes += 1;
+    target.updated_at = mockNowIso();
+    return jsonResponse({ data: { voted: true } });
+  }
+
+  /* POST /challenges/:id/submissions/:pid/report — گزارش تخلف اثر دیگران */
+  if (request.method === 'POST' && head === 'challenges' && path.length === 5 && path[2] === 'submissions' && path[4] === 'report') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[1]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    const target = mockChallengeParticipantsOf(challenge.id).find((row) => row.id === Number(path[3]));
+    if (!target) return mockChallengeError('موردی یافت نشد', 404);
+    if (target.user_id === MOCK_CHALLENGE_USER_ID) {
+      return mockChallengeError('نمی‌توانید اثر خودتان را گزارش دهید', 400);
+    }
+    const body = await mockChallengeBody(request);
+    const validReasons = ['unrelated', 'offensive', 'copyright', 'privacy', 'other'];
+    if (!validReasons.includes(String(body.reason))) {
+      return mockChallengeError('دلیل گزارش تخلف نامعتبر است', 400);
+    }
+    if (mockChallengeReports.some((row) => row.reporter_id === MOCK_CHALLENGE_USER_ID && row.participant_id === target.id && row.status === 'pending')) {
+      return mockChallengeError('شما قبلاً این اثر را گزارش کرده‌اید و گزارش شما در انتظار بررسی است', 409);
+    }
+    mockReportSeq += 1;
+    const report: MockContentReport = {
+      id: mockReportSeq,
+      challenge_id: challenge.id,
+      participant_id: target.id,
+      reporter_id: MOCK_CHALLENGE_USER_ID,
+      reason: String(body.reason),
+      note: String(body.note ?? '').slice(0, 300),
+      status: 'pending',
+      created_at: mockNowIso(),
+    };
+    mockChallengeReports.push(report);
+    return new Response(JSON.stringify({ data: report }), { status: 201, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  }
+
+  /* ═══ چالش‌ها — عملیات‌های ادمین در پیش‌نمایش ═══ */
+
+  /* POST /admin/challenge-upload — بارگذاری مقطع صوتی نمونه (باینری ذخیره نمی‌شود) */
+  if (request.method === 'POST' && head === 'admin' && path[1] === 'challenge-upload' && path.length === 2) {
+    const form = await request.formData().catch(() => null);
+    const file = form?.get('file');
+    if (!(file instanceof File) || file.size <= 0) return mockChallengeError('اطلاعات نامعتبر است', 400);
+    return jsonResponse({ data: { url: '/videos/mock-intro.mp4' } });
+  }
+
+  /* POST /admin/challenges — ساخت چالش در وضعیت ثبت‌نام (بنر خانه پیش‌فرض روشن) */
+  if (request.method === 'POST' && head === 'admin' && path[1] === 'challenges' && path.length === 2) {
+    const body = await mockChallengeBody(request);
+    const input = mockChallengeInput(body);
+    if ('error' in input) return input.error;
+    mockChallengeSeq += 1;
+    const challenge: MockChallenge = {
+      ...input.challenge,
+      id: mockChallengeSeq,
+      banner_visible: input.bannerVisible,
+      status: 'registration',
+      started_at: null,
+      submission_deadline: null,
+      voting_deadline: null,
+      published_at: null,
+      created_by: 1,
+      created_at: mockNowIso(),
+      updated_at: mockNowIso(),
+    };
+    mockChallenges.unshift(challenge);
+    return new Response(JSON.stringify({ data: challenge }), { status: 201, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  }
+
+  /* PUT /admin/challenges/:id — ویرایش کامل؛ فقط در مرحلهٔ ثبت‌نام */
+  if (request.method === 'PUT' && head === 'admin' && path[1] === 'challenges' && path.length === 3) {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[2]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    if (challenge.status !== 'registration') {
+      return mockChallengeError('چالش در مرحله‌ای است که این عملیات را نمی‌پذیرد', 409);
+    }
+    const body = await mockChallengeBody(request);
+    const input = mockChallengeInput(body);
+    if ('error' in input) return input.error;
+    Object.assign(challenge, input.challenge, { banner_visible: input.bannerVisible, updated_at: mockNowIso() });
+    return jsonResponse({ data: challenge });
+  }
+
+  /* PUT /admin/challenges/:id/banner — پنهان‌سازی/فعال‌سازی بنر خانه؛ بدون محدودیت فاز */
+  if (request.method === 'PUT' && head === 'admin' && path[1] === 'challenges' && path.length === 4 && path[3] === 'banner') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[2]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    const body = await mockChallengeBody(request);
+    challenge.banner_visible = body.banner_visible === true;
+    challenge.updated_at = mockNowIso();
+    return jsonResponse({ data: challenge });
+  }
+
+  /* DELETE /admin/challenges/:id — حذف کامل با بازگشت امتیاز ثبت‌نام اعضا */
+  if (request.method === 'DELETE' && head === 'admin' && path[1] === 'challenges' && path.length === 3) {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[2]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    for (const participant of mockChallengeParticipantsOf(challenge.id)) {
+      mockRefundJoinPoints(participant, challenge.id);
+    }
+    for (let index = mockChallengeParticipants.length - 1; index >= 0; index--) {
+      if (mockChallengeParticipants[index].challenge_id === challenge.id) mockChallengeParticipants.splice(index, 1);
+    }
+    for (let index = mockChallengeVotes.length - 1; index >= 0; index--) {
+      if (mockChallengeVotes[index].challenge_id === challenge.id) mockChallengeVotes.splice(index, 1);
+    }
+    mockChallenges.splice(mockChallenges.indexOf(challenge), 1);
+    return jsonResponse({ data: { deleted: true } });
+  }
+
+  /* POST /admin/challenges/:id/cancel — لغو با بازگشت امتیاز ثبت‌نام */
+  if (request.method === 'POST' && head === 'admin' && path[1] === 'challenges' && path.length === 4 && path[3] === 'cancel') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[2]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    if (challenge.status !== 'registration' && challenge.status !== 'active' && challenge.status !== 'judging') {
+      return mockChallengeError('چالش در مرحله‌ای است که این عملیات را نمی‌پذیرد', 409);
+    }
+    for (const participant of mockChallengeParticipantsOf(challenge.id)) {
+      mockRefundJoinPoints(participant, challenge.id);
+    }
+    challenge.status = 'canceled';
+    challenge.submission_deadline = null;
+    challenge.voting_deadline = null;
+    challenge.updated_at = mockNowIso();
+    return jsonResponse({ data: challenge });
+  }
+
+  /* POST /admin/challenges/:id/restore — بازگشایی چالش لغوشده به ثبت‌نام */
+  if (request.method === 'POST' && head === 'admin' && path[1] === 'challenges' && path.length === 4 && path[3] === 'restore') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[2]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    if (challenge.status !== 'canceled') {
+      return mockChallengeError('چالش در مرحله‌ای است که این عملیات را نمی‌پذیرد', 409);
+    }
+    challenge.status = 'registration';
+    challenge.started_at = null;
+    challenge.updated_at = mockNowIso();
+    return jsonResponse({ data: challenge });
+  }
+
+  /* POST /admin/challenges/:id/start — آغاز دستوری با مهلت ارسال اثر */
+  if (request.method === 'POST' && head === 'admin' && path[1] === 'challenges' && path.length === 4 && path[3] === 'start') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[2]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    if (challenge.status !== 'registration') {
+      return mockChallengeError('چالش در مرحله‌ای است که این عملیات را نمی‌پذیرد', 409);
+    }
+    challenge.status = 'active';
+    challenge.started_at = mockNowIso();
+    challenge.submission_deadline = mockHoursFromNow(challenge.duration_hours);
+    challenge.updated_at = mockNowIso();
+    return jsonResponse({ data: challenge });
+  }
+
+  /* POST /admin/challenges/:id/judging — ورود به مرحلهٔ رأی‌گیری */
+  if (request.method === 'POST' && head === 'admin' && path[1] === 'challenges' && path.length === 4 && path[3] === 'judging') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[2]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    if (challenge.status !== 'active') {
+      return mockChallengeError('چالش در مرحله‌ای است که این عملیات را نمی‌پذیرد', 409);
+    }
+    challenge.status = 'judging';
+    challenge.voting_deadline = mockHoursFromNow(challenge.voting_hours);
+    challenge.updated_at = mockNowIso();
+    return jsonResponse({ data: challenge });
+  }
+
+  /* POST /admin/challenges/:id/publish — اعلان نتایج؛ رتبه‌بندی و پاداش امتیاز mock */
+  if (request.method === 'POST' && head === 'admin' && path[1] === 'challenges' && path.length === 4 && path[3] === 'publish') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[2]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    if (challenge.status !== 'judging') {
+      return mockChallengeError('چالش در مرحله‌ای است که این عملیات را نمی‌پذیرد', 409);
+    }
+    const ranked = mockChallengeParticipantsOf(challenge.id).filter((row) => row.status === 'submitted');
+    for (const row of ranked) {
+      row.audience_score = row.audience_votes * 10;
+      row.judge_score = row.judge_votes * 10;
+      row.final_score = Math.round(
+        (row.audience_score * challenge.weight_audience + row.judge_score * challenge.weight_judges + row.admin_score * challenge.weight_admin) / 100,
+      );
+    }
+    ranked.sort((left, right) => right.final_score - left.final_score || left.id - right.id);
+    const rankBonus = [100, 70, 50, 30, 20];
+    ranked.forEach((row, index) => {
+      row.rank = index + 1;
+      row.points_bonus = index < rankBonus.length ? rankBonus[index] : 0;
+      if (row.points_bonus > 0) mockGrantPoints(row.user_id, row.points_bonus, 'challenge_rank', challenge.id);
+      row.updated_at = mockNowIso();
+    });
+    challenge.status = 'finished';
+    challenge.published_at = mockNowIso();
+    challenge.updated_at = mockNowIso();
+    return jsonResponse({ data: challenge });
+  }
+
+  /* PUT /admin/challenges/:id/participants/:pid/score — امتیاز مستقیم مدیریت (۰ تا ۱۰۰) */
+  if (request.method === 'PUT' && head === 'admin' && path[1] === 'challenges' && path.length === 6 && path[3] === 'participants' && path[5] === 'score') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[2]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    const participant = mockChallengeParticipantsOf(challenge.id).find((row) => row.id === Number(path[4]));
+    if (!participant) return mockChallengeError('موردی یافت نشد', 404);
+    const body = await mockChallengeBody(request);
+    const score = Math.trunc(Number(body.score));
+    if (!Number.isFinite(score) || score < 0 || score > 100) return mockChallengeError('اطلاعات نامعتبر است', 400);
+    participant.admin_score = score;
+    participant.updated_at = mockNowIso();
+    return jsonResponse({ data: participant });
+  }
   if (request.method !== 'GET') return null;
+
+  /* ═══ چالش‌های قرآنی — خواندن‌های پیش‌نمایش ═══ */
+
+  /* GET /challenges?banner_visible=true — فهرست عمومی با وضعیت عضویت کاربر mock */
+  if (head === 'challenges' && path.length === 1) {
+    const bannerParam = request.nextUrl.searchParams.get('banner_visible') ?? '';
+    const bannerVisibleOnly = bannerParam === 'true' || bannerParam === '1';
+    const rows = mockChallenges
+      .filter((row) => row.status !== 'canceled')
+      .filter((row) => (bannerVisibleOnly ? row.banner_visible : true))
+      .map((row) => ({
+        ...mockChallengeRow(row),
+        joined: mockChallengeParticipantsOf(row.id).some((participant) => participant.user_id === MOCK_CHALLENGE_USER_ID),
+      }));
+    return jsonResponse({ data: rows });
+  }
+
+  /* GET /challenges/:id — جزئیات چالش؛ از مرحلهٔ رأی‌گیری فهرست آثار می‌آید */
+  if (head === 'challenges' && path.length === 2) {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[1]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    const participants = mockChallengeParticipantsOf(challenge.id);
+    const mine = participants.find((row) => row.user_id === MOCK_CHALLENGE_USER_ID) ?? null;
+    const myVotes = new Set(
+      mockChallengeVotes.filter((row) => row.challenge_id === challenge.id && row.voter_id === MOCK_CHALLENGE_USER_ID).map((row) => row.participant_id),
+    );
+    return jsonResponse({
+      data: {
+        challenge,
+        participants_count: participants.length,
+        joined: mine !== null,
+        my_participant: mine,
+        ...(challenge.status === 'judging' || challenge.status === 'finished'
+          ? { submissions: participants.map((row) => mockSubmissionView(row, myVotes)) }
+          : {}),
+      },
+    });
+  }
+
+  /* GET /challenges/:id/results — کارنامهٔ اعلام‌شده؛ فقط در مرحلهٔ پایان */
+  if (head === 'challenges' && path.length === 3 && path[2] === 'results') {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[1]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    if (challenge.status !== 'finished') {
+      return mockChallengeError('چالش در مرحله‌ای است که این عملیات را نمی‌پذیرد', 409);
+    }
+    const rankRow = (row: MockParticipant) => ({
+      rank: row.rank,
+      participant_id: row.id,
+      user_id: row.user_id,
+      name: mockChallengeUserName(row.user_id),
+      avatar_url: '',
+      audience_votes: row.audience_votes,
+      judge_votes: row.judge_votes,
+      admin_score: row.admin_score,
+      audience_score: row.audience_score,
+      judge_score: row.judge_score,
+      final_score: row.final_score,
+      points_bonus: row.points_bonus,
+      is_me: row.user_id === MOCK_CHALLENGE_USER_ID,
+    });
+    const ranked = mockChallengeParticipantsOf(challenge.id)
+      .filter((row) => row.rank > 0)
+      .sort((left, right) => left.rank - right.rank || left.id - right.id);
+    const mine = ranked.find((row) => row.user_id === MOCK_CHALLENGE_USER_ID);
+    return jsonResponse({
+      data: {
+        challenge,
+        ranking: ranked.map(rankRow),
+        ...(mine ? { me: rankRow(mine) } : {}),
+        points: { balance: mockChallengeBalance, ledger: mockChallengeLedger.slice(0, 20) },
+      },
+    });
+  }
+
+  /* GET /me/points — موجودی و دفتر امتیاز اینستاقرآن کاربر پیش‌نمایش */
+  if (head === 'me' && path[1] === 'points' && path.length === 2) {
+    return jsonResponse({ data: { balance: mockChallengeBalance, ledger: mockChallengeLedger.slice(0, 20) } });
+  }
+
+  /* GET /admin/challenges — فهرست مدیریت (همهٔ وضعیت‌ها حتی لغوشده) */
+  if (head === 'admin' && path[1] === 'challenges' && path.length === 2) {
+    return jsonResponse({ data: mockChallenges.map((row) => mockChallengeRow(row)) });
+  }
+
+  /* GET /admin/challenges/:id — چالش + همهٔ شرکت‌کنندگان با نام و موبایل */
+  if (head === 'admin' && path[1] === 'challenges' && path.length === 3) {
+    const challenge = mockChallenges.find((row) => row.id === Number(path[2]));
+    if (!challenge) return mockChallengeError('موردی یافت نشد', 404);
+    const participants = mockChallengeParticipantsOf(challenge.id).map((row) => ({
+      ...row,
+      name: mockChallengeUserName(row.user_id),
+      mobile: MOCK_LEARNER.mobile,
+      avatar_url: '',
+    }));
+    return jsonResponse({ data: { ...mockChallengeRow(challenge), participants } });
+  }
 
   /* GET وضعیت فعلی فراخوان — صفحهٔ انتظار با polling هر ۲.۵ ثانیه این را می‌خواند */
   if (head === 'dispatch' && path[1] === 'calls' && path[2] === 'current' && path.length === 3) {

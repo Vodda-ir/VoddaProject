@@ -11,6 +11,7 @@ import areaCeremony from "./fragments/ceremony";
 import areaChallenge from "./fragments/challenge";
 import areaCourses from "./fragments/courses";
 import areaHomeSessions from "./fragments/home-sessions";
+import areaHomeNeon from "./fragments/home-neon";
 import areaLearning from "./fragments/learning";
 import areaParityA from "./fragments/parity-a";
 import areaParityB from "./fragments/parity-b";
@@ -30,6 +31,8 @@ const fragments: Array<Record<string, string>> = [
   areaAuthProfile,
   areaCeremony,
   areaHomeSessions,
+  // کارت‌های نئونی خانه (بازطراحی بنر سه‌گام و چالش)
+  areaHomeNeon,
   areaParityA,
   areaParityB,
   areaParityC,

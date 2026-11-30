@@ -19,9 +19,15 @@ import (
 
 // ── چالش‌های قرآنی — سمت کاربر ──
 
-// ChallengeList handles GET /challenges — فهرست چالش‌های قابل نمایش.
+// ChallengeList handles GET /challenges — فهرست چالش‌های قابل نمایش. با پارامتر
+// پرس‌وجوی «banner_visible=true|1» فقط چالش‌هایی که بنرِ خانهٔ‌شان روشن است
+// (banner_visible) برمی‌گردد — برای کارت چالش صفحهٔ اصلی.
 func (h *Handler) ChallengeList(c *gin.Context) {
-	items, err := h.Challenge.PublicList(c.Request.Context(), userID(c))
+	bannerVisibleOnly := false
+	if v := c.Query("banner_visible"); v == "true" || v == "1" {
+		bannerVisibleOnly = true
+	}
+	items, err := h.Challenge.PublicList(c.Request.Context(), userID(c), bannerVisibleOnly)
 	if err != nil {
 		fail(c, err)
 		return
@@ -195,6 +201,8 @@ func challengeInputFromJSON(c *gin.Context) (usecase.ChallengeInput, bool) {
 		WeightAudience   int    `json:"weight_audience"`
 		WeightJudges     int    `json:"weight_judges"`
 		WeightAdmin      int    `json:"weight_admin"`
+		// BannerVisible اختیاری — نبودِ فیلد یعنی بدون تغییر (پنهان‌سازی/فعال‌سازی بنر خانه).
+		BannerVisible *bool `json:"banner_visible"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		fail(c, domain.ErrValidation)
@@ -212,6 +220,7 @@ func challengeInputFromJSON(c *gin.Context) (usecase.ChallengeInput, bool) {
 		WeightAudience:   in.WeightAudience,
 		WeightJudges:     in.WeightJudges,
 		WeightAdmin:      in.WeightAdmin,
+		BannerVisible:    in.BannerVisible,
 	}
 	return input, true
 }
@@ -264,14 +273,32 @@ func (h *Handler) AdminChallengeUpdate(c *gin.Context) {
 	ok(c, ch)
 }
 
-// AdminChallengeDelete handles DELETE /admin/challenges/:id — حذف کامل؛ در
-// ثبت‌نام حتی با شرکت‌کننده (حذف آبشاری) و برای چالش لغوشده.
+// AdminChallengeDelete handles DELETE /admin/challenges/:id — حذف کامل در هر
+// وضعیت چالش؛ امتیاز ثبت‌نام شرکت‌کنندگان بازگردانده و اعضا و رأی‌ها پاک می‌شوند.
 func (h *Handler) AdminChallengeDelete(c *gin.Context) {
 	if err := h.Challenge.Delete(c.Request.Context(), paramID(c)); err != nil {
 		fail(c, err)
 		return
 	}
 	ok(c, gin.H{"deleted": true})
+}
+
+// AdminChallengeBannerSet handles PUT /admin/challenges/:id/banner —
+// پنهان‌سازی/فعال‌سازی کارت چالش در صفحهٔ اصلی؛ در هر مرحلهٔ چالش مجاز است.
+func (h *Handler) AdminChallengeBannerSet(c *gin.Context) {
+	var in struct {
+		BannerVisible bool `json:"banner_visible"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	ch, err := h.Challenge.SetBannerVisible(c.Request.Context(), paramID(c), in.BannerVisible)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, ch)
 }
 
 // AdminChallengeCancel handles POST /admin/challenges/:id/cancel — لغو چالش

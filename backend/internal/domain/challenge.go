@@ -116,17 +116,19 @@ type Challenge struct {
 	// VotingHours مهلت رأی‌گیری پس از ورود به مرحلهٔ داوری (ساعت).
 	VotingHours int `json:"voting_hours"`
 	// وزن‌های سه منبع مستقل امتیازدهی (مجموعشان ۱۰۰ فرض می‌شود).
-	WeightAudience     int             `json:"weight_audience"`
-	WeightJudges       int             `json:"weight_judges"`
-	WeightAdmin        int             `json:"weight_admin"`
-	Status             ChallengeStatus `gorm:"size:16;default:registration;index" json:"status"`
-	StartedAt          *time.Time      `gorm:"index" json:"started_at,omitempty"`
-	SubmissionDeadline *time.Time      `json:"submission_deadline,omitempty"`
-	VotingDeadline     *time.Time      `json:"voting_deadline,omitempty"`
-	PublishedAt        *time.Time      `json:"published_at,omitempty"`
-	CreatedBy          uint            `json:"created_by"`
-	CreatedAt          time.Time       `json:"created_at"`
-	UpdatedAt          time.Time       `json:"updated_at"`
+	WeightAudience int             `json:"weight_audience"`
+	WeightJudges   int             `json:"weight_judges"`
+	WeightAdmin    int             `json:"weight_admin"`
+	Status         ChallengeStatus `gorm:"size:16;default:registration;index" json:"status"`
+	// بنر خانه — مدیر می‌تواند نمایش کارت چالش در صفحهٔ اصلی را برای هر چالش خاموش/روشن کند.
+	BannerVisible      bool       `gorm:"default:true;index" json:"banner_visible"`
+	StartedAt          *time.Time `gorm:"index" json:"started_at,omitempty"`
+	SubmissionDeadline *time.Time `json:"submission_deadline,omitempty"`
+	VotingDeadline     *time.Time `json:"voting_deadline,omitempty"`
+	PublishedAt        *time.Time `json:"published_at,omitempty"`
+	CreatedBy          uint       `json:"created_by"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
 }
 
 // ChallengeParticipant یک شرکت‌کنندهٔ چالش و اثر ثبت‌شدهٔ او.
@@ -249,8 +251,10 @@ type ChallengeVoteCount struct {
 type ChallengeFilter struct {
 	All    bool // ادمین: همهٔ وضعیت‌ها حتی لغوشده
 	Status ChallengeStatus
-	Limit  int
-	Offset int
+	// BannerVisibleOnly فقط چالش‌هایی که نمایش بنرِ خانهٔ‌شان روشن است.
+	BannerVisibleOnly bool
+	Limit             int
+	Offset            int
 }
 
 // ChallengeRepository نگه‌داری چالش‌ها، شرکت‌کنندگان و رأی‌ها.
