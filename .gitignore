@@ -75,3 +75,4 @@ scripts/evidence-shots.sh
 scripts/overflow-scan.sh
 deploy-logs/
 scripts/e2e-dispatch.sh
+.secrets/

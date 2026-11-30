@@ -1,0 +1,119 @@
+# 📱 Android Release — ساخت APK بومی اپ وُدّا و انتشار در GitHub Releases
+#
+# اجرا:
+#   1) دستی: تب Actions → Android Release → Run workflow (tag پیش‌فرض v1.0.0)
+#   2) با تگ:  git tag v1.0.0 && git push origin v1.0.0
+#
+# خروجی: Vodda-<نسخه>-release.apk (امضاشده) و Vodda-<نسخه>-debug.apk (فالبک)
+# باندل وب از Universal App ساخته می‌شود و API پروداکشن از
+# frontend/native/.env.production (VITE_NATIVE_API_BASE_URL) خوانده می‌شود.
+name: Android Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (مثل v1.0.0)"
+        required: false
+        default: "v1.0.0"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build APK → GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node (native wrapper)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/native/package-lock.json
+
+      - name: Setup JDK 21 + Gradle cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install native wrapper dependencies
+        working-directory: frontend/native
+        run: npm ci --no-audit --no-fund
+
+      - name: Build web bundle (Universal App)
+        working-directory: frontend/native
+        run: npm run build
+
+      - name: Sync Capacitor Android platform
+        working-directory: frontend/native
+        run: npx cap sync android
+
+      - name: Restore release keystore from secrets
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/vodda-release.keystore"
+          {
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/vodda-release.keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build release + debug APK
+        working-directory: frontend/native/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace
+
+      - name: Rename artifacts with version
+        run: |
+          VERSION=$(grep -oP 'versionName "\K[^"]+' frontend/native/android/app/build.gradle | head -1)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p artifacts
+          cp frontend/native/android/app/build/outputs/apk/release/app-release.apk "artifacts/Vodda-$VERSION-release.apk"
+          cp frontend/native/android/app/build/outputs/apk/debug/app-debug.apk "artifacts/Vodda-$VERSION-debug.apk"
+          ls -la artifacts
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'push' && github.ref_name || github.event.inputs.tag }}
+          name: ${{ github.event_name == 'push' && github.ref_name || format('وُدّا Android {0}', github.event.inputs.tag) }}
+          body: |
+            ## نصب روی اندروید
+
+            1. فایل **`Vodda-*-release.apk`** را دانلود کنید (نسخهٔ امضاشدهٔ رسمی).
+            2. روی گوشی فایل را باز کنید؛ اگر هشدار «نصب از منابع ناشناس» آمد، برای مرورگر/فایل‌منیجر اجازهٔ نصب بدهید.
+            3. نصب را تأیید کنید و اپ **وُدّا** را باز کنید.
+
+            - `Vodda-*-release.apk` — بیلد رسمی امضاشده (پیشنهادی)
+            - `Vodda-*-debug.apk` — فالبک تشخیصی، فقط اگر نسخهٔ release نصب نشد
+
+            ## نکتهٔ به‌روزرسانی
+
+            برای به‌روزرسانی‌های بعدی همین فایل نسخهٔ جدید را نصب کنید؛ داده‌ها حفظ می‌شود
+            (به شرط ثابت‌بودن keystore امضا — بکاپ keystore را نگه دارید).
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            artifacts/Vodda-*-release.apk
+            artifacts/Vodda-*-debug.apk
