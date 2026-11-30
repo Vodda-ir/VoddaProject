@@ -152,11 +152,34 @@ export const btnBack = (label, data) => ({ text: `${EMO.back} ${label}`, callbac
 export const btnUrl = (label, url) => ({ text: label, url });
 export const btnData = (label, data) => ({ text: label, callback_data: data });
 
+// نقشهٔ «بازگشت به والد» — برچسب بخش → مسیر واقعی آن
+const PARENT_ROUTES = {
+  "اساتید": "teachers",
+  "دوره‌ها": "courses",
+  "منابع": "resources",
+  "خدمات": "services",
+  "جلسات": "sessions",
+  "درخواست‌ها": "t_inbox",
+  "اعلان‌ها": "notifs",
+  "تنظیمات": "settings",
+  "پشتیبانی": "support",
+  "تیکت‌ها": "sup_list",
+  "کیف پول": "wallet",
+  "درباره": "about",
+  "راهنما": "help",
+  "منو": "menu",
+};
+
 // کیبورد زیرمنو: [بازگشت به والد، منو] + ردیف‌های محتوا
 export function subKbd(items, parent = null, { after = [] } = {}) {
   const content = pairButtons(items);
   const tail = after.length ? pairButtons(after) : [];
-  const navRow = parent ? [{ text: `${EMO.back} ${parent}`, callback_data: "menu" }, btnMenu] : [btnMenu, { text: `${EMO.help} راهنما`, callback_data: "help" }];
+  const navRow = parent
+    ? [
+        { text: `${EMO.back} بازگشت به ${parent}`, callback_data: PARENT_ROUTES[parent] || "menu" },
+        btnMenu,
+      ]
+    : [btnMenu, { text: `${EMO.help} راهنما`, callback_data: "help" }];
   return { inline_keyboard: [...content, ...tail, navRow] };
 }
 
