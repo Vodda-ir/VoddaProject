@@ -189,3 +189,16 @@ func (r *sessionRepo) CompletionStats(ctx context.Context, teacherID uint) (int6
 		Scan(&res).Error
 	return res.Done, res.Considered, err
 }
+
+// UpcomingBetween returns confirmed sessions scheduled inside [from, to)
+// (UTC). Used by the bot reminder sweep to notify learner and teacher.
+func (r *sessionRepo) UpcomingBetween(ctx context.Context, from, to time.Time) ([]domain.Session, error) {
+	var sessions []domain.Session
+	err := r.db.WithContext(ctx).
+		Preload("Teacher").Preload("Teacher.User").
+		Where("status = ? AND scheduled_at >= ? AND scheduled_at < ?",
+			domain.SessionConfirmed, from, to).
+		Order("scheduled_at asc").Limit(500).
+		Find(&sessions).Error
+	return sessions, err
+}

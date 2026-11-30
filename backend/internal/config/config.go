@@ -28,6 +28,10 @@ type Config struct {
 	JWTSecret       string
 	TokenExpiration time.Duration
 
+	// BotAPISecret guards /api/v1/bot/* (X-Bot-Secret). Empty keeps the
+	// messenger-bot surface disabled.
+	BotAPISecret string
+
 	OTPExpiration     time.Duration
 	OTPResendCooldown time.Duration
 
@@ -142,6 +146,7 @@ func Load() *Config {
 		ServerHost:         getEnv("SERVER_HOST", "0.0.0.0"),
 		ServerPort:         getEnv("SERVER_PORT", getEnv("BACKEND_INTERNAL_PORT", "3420")),
 		FrontendBaseURL:    frontendBaseURL,
+		BotAPISecret:       getOptionalEnv("BOT_API_SECRET"),
 		CORSAllowedOrigins: getCSV("CORS_ALLOWED_ORIGINS", frontendBaseURL),
 		DB: DBConfig{
 			Driver:   getOptionalEnv("DB_DRIVER"),

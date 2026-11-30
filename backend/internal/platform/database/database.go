@@ -88,6 +88,9 @@ func Migrate(db *gorm.DB) error {
 		&domain.Withdrawal{},
 		&domain.OTPCode{},
 		&domain.Notification{},
+		// ربات پیام‌رسان (بله) — پیوند حساب و صف خروجی.
+		&domain.BotLink{},
+		&domain.BotOutbox{},
 		&domain.SupportMessage{},
 		&domain.SupportTicket{},
 		&domain.SupportChatMessage{},

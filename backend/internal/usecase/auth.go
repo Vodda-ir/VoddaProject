@@ -28,6 +28,7 @@ type AuthUsecase struct {
 	cfg      *config.Config
 	notifs   domain.NotificationRepository
 	settings domain.SettingRepository
+	bot      BotNotifier
 }
 
 func NewAuthUsecase(u domain.UserRepository, o domain.OTPRepository, s sms.Sender, t *token.Manager, cfg *config.Config) *AuthUsecase {
@@ -40,6 +41,13 @@ func NewAuthUsecase(u domain.UserRepository, o domain.OTPRepository, s sms.Sende
 func (uc *AuthUsecase) WithObservers(notifs domain.NotificationRepository, settings domain.SettingRepository) *AuthUsecase {
 	uc.notifs = notifs
 	uc.settings = settings
+	return uc
+}
+
+// WithBotNotifier wires the optional messenger-bot hook (OTP in Bale +
+// login alerts). Delivery is best-effort and never blocks auth.
+func (uc *AuthUsecase) WithBotNotifier(bot BotNotifier) *AuthUsecase {
+	uc.bot = bot
 	return uc
 }
 
@@ -78,6 +86,9 @@ func (uc *AuthUsecase) RequestOTP(ctx context.Context, mobile string) error {
 
 	if uc.cfg.OTPTestBypassEnabled {
 		log.Printf("[dev] OTP generated for %s", maskMobile(mobile))
+		// در حالت bypass پیامکی ارسال نمی‌شود؛ کد از کانال ربات هم
+		// بیرون می‌رود تا تست محلی OTP بدون SMS ممکن باشد.
+		uc.notifyOTP(ctx, mobile, code)
 		return nil
 	}
 
@@ -86,7 +97,16 @@ func (uc *AuthUsecase) RequestOTP(ctx context.Context, mobile string) error {
 		log.Printf("sms provider failed for %s: %v", maskMobile(mobile), err)
 		return err
 	}
+	uc.notifyOTP(ctx, mobile, code)
 	return nil
+}
+
+// notifyOTP fans the freshly generated code out to linked messenger chats.
+func (uc *AuthUsecase) notifyOTP(ctx context.Context, mobile, code string) {
+	if uc.bot == nil {
+		return
+	}
+	uc.bot.NotifyOTP(ctx, mobile, code)
 }
 
 func (uc *AuthUsecase) VerifyOTP(ctx context.Context, mobile, code string) (*AuthResult, error) {
@@ -126,6 +146,10 @@ func (uc *AuthUsecase) VerifyOTP(ctx context.Context, mobile, code string) (*Aut
 
 	if !user.Active {
 		return nil, domain.ErrForbidden
+	}
+	// قلاب ربات: اعلان ورود به چت پیام‌رسانِ متصل (بهترین تلاش).
+	if uc.bot != nil {
+		uc.bot.NotifyLogin(ctx, user.ID, mobile)
 	}
 
 	needProfile := NeedsProfile(user)

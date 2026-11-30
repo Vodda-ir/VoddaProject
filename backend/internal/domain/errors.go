@@ -9,6 +9,7 @@ var (
 	ErrForbidden              = errors.New("forbidden")
 	ErrValidation             = errors.New("validation failed")
 	ErrConflict               = errors.New("conflict")
+	ErrDuplicate              = errors.New("duplicate record")
 	ErrOTPInvalid             = errors.New("invalid or expired code")
 	ErrOTPCooldown            = errors.New("please wait before requesting a new code")
 	ErrInsufficient           = errors.New("insufficient wallet balance")

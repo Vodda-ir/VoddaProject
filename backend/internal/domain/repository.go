@@ -137,6 +137,8 @@ type SessionRepository interface {
 	// CompletionStats پایهٔ محاسبهٔ نرخ تکمیل جلسات استاد است (بند ۵):
 	// شمار جلسات انجام‌شده و کل جلسات چرخهٔ فعال (pending/confirmed/done).
 	CompletionStats(ctx context.Context, teacherID uint) (done int64, considered int64, err error)
+	// UpcomingBetween sessions in [from, to) used by the bot reminder sweep.
+	UpcomingBetween(ctx context.Context, from, to time.Time) ([]Session, error)
 }
 
 // LearningRepository داده‌های بند ۴ را نگه می‌دارد: بانک سؤال تعیین‌سطح که

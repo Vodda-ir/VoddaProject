@@ -292,6 +292,23 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 		}
 	}
 
+	// ربات پیام‌رسان (بله) — فقط با X-Bot-Secret؛ بدون پیکربندی secret کل
+	// مسیرها 503 می‌دهند و سطح حمله‌ای وجود ندارد.
+	if h.Bot != nil {
+		botLimiter := NewRateLimiter(600, time.Minute)
+		bot := api.Group("/bot")
+		bot.Use(BotSecretRequired(cfg), botLimiter.Middleware("bot"))
+		{
+			bot.POST("/link", h.BotLink)
+			bot.POST("/unlink", h.BotUnlink)
+			bot.GET("/lookup/:chatID", h.BotLookup)
+			bot.GET("/events", h.BotEvents)
+			bot.POST("/events/ack", h.BotAck)
+			bot.POST("/session", h.BotSession)
+			bot.GET("/digest/:chatID", h.BotDigest)
+		}
+	}
+
 	teacher := api.Group("/teacher")
 	teacher.Use(AuthRequired(tm, operations.Users), RequireRole(domain.RoleTeacher, domain.RoleAdmin), authedLimiter.Middleware("teacher"))
 	{

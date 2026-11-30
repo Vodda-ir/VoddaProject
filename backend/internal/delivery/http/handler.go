@@ -48,6 +48,8 @@ type Handler struct {
 	Course *usecase.CourseUsecase
 	// Resources کتابخانهٔ منابع آموزشی (بند ۹).
 	Resources *usecase.ResourceUsecase
+	// Bot پیام‌رسان (بله) — پیوند حساب، صف خروجی و نشست موقت؛ nil یعنی خاموش.
+	Bot *usecase.BotUsecase
 	// FrontendBase is the public frontend origin the Google login callback
 	// redirects into (normally FRONTEND_BASE_URL).
 	FrontendBase string

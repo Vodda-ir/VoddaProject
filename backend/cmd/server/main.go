@@ -124,8 +124,15 @@ func main() {
 	resourceRepo := repository.NewResourceRepository(db)
 	resourceUsecase := usecase.NewResourceUsecase(resourceRepo)
 
+	// ربات پیام‌رسان (بله) — پیوند حساب، صف خروجی، OTP و یادآور جلسات.
+	// اگر BOT_API_SECRET ست نشده باشد مسیرهای /bot غیرفعال می‌مانند.
+	botRepo := repository.NewBotRepository(db)
+	botUsecase := usecase.NewBotUsecase(
+		botRepo, userRepo, teacherRepo, sessionRepo, notifRepo, tm, cfg,
+	)
+
 	h := &delivery.Handler{
-		Auth:         usecase.NewAuthUsecase(userRepo, otpRepo, sender, tm, cfg).WithObservers(notifRepo, settingsRepo),
+		Auth:         usecase.NewAuthUsecase(userRepo, otpRepo, sender, tm, cfg).WithObservers(notifRepo, settingsRepo).WithBotNotifier(botUsecase),
 		User:         usecase.NewUserUsecase(userRepo, teacherRepo, onboardingRepo),
 		LearnerStats: usecase.NewLearnerAnalyticsUsecase(analyticsRepo),
 		Teacher:      usecase.NewTeacherUsecase(teacherRepo, reviewRepo, userRepo).WithNotifier(notifRepo).WithSessions(sessionRepo),
@@ -133,8 +140,10 @@ func main() {
 		Learning:     learningUsecase,
 		Course:       courseUsecase,
 		Resources:    resourceUsecase,
-		Dispatch:     dispatchUsecase,
-		Ceremony:     ceremonyUsecase,
+		Bot:          botUsecase,
+
+		Dispatch: dispatchUsecase,
+		Ceremony: ceremonyUsecase,
 		Wallet: usecase.NewWalletUsecaseWithFinancial(
 			walletRepo, userRepo, teacherRepo, notifRepo, financialRepo,
 			cfg.DevWalletChargeEnabled && !cfg.IsProduction(),
@@ -200,6 +209,9 @@ func main() {
 				}
 				if err := sessionUsecase.ExpireSweep(context.Background()); err != nil {
 					log.Printf("session sweep: %v", err)
+				}
+				if err := botUsecase.RemindersSweep(context.Background()); err != nil {
+					log.Printf("bot reminder sweep: %v", err)
 				}
 			case <-quit:
 				return
