@@ -16,6 +16,7 @@ import areaParityA from "./fragments/parity-a";
 import areaParityB from "./fragments/parity-b";
 import areaParityC from "./fragments/parity-c";
 import areaParityD from "./fragments/parity-d";
+import areaResources from "./fragments/resources";
 import areaSearchTeachers from "./fragments/search-teachers";
 import areaSessionsBooking from "./fragments/sessions-booking";
 import areaSessionLifecycle from "./fragments/session-lifecycle";
@@ -46,6 +47,8 @@ const fragments: Array<Record<string, string>> = [
   areaLearning,
   // فاز دو — بند ۳ ساختار دوره‌ها
   areaCourses,
+  // بند ۹ — کتابخانهٔ منابع آموزشی
+  areaResources,
   // فاز دو — بند ۵ پروفایل استاد نسخهٔ ۲
   areaTeacherV2,
 ];

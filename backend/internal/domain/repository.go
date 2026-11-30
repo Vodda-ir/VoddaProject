@@ -313,3 +313,9 @@ type PaymentOrderStore interface {
 	RecentForUser(ctx context.Context, userID uint, limit int) ([]PaymentOrder, error)
 	List(ctx context.Context, f PaymentOrderFilter) ([]PaymentOrder, int64, error)
 }
+
+// ResourceRepository کتابخانهٔ منابع آموزشی (بند ۹) را می‌خواند؛ فهرست
+// عمومی است و پیاده‌سازی فقط منابع منتشرشده را برمی‌گرداند.
+type ResourceRepository interface {
+	List(ctx context.Context, f ResourceFilter) ([]Resource, error)
+}

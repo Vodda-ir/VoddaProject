@@ -51,6 +51,7 @@ export function LaunchScreen() {
   return (
     <main
       dir={dir}
+      id="main-content"
       data-universal-app="vodda"
       style={{
         minHeight: "100dvh",
@@ -94,6 +95,7 @@ function SessionRestoreError({ message, onRetry }: { message: string; onRetry: (
   return (
     <main
       dir={dir}
+      id="main-content"
       data-universal-app="vodda"
       style={{
         minHeight: "100dvh",
@@ -360,6 +362,7 @@ export function LoginScreen({ config }: LoginScreenProps) {
 
   return (
     <main
+      id="main-content"
       data-universal-app="vodda"
       data-platform={platform.kind}
       style={{

@@ -462,6 +462,78 @@ const MOCK_COURSES: MockCourse[] = [
   },
 ];
 
+/* ═══ بند ۹ — کتابخانهٔ منابع آموزشی در پیش‌نمایش ═══
+ * عیناً همان ۱۲ منبع seed بک‌اند (backend/internal/seed/resources.go)؛
+ * فیلترها در حافظه اعمال می‌شوند و پوشهٔ پاسخ با بک‌اند یکسان است. */
+type MockResource = {
+  id: number;
+  title: string;
+  description: string;
+  category: string;
+  kind: 'link' | 'video' | 'audio' | 'pdf';
+  level: 'all' | 'beginner' | 'intermediate' | 'advanced';
+  url: string;
+  tags: string;
+  featured: boolean;
+  sort_order: number;
+  published: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+const MOCK_RESOURCES: MockResource[] = [
+  // ── منابع بیرونی معتبر ──
+  { id: 1, title: 'قرآن‌کام — متن و ترجمهٔ تعاملی', category: 'پایه و روخوانی', kind: 'link', level: 'all',
+    url: 'https://quran.com', tags: 'متن,ترجمه,قرائت', featured: true, sort_order: 10,
+    description: 'خواندن قرآن با ترجمه‌های گوناگون، تلاوت‌های انتخابی و امکان نشان‌گذاری آیه‌ها',
+    published: true, created_at: '2026-11-01T08:00:00Z', updated_at: '2026-11-01T08:00:00Z' },
+  { id: 2, title: 'تنزیل — متن عثمانی و ترجمه‌ها', category: 'پایه و روخوانی', kind: 'link', level: 'all',
+    url: 'https://tanzil.net', tags: 'متن,ترجمه', featured: false, sort_order: 20,
+    description: 'متن دقیق مصحف عثمانی همراه با ترجمه‌های معتبر برای مقایسه و جست‌وجو',
+    published: true, created_at: '2026-11-01T08:05:00Z', updated_at: '2026-11-01T08:05:00Z' },
+  { id: 3, title: 'قرائت‌های صوتی قرآن', category: 'صوت و لحن', kind: 'audio', level: 'all',
+    url: 'https://quranicaudio.com', tags: 'تلاوت,قاری', featured: false, sort_order: 30,
+    description: 'تلاوت‌های کامل با انتخاب قاری برای تمرین گوش و تقلید لحن',
+    published: true, created_at: '2026-11-01T08:10:00Z', updated_at: '2026-11-01T08:10:00Z' },
+  { id: 4, title: 'مصحف آنلاین — مرور با ورق‌زدن', category: 'حفظ و مرور', kind: 'link', level: 'all',
+    url: 'https://quranflash.com', tags: 'مرور,مصحف', featured: false, sort_order: 40,
+    description: 'ورق‌زدن مصحف در مرورگر برای مرور روزانهٔ حفظ به شیوهٔ مصحف سنتی',
+    published: true, created_at: '2026-11-01T08:15:00Z', updated_at: '2026-11-01T08:15:00Z' },
+  { id: 5, title: 'کتابخانهٔ تفسیر و علوم قرآن', category: 'ترجمه و تفسیر', kind: 'link', level: 'intermediate',
+    url: 'https://altafsir.com', tags: 'تفسیر,علوم قرآن', featured: false, sort_order: 50,
+    description: 'دسترسی به تفاسیر کلاسیک و منابع علوم قرآن برای تعمق در معانی آیه‌ها',
+    published: true, created_at: '2026-11-01T08:20:00Z', updated_at: '2026-11-01T08:20:00Z' },
+  { id: 6, title: 'ترجمه‌های چندزبانهٔ قرآن', category: 'ترجمه و تفسیر', kind: 'link', level: 'all',
+    url: 'https://quranenc.com', tags: 'ترجمه,چندزبانه', featured: false, sort_order: 60,
+    description: 'مقایسهٔ ترجمه‌های معتبر قرآن به زبان‌های گوناگون جهان',
+    published: true, created_at: '2026-11-01T08:25:00Z', updated_at: '2026-11-01T08:25:00Z' },
+  { id: 7, title: 'پیکرهٔ زبانی قرآن — واژه‌به‌واژه', category: 'ترجمه و تفسیر', kind: 'link', level: 'intermediate',
+    url: 'https://corpus.quran.com', tags: 'واژه‌به‌واژه,گرامر', featured: false, sort_order: 70,
+    description: 'تحلیل دستوری و ریشه‌شناسی واژه‌های قرآن برای فهم دقیق‌تر ساختار آیه',
+    published: true, created_at: '2026-11-01T08:30:00Z', updated_at: '2026-11-01T08:30:00Z' },
+  { id: 8, title: 'تارتیل — یار صوتی حفظ', category: 'حفظ و مرور', kind: 'link', level: 'beginner',
+    url: 'https://tarteel.ai', tags: 'حفظ,ابزار صوتی', featured: false, sort_order: 80,
+    description: 'شناسایی صوتی خطاهای حفظ هنگام مرور؛ یادآور هوشمند برای حافظان قرآن',
+    published: true, created_at: '2026-11-01T08:35:00Z', updated_at: '2026-11-01T08:35:00Z' },
+  // ── ابزارهای وُدّا — مسیرهای داخلی اپ ──
+  { id: 9, title: 'آزمون تعیین‌سطح وُدّا', category: 'ابزارهای وُدّا', kind: 'link', level: 'all',
+    url: '/app/placement', tags: 'تعیین‌سطح,سنجش', featured: true, sort_order: 5,
+    description: 'سنجش سطح قرآنی خود در چهار مهارت روخوانی، تجوید، حفظ و فهم؛ مسیر پیشنهادی یادگیری می‌سازد',
+    published: true, created_at: '2026-11-01T08:40:00Z', updated_at: '2026-11-01T08:40:00Z' },
+  { id: 10, title: 'دوره‌های آموزشی وُدّا', category: 'ابزارهای وُدّا', kind: 'link', level: 'all',
+    url: '/app/courses', tags: 'دوره,درس‌نامه', featured: true, sort_order: 6,
+    description: 'درس‌نامه‌های ساختاریافتهٔ اساتید تأییدشده با پیشرفت مرحله‌به‌مرحله',
+    published: true, created_at: '2026-11-01T08:45:00Z', updated_at: '2026-11-01T08:45:00Z' },
+  { id: 11, title: 'چالش‌های حفظ و روخوانی', category: 'ابزارهای وُدّا', kind: 'link', level: 'all',
+    url: '/app/challenges', tags: 'چالش,انگیزه', featured: false, sort_order: 7,
+    description: 'شرکت در چالش‌های قرآنی با داوری اساتید برای تمرین منظم و انگیزهٔ پایدار',
+    published: true, created_at: '2026-11-01T08:50:00Z', updated_at: '2026-11-01T08:50:00Z' },
+  { id: 12, title: 'جست‌وجوی استاد تخصصی', category: 'ابزارهای وُدّا', kind: 'link', level: 'all',
+    url: '/app/search', tags: 'استاد,جست‌وجو', featured: false, sort_order: 8,
+    description: 'یافتن استاد مناسب بر اساس تخصص، سطح و سبک تدریس برای ادامهٔ مسیر',
+    published: true, created_at: '2026-11-01T08:55:00Z', updated_at: '2026-11-01T08:55:00Z' },
+];
+
 /* ثبت‌نام‌های بینندهٔ پیش‌نمایش — شناسهٔ درس تیک‌خورده به‌ازای هر دوره */
 const mockLearnerId = 1;
 const mockEnrollments = new Map<number, { ticks: Set<number>; enrolled_at: string }>();
@@ -1086,6 +1158,34 @@ export async function previewMockResponse(request: NextRequest, path: string[]):
       .filter((course) => (teacherId ? course.teacher_id === teacherId : true))
       .map((course) => mockCourseSummary(course, 18 + course.id * 7));
     return jsonResponse({ data: { courses: rows } });
+  }
+  /* ═══ بند ۹ — فهرست عمومی کتابخانهٔ منابع با فیلترها ═══
+   * همان قرارداد بک‌اند: فقط منتشرشده‌ها، سطح «all» یعنی بدون فیلتر،
+   * جست‌وجوی متنی روی عنوان/توضیح و ترتیب منتخب→ترتیب دستی→شناسه. */
+  if (head === 'resources' && path.length === 1) {
+    const params = request.nextUrl.searchParams;
+    const category = params.get('category') ?? '';
+    const kind = params.get('kind') ?? '';
+    const level = params.get('level') ?? '';
+    const query = (params.get('q') ?? '').trim().toLowerCase();
+    const limit = Math.min(100, Math.max(1, Number(params.get('limit') ?? '60') || 60));
+    const rows = MOCK_RESOURCES
+      .filter((row) => row.published)
+      .filter((row) => (category ? row.category === category : true))
+      .filter((row) => (kind ? row.kind === kind : true))
+      .filter((row) => (level && level !== 'all' ? row.level === level : true))
+      .filter((row) =>
+        query
+          ? row.title.toLowerCase().includes(query) || row.description.toLowerCase().includes(query)
+          : true)
+      .sort((left, right) =>
+        left.featured !== right.featured
+          ? left.featured ? -1 : 1
+          : left.sort_order !== right.sort_order
+            ? left.sort_order - right.sort_order
+            : left.id - right.id)
+      .slice(0, limit);
+    return jsonResponse({ data: { resources: rows } });
   }
   /* ═══ فاز دو — بند ۳: جزئیات دوره + وضعیت ثبت‌نام بیننده ═══ */
   if (head === 'courses' && path.length === 2) {

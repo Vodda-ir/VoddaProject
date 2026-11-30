@@ -46,6 +46,8 @@ type Handler struct {
 	Learning *usecase.LearningUsecase
 	// Course ساختار دوره، ثبت‌نام و پیشرفت (بند ۳).
 	Course *usecase.CourseUsecase
+	// Resources کتابخانهٔ منابع آموزشی (بند ۹).
+	Resources *usecase.ResourceUsecase
 	// FrontendBase is the public frontend origin the Google login callback
 	// redirects into (normally FRONTEND_BASE_URL).
 	FrontendBase string

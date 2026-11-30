@@ -133,6 +133,8 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 	// صفحهٔ دوره احراز اختیاری دارد تا پیشرفت کاربرِ واردشده هم نشان داده شود.
 	api.GET("/courses", publicLimiter.Middleware("course-list"), h.ListCourses)
 	api.GET("/courses/:id", publicLimiter.Middleware("course-detail"), AuthOptional(tm, operations.Users), h.CourseDetail)
+	// بند ۹ — کتابخانهٔ منابع آموزشی — فهرست عمومی منابع منتخب یادگیری.
+	api.GET("/resources", publicLimiter.Middleware("resource-list"), h.ListResources)
 	blogLimiter := NewRateLimiter(90, time.Minute)
 	api.GET("/blog/posts", blogLimiter.Middleware("blog-list"), h.BlogList)
 	api.GET("/blog/posts/:slug", blogLimiter.Middleware("blog-detail"), h.BlogPostBySlug)

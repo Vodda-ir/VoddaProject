@@ -40,6 +40,14 @@ type BrowseTab = "browse" | "mine";
 
 const ALL_FILTER = "";
 
+/** شناسه‌های پایدار تب/پنل — برای اتصال aria-controls/aria-labelledby (بند ۱۲) */
+function tabIdOf(key: BrowseTab): string {
+  return `courses-tab-${key}`;
+}
+function panelIdOf(key: BrowseTab): string {
+  return `courses-panel-${key}`;
+}
+
 /** چیپ فیلتر — همان سبک چیپ‌های سریع TeacherServicesScreen. */
 function filterChipStyle(active: boolean): CSSProperties {
   return {
@@ -286,16 +294,30 @@ export function CoursesBrowseScreen({ config }: { config: UniversalAppConfig }) 
     <section className="vodda-screen" style={{ display: "grid", gap: spacing.lg }}>
       <SectionHeader title={L("دوره‌های آموزشی")} description={L("دروس منظّم قرآنی با چک‌لیست پیشرفت — درس‌به‌درس جلو بروید")} />
 
-      {/* تب‌ها — همان زبان بصری TeacherDispatchScreen */}
-      <div className="vodda-enter" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+      {/* تب‌ها — الگوی استاندارد tablist/tab با aria-selected و پیمایش فلش‌ها (بند ۱۲) */}
+      <div role="tablist" aria-label={L("بخش‌های دوره‌ها")} className="vodda-enter" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         {tabs.map(([key, label, icon]) => {
           const selected = tab === key;
           return (
             <button
               key={key}
               type="button"
+              id={tabIdOf(key)}
+              role="tab"
+              aria-selected={selected}
+              aria-controls={panelIdOf(key)}
+              tabIndex={selected ? 0 : -1}
               onClick={() => setTab(key)}
-              aria-pressed={selected}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                event.preventDefault();
+                /* جهت‌آگاه RTL: فلش راست به سمت تبِ راست‌تر (ایندکس کمتر)، فلش چپ به تبِ چپ‌تر */
+                const index = tabs.findIndex(([k]) => k === key);
+                const nextIndex = event.key === "ArrowLeft" ? Math.min(index + 1, tabs.length - 1) : Math.max(index - 1, 0);
+                const nextKey = tabs[nextIndex][0];
+                setTab(nextKey);
+                document.getElementById(tabIdOf(nextKey))?.focus();
+              }}
               style={{
                 minHeight: 46,
                 display: "inline-flex",
@@ -321,7 +343,7 @@ export function CoursesBrowseScreen({ config }: { config: UniversalAppConfig }) 
       </div>
 
       {tab === "browse" ? (
-        <>
+        <div role="tabpanel" id={panelIdOf("browse")} aria-labelledby={tabIdOf("browse")} style={{ display: "grid", gap: spacing.lg }}>
           {/* فیلتر دسته‌ها — از همان کاتالوگ رسمی خدمات */}
           <div style={{ display: "flex", gap: 6, flexWrap: "nowrap", overflowX: "auto", paddingBottom: 2 }}>
             <button type="button" aria-pressed={category === ALL_FILTER} onClick={() => setCategory(ALL_FILTER)} style={filterChipStyle(category === ALL_FILTER)}>
@@ -374,9 +396,9 @@ export function CoursesBrowseScreen({ config }: { config: UniversalAppConfig }) 
               ))}
             </div>
           ) : null}
-        </>
+        </div>
       ) : (
-        <>
+        <div role="tabpanel" id={panelIdOf("mine")} aria-labelledby={tabIdOf("mine")} style={{ display: "grid", gap: spacing.lg }}>
           {mineLoading ? <LoadingState label={L("در حال دریافت دوره‌های شما…")} /> : null}
           {!mineLoading && mineError ? (
             <ErrorState
@@ -404,7 +426,7 @@ export function CoursesBrowseScreen({ config }: { config: UniversalAppConfig }) 
               ))}
             </div>
           ) : null}
-        </>
+        </div>
       )}
     </section>
   );

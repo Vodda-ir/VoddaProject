@@ -22,6 +22,7 @@ export const fa = {
   learning_title: "پروفایل یادگیری",
   placement_title: "آزمون تعیین سطح",
   courses_title: "دوره‌ها",
+  resources_title: "کتابخانهٔ منابع",
   course_title: "جزئیات دوره",
   teacher_courses_title: "دوره‌های من",
   not_found_title: "صفحه پیدا نشد",
@@ -175,6 +176,7 @@ export const en: Partial<Record<TranslationKey, string>> = {
   sessions_mine: "My sessions",
   wallet_title: "Wallet",
   search_title: "Find a teacher",
+  resources_title: "Resource library",
   not_found_title: "Page not found",
 
   // ── Common ──

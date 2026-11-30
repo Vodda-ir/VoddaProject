@@ -721,6 +721,8 @@ export function UniversalVisualStyles() {
         from { transform: translateY(24px); opacity: .5; }
         to { transform: none; opacity: 1; }
       }
+      /* رفع باگ ساختاری: فهرست سلکتورهای بلوک قبلی با «{» ناقص باز شده بود و
+         کل قاعدهٔ reduced-motion را مرده کرده بود — اکنون یک فهرست واحد است. */
       @media (prefers-reduced-motion: reduce) {
         .vodda-button,
         .vodda-card,
@@ -737,7 +739,7 @@ export function UniversalVisualStyles() {
         .vodda-neon,
         .vodda-neon-gold,
         .vodda-card-tier1,
-        .vodda-presence-red {
+        .vodda-presence-red,
         .vodda-nav-cta-orb::before,
         .vodda-call-alert,
         .vodda-call-alert-bell,
@@ -745,6 +747,59 @@ export function UniversalVisualStyles() {
           animation: none !important;
           transition: none !important;
         }
+      }
+      /* ── دسترس‌پذیری (بند ۱۲) — فوکوس کیبورد، حرکت کمشده و پیوند پرش ── */
+      /* فوکوس کیبورد: فقط با پیمایش کیبورد (Tab) دیده می‌شود؛ کلیک ماوس بدون
+         outline می‌ماند تا ظاهر فعلی دست‌نخورده بماند. رنگ از لهجهٔ زیتونی تم. */
+      :focus-visible {
+        outline: 2px solid var(--v-olive600, #5e6e43);
+        outline-offset: 2px;
+      }
+      :focus:not(:focus-visible) {
+        outline: none;
+      }
+      /* حرکت کمشده — بازنشانی استاندارد و امن: انیمیشن/ترنزیشن/اسکرول نرم خاموش */
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+      /* پیوند پرش به محتوای اصلی — تا پیش از فوکوس کاملاً نامرئی (خارج از دید)،
+         با نخستین Tab بالای صفحه ظاهر می‌شود؛ بالاتر از هدر/نوار پایین/توست. */
+      .vodda-skip-link {
+        position: fixed;
+        top: calc(10px + env(safe-area-inset-top));
+        right: 50%;
+        z-index: 400;
+        padding: 12px 20px;
+        border-radius: 16px;
+        font-family: "IRANYekanXFaNum", system-ui, sans-serif;
+        font-size: 14px;
+        font-weight: 800;
+        line-height: 1.6;
+        color: #fffaf0;
+        background: linear-gradient(145deg, #3c472b, #5e6e43);
+        border: 1px solid rgba(231, 213, 168, 0.5);
+        box-shadow: 0 12px 28px rgba(42, 40, 32, 0.35);
+        text-decoration: none;
+        white-space: nowrap;
+        /* نامرئی تا فوکوس — نه display:none و نه visibility:hidden تا در
+           زنجیرهٔ فوکوس کیبورد باقی بماند */
+        opacity: 0;
+        pointer-events: none;
+        transform: translateX(50%) translateY(-12px);
+      }
+      .vodda-skip-link:focus-visible {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateX(50%) translateY(0);
+        outline: 2px solid rgba(231, 213, 168, 0.9);
+        outline-offset: 2px;
       }
     `}</style>
   );

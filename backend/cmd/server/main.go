@@ -57,6 +57,10 @@ func main() {
 	if err := seed.RunPlacement(db); err != nil {
 		log.Fatalf("placement seed: %v", err)
 	}
+	// بند ۹ — کتابخانهٔ منابع آموزشی باید در هر محیطی موجود باشد (idempotent).
+	if err := seed.RunResources(db); err != nil {
+		log.Fatalf("resources seed: %v", err)
+	}
 
 	userRepo := repository.NewUserRepository(db)
 	teacherRepo := repository.NewTeacherRepository(db)
@@ -116,6 +120,10 @@ func main() {
 	learningUsecase := usecase.NewLearningUsecase(learningRepo, sessionRepo)
 	courseUsecase := usecase.NewCourseUsecase(courseRepo, teacherRepo, userRepo).WithNotifier(notifRepo)
 
+	// بند ۹ — کتابخانهٔ منابع آموزشی.
+	resourceRepo := repository.NewResourceRepository(db)
+	resourceUsecase := usecase.NewResourceUsecase(resourceRepo)
+
 	h := &delivery.Handler{
 		Auth:         usecase.NewAuthUsecase(userRepo, otpRepo, sender, tm, cfg).WithObservers(notifRepo, settingsRepo),
 		User:         usecase.NewUserUsecase(userRepo, teacherRepo, onboardingRepo),
@@ -124,6 +132,7 @@ func main() {
 		Session:      sessionUsecase,
 		Learning:     learningUsecase,
 		Course:       courseUsecase,
+		Resources:    resourceUsecase,
 		Dispatch:     dispatchUsecase,
 		Ceremony:     ceremonyUsecase,
 		Wallet: usecase.NewWalletUsecaseWithFinancial(

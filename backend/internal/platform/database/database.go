@@ -118,5 +118,7 @@ func Migrate(db *gorm.DB) error {
 		&domain.Course{},
 		&domain.CourseLesson{},
 		&domain.CourseEnrollment{},
+		// بند ۹ — کتابخانهٔ منابع آموزشی.
+		&domain.Resource{},
 	)
 }

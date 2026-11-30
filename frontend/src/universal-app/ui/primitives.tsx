@@ -7,7 +7,7 @@ import type {
   ReactNode,
   RefObject,
 } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { resolveAssetUrl } from "../platform/asset";
 import { useAppearance } from "./appearance";
@@ -309,6 +309,7 @@ export function LoadingState({ label = "در حال بارگذاری…", style 
     <div
       role="status"
       aria-live="polite"
+      aria-busy="true"
       style={mergeStyle(
         {
           display: "grid",
@@ -409,6 +410,7 @@ function useOverlayBehavior(open: boolean, onClose: () => void, containerRef: Re
 export function Dialog({ open, title, children, onClose, closeLabel = "بستن" }: OverlayProps) {
   const { L } = useAppearance();
   const closeText = L(closeLabel);
+  const titleId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   useOverlayBehavior(open, onClose, containerRef);
   if (!open || typeof document === "undefined") return null;
@@ -437,7 +439,9 @@ export function Dialog({ open, title, children, onClose, closeLabel = "بستن"
         ref={containerRef}
         role="dialog"
         aria-modal="true"
+        /* نام دسترس‌پذیر: عنوان متنی با aria-label، عنوان گره‌ای با aria-labelledby */
         aria-label={typeof title === "string" ? title : undefined}
+        aria-labelledby={title && typeof title !== "string" ? titleId : undefined}
         tabIndex={-1}
         className="vodda-dialog"
         style={{
@@ -457,7 +461,7 @@ export function Dialog({ open, title, children, onClose, closeLabel = "بستن"
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-          {title ? <strong style={typography.title}>{title}</strong> : <span />}
+          {title ? <strong id={titleId} style={typography.title}>{title}</strong> : <span />}
           <Button variant="ghost" onClick={onClose} aria-label={closeText} style={{ width: 44, minHeight: 44, padding: 0 }}>
             ×
           </Button>
@@ -472,6 +476,7 @@ export function Dialog({ open, title, children, onClose, closeLabel = "بستن"
 export function Sheet({ open, title, children, onClose, closeLabel = "بستن" }: OverlayProps) {
   const { L } = useAppearance();
   const closeText = L(closeLabel);
+  const titleId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const dragStartY = useRef<number | null>(null);
   const [dragOffset, setDragOffset] = useState(0);
@@ -499,7 +504,9 @@ export function Sheet({ open, title, children, onClose, closeLabel = "بستن" 
         ref={containerRef}
         role="dialog"
         aria-modal="true"
+        /* نام دسترس‌پذیر: عنوان متنی با aria-label، عنوان گره‌ای با aria-labelledby */
         aria-label={typeof title === "string" ? title : undefined}
+        aria-labelledby={title && typeof title !== "string" ? titleId : undefined}
         tabIndex={-1}
         className="vodda-sheet"
         style={{
@@ -556,7 +563,7 @@ export function Sheet({ open, title, children, onClose, closeLabel = "بستن" 
           <span style={{ width: 42, height: 5, borderRadius: radii.pill, background: colors.sand200 }} />
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-          {title ? <strong style={typography.title}>{title}</strong> : <span />}
+          {title ? <strong id={titleId} style={typography.title}>{title}</strong> : <span />}
           <Button variant="ghost" onClick={onClose} aria-label={closeText} style={{ width: 44, minHeight: 44, padding: 0 }}>
             ×
           </Button>

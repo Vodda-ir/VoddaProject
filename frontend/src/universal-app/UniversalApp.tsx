@@ -33,6 +33,7 @@ import { LearningProfileScreen } from "./features/learning/LearningProfileScreen
 import { CoursesBrowseScreen } from "./features/courses/CoursesBrowseScreen";
 import { CourseDetailScreen } from "./features/courses/CourseDetailScreen";
 import { TeacherCoursesScreen } from "./features/courses/TeacherCoursesScreen";
+import { ResourcesBrowseScreen } from "./features/resources/ResourcesBrowseScreen";
 import { AdminDashboardScreen } from "./features/admin/AdminDashboardScreen";
 import { TeacherReviewsScreen } from "./features/teacher/TeacherReviewsScreen";
 import { TeacherServicesScreen } from "./features/teacher/TeacherServicesScreen";
@@ -55,6 +56,20 @@ export type UniversalAppProps = {
   config?: Partial<UniversalAppConfig>;
   platform?: PlatformRuntime;
 };
+
+/**
+ * پیوند پرش (بند ۱۲ — دسترس‌پذیری): نخستین عنصرِ فوکوس‌پذیر صفحه. با نخستین
+ * Tab ظاهر می‌شود و فوکوس را به ناحیهٔ محتوای اصلی (main#main-content) می‌برد
+ * تا کاربر کیبورد از هدر و نوار ناوبری عبور کند.
+ */
+function SkipToMainContent() {
+  const { L } = useAppearance();
+  return (
+    <a href="#main-content" className="vodda-skip-link">
+      {L("پرش به محتوای اصلی")}
+    </a>
+  );
+}
 
 const routeTitleKeys: Record<AppRouteName, string> = {
   home: "app_title",
@@ -84,6 +99,7 @@ const routeTitleKeys: Record<AppRouteName, string> = {
   placement: "placement_title",
   learning: "learning_title",
   courses: "courses_title",
+  resources: "resources_title",
   course: "course_title",
   "teacher-home": "nav_teacher_home",
   "teacher-requests": "session_accept",
@@ -222,6 +238,8 @@ function UniversalAppShellContent({
     <LearningProfileScreen config={config} />
   ) : route.name === "courses" ? (
     <CoursesBrowseScreen config={config} />
+  ) : route.name === "resources" ? (
+    <ResourcesBrowseScreen config={config} />
   ) : route.name === "course" ? (
     <CourseDetailScreen courseId={route.params.id ?? ""} config={config} />
   ) : route.name === "teacher-home" ? (
@@ -268,7 +286,8 @@ function UniversalAppShellContent({
 
   return (
     <SessionBootstrap routeName={route.name} config={config}>
-      <main data-universal-app="vodda" data-platform={runtime.kind} style={{ minHeight: "100dvh" }}>
+      {/* نشانهٔ محتوای اصلی — مقصد پیوند پرش (بند ۱۲) */}
+      <main id="main-content" data-universal-app="vodda" data-platform={runtime.kind} style={{ minHeight: "100dvh" }}>
         {shell}
       </main>
     </SessionBootstrap>
@@ -325,6 +344,7 @@ export function UniversalApp({ config: configOverrides, platform }: UniversalApp
         {/* مرز خطای اپ — هر خطای رندر داخل پوستهٔ اپ گرفته می‌شود؛ هرگز به مرز
          * خطای صفحهٔ وب (نوار و فوتر لندینگ) سرریز نمی‌کند. */}
         <AppErrorBoundary>
+          <SkipToMainContent />
           <UniversalAppContent config={config} runtime={runtime} />
         </AppErrorBoundary>
       </AppearanceProvider>

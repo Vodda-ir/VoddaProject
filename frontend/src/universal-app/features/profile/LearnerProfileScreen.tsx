@@ -194,6 +194,22 @@ export function LearnerProfileScreen({ config }: LearnerProfileScreenProps) {
         <Icon name="chevronL" size={20} style={{ color: colors.olive600 }} />
       </button>
 
+      {/* کتابخانهٔ منابع — منابع معتبر برای هر گام مسیر قرآنی (بند ۹) */}
+      <button
+        type="button"
+        onClick={() => navigateApp("/resources", config)}
+        className="vodda-tappable vodda-enter"
+        style={{ width: "100%", display: "flex", alignItems: "center", gap: 13, padding: 16, textAlign: "right", border: `1px solid ${colors.olive100}`, borderRadius: 24, color: colors.ink, background: colors.olive50, fontFamily: typography.fontFamily, cursor: "pointer" }}>
+        <span style={{ width: 46, height: 46, display: "grid", placeItems: "center", flex: "0 0 46px", borderRadius: 14, color: colors.onOlive, background: colors.olive600 }}>
+          <Icon name="book" size={22} />
+        </span>
+        <span style={{ minWidth: 0, flex: 1 }}>
+          <strong style={{ ...typography.body, display: "block", fontWeight: 800 }}>{L("کتابخانهٔ منابع")}</strong>
+          <span style={{ ...typography.caption, display: "block", marginTop: 3, color: colors.inkSecondary }}>{L("منابع معتبر برای هر گام مسیر قرآنی")}</span>
+        </span>
+        <Icon name="chevronL" size={20} style={{ color: colors.olive600 }} />
+      </button>
+
       {/* امتیاز اینستاقرآن — موجودی، دفتر رویدادها و میان‌بر چالش‌ها */}
       {points ? (
         <Card elevated className="vodda-enter vodda-enter-delay-1" style={{ padding: 16, borderRadius: 24, display: "grid", gap: 11 }}>

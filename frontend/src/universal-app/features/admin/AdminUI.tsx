@@ -222,12 +222,15 @@ export function AdminToggle({
   disabled,
   onLabel = "روشن",
   offLabel = "خاموش",
+  label,
   onToggle,
 }: {
   checked: boolean;
   disabled?: boolean;
   onLabel?: string;
   offLabel?: string;
+  /** نام دسترس‌پذیری کلید (بند ۱۲) — اگر داده نشود از برچسب وضعیت استفاده می‌شود */
+  label?: string;
   onToggle: () => void;
 }) {
   const L = useL();
@@ -237,6 +240,7 @@ export function AdminToggle({
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={L(label ?? (checked ? onLabel : offLabel))}
         disabled={disabled}
         onClick={onToggle}
         className="vodda-tappable"

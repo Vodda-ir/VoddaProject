@@ -31,6 +31,7 @@ export type AppRouteName =
   | "placement"
   | "learning"
   | "courses"
+  | "resources"
   | "teacher-courses"
   | "teacher-home"
   | "teacher-requests"
@@ -72,6 +73,7 @@ export const appRoutePaths = {
   placement: "/placement",
   learning: "/learning",
   courses: "/courses",
+  resources: "/resources",
   presence: "/presence",
   "teacher-home": "/t",
   "teacher-requests": "/t/requests",

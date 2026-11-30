@@ -214,9 +214,22 @@ function ModeTabs({ mode, onChange }: { mode: SearchMode; onChange: (next: Searc
           <button
             key={value}
             type="button"
+            id={`search-mode-${value}`}
             role="tab"
             aria-selected={active}
+            aria-controls={`search-panel-${value}`}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(value)}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+              event.preventDefault();
+              /* جهت‌آگاه RTL: فلش راست به سمت تبِ راست‌تر (ایندکس کمتر)، فلش چپ به تبِ چپ‌تر */
+              const index = tabs.findIndex(([k]) => k === value);
+              const nextIndex = event.key === "ArrowLeft" ? Math.min(index + 1, tabs.length - 1) : Math.max(index - 1, 0);
+              const nextKey = tabs[nextIndex][0];
+              onChange(nextKey);
+              document.getElementById(`search-mode-${nextKey}`)?.focus();
+            }}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -383,7 +396,7 @@ function TopicTeacherRow({
 function SearchSkeleton() {
   const { L } = useAppearance();
   return (
-    <div style={{ display: "grid", gap: 14 }} aria-label={L("در حال جستجو")}>
+    <div role="status" aria-busy="true" style={{ display: "grid", gap: 14 }} aria-label={L("در حال جستجو")}>
       {[0, 1, 2].map((index) => (
         <div
           key={index}
@@ -913,7 +926,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
       </div>
 
       {mode === "services" ? (
-        <div style={{ display: "grid", gap: 12 }}>
+        <div role="tabpanel" id="search-panel-services" aria-labelledby="search-mode-services" style={{ display: "grid", gap: 12 }}>
           <div style={{ position: "relative" }}>
             <Icon
               name="search"
@@ -1247,7 +1260,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
           ) : null}
         </div>
       ) : (
-        <>
+        <div role="tabpanel" id="search-panel-teachers" aria-labelledby="search-mode-teachers" style={{ display: "grid", gap: 14 }}>
       {catName ? (
         <div
           className="vodda-enter"
@@ -1326,6 +1339,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
             value={filters.query}
             onChange={(event) => setFilters((current) => ({ ...current, query: event.target.value }))}
             placeholder={L("نام استاد یا تخصص…")}
+            aria-label={L("جستجوی استاد یا تخصص")}
             style={{
               width: "100%",
               minHeight: 50,
@@ -1456,6 +1470,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
           <button
             key={field || "all"}
             type="button"
+            aria-pressed={filters.field === field}
             className="vodda-tappable"
             onClick={() => setFilters((current) => ({ ...current, field }))}
             style={chipStyle(filters.field === field)}
@@ -1473,6 +1488,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
           <button
             key={value}
             type="button"
+            aria-pressed={filters.sort === value}
             className="vodda-tappable"
             onClick={() => setFilters((current) => ({ ...current, sort: value }))}
             style={{ ...chipStyle(filters.sort === value), fontSize: 12.5, minHeight: 38, padding: "6px 11px" }}
@@ -1489,6 +1505,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
       >
         <button
           type="button"
+          aria-pressed={filters.availableOnly}
           className="vodda-tappable"
           onClick={() => setFilters((current) => ({ ...current, availableOnly: !current.availableOnly }))}
           style={{ ...chipStyle(filters.availableOnly), fontSize: 12.5, minHeight: 38, padding: "6px 11px" }}
@@ -1498,6 +1515,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
         </button>
         <button
           type="button"
+          aria-pressed={filters.instantOnly}
           className="vodda-tappable"
           aria-label={L("فقط اساتیدی که جلسهٔ فوری فعال کرده‌اند")}
           onClick={() => setFilters((current) => ({ ...current, instantOnly: !current.instantOnly }))}
@@ -1516,6 +1534,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
           <button
             key={value || "all-tiers"}
             type="button"
+            aria-pressed={filters.tier === value}
             className="vodda-tappable"
             onClick={() => setFilters((current) => ({ ...current, tier: value }))}
             style={{ ...chipStyle(filters.tier === value), fontSize: 12.5, minHeight: 38, padding: "6px 11px" }}
@@ -1539,6 +1558,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
           <button
             key={value}
             type="button"
+            aria-pressed={filters.sort === value}
             className="vodda-tappable"
             onClick={() => setFilters((current) => ({ ...current, sort: value }))}
             style={{ ...chipStyle(filters.sort === value), fontSize: 11.5, minHeight: 34, padding: "6px 11px" }}
@@ -1555,6 +1575,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
       >
         <button
           type="button"
+          aria-pressed={filters.availableOnly}
           className="vodda-tappable"
           onClick={() => setFilters((current) => ({ ...current, availableOnly: !current.availableOnly }))}
           style={{ ...chipStyle(filters.availableOnly), fontSize: 11.5, minHeight: 34, padding: "6px 11px" }}
@@ -1566,6 +1587,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
           <button
             key={value || "all-tiers"}
             type="button"
+            aria-pressed={filters.tier === value}
             className="vodda-tappable"
             onClick={() => setFilters((current) => ({ ...current, tier: value }))}
             style={{ ...chipStyle(filters.tier === value), fontSize: 11.5, minHeight: 34, padding: "6px 11px" }}
@@ -1775,6 +1797,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
                 value={cityQuery}
                 onChange={(event) => setCityQuery(event.target.value)}
                 placeholder={L("جستجوی شهر…")}
+                aria-label={L("جستجوی شهر")}
                 className="vodda-input"
                 style={{
                   width: "100%",
@@ -1799,6 +1822,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
                   <button
                     key={city}
                     type="button"
+                    aria-pressed={advancedDraft.city === city}
                     className="vodda-tappable"
                     onClick={() =>
                       setAdvancedDraft((current) => ({ ...current, city: current.city === city ? "" : city }))
@@ -1823,6 +1847,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
                 <button
                   key={value}
                   type="button"
+                  aria-pressed={advancedDraft.female === value}
                   className="vodda-tappable"
                   onClick={() => setAdvancedDraft((current) => ({ ...current, female: value as AdvancedDraft["female"] }))}
                   style={chipStyle(advancedDraft.female === value)}
@@ -1837,7 +1862,7 @@ export function LearnerSearchScreen({ config }: { config: UniversalAppConfig }) 
           <Button fullWidth variant="ghost" onClick={clearAdvancedFilters}>{L("پاک کردن فیلترها")}</Button>
         </div>
       </Sheet>
-        </>
+        </div>
       )}
     </section>
   );

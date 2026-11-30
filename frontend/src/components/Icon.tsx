@@ -4,6 +4,7 @@ import type { CSSProperties } from 'react';
 export type IconName =
   | 'home' | 'search' | 'calendar' | 'wallet' | 'user' | 'phone' | 'video' | 'camera'
   | 'book' | 'mic' | 'star' | 'heart' | 'chevronL' | 'chevronUp' | 'arrowL' | 'arrowDownLeft' | 'arrowUpRight' | 'play'
+  | 'link'
   | 'check' | 'checkCircle' | 'bell' | 'message' | 'pin' | 'clock' | 'info' | 'shield'
   | 'award' | 'users' | 'sparkle' | 'download' | 'quran' | 'headphones' | 'megaphone'
   | 'settings' | 'filter' | 'refresh' | 'plus' | 'logout' | 'edit' | 'grid' | 'list' | 'trending' | 'coins' | 'doc' | 'x' | 'trash' | 'gift'
@@ -39,6 +40,7 @@ export function Icon({
     video: <><rect {...p} x="3" y="6" width="12.5" height="12" rx="3" /><path {...p} d="m15.5 10 5-3v10l-5-3" /></>,
     camera: <><path {...p} d="M5 7.5h3l1.2-2h5.6l1.2 2h3c1.1 0 2 .9 2 2v8c0 1.1-.9 2-2 2H5c-1.1 0-2-.9-2-2v-8c0-1.1.9-2 2-2Z" /><circle {...p} cx="12" cy="13" r="3.5" /></>,
     book: <><path {...p} d="M12 6.5C12 6.5 10 4.5 4.5 4.5V18c5.5 0 7.5 2 7.5 2s2-2 7.5-2V4.5C14 4.5 12 6.5 12 6.5Z" /><path {...p} d="M12 6.5v13.5" /></>,
+    link: <><path {...p} d="M9 17H7A5 5 0 0 1 7 7h2" /><path {...p} d="M15 7h2a5 5 0 1 1 0 10h-2" /><path {...p} d="M8 12h8" /></>,
     mic: <><rect {...p} x="9" y="3" width="6" height="11" rx="3" /><path {...p} d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" /></>,
     star: fill
       ? <path d="M12 3.2l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.2 6.9 18.9l1-5.7-4.1-4 5.7-.8L12 3.2Z" fill="currentColor" stroke="none" />

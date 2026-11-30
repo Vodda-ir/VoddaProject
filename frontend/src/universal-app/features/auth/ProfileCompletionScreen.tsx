@@ -175,7 +175,7 @@ export function ProfileCompletionScreen({ config }: ProfileCompletionScreenProps
 
   if (loading) {
     return (
-      <main dir={dir} data-universal-app="vodda" style={{ minHeight: "100dvh", display: "grid", placeItems: "center", background: colors.sand50 }}>
+      <main dir={dir} id="main-content" data-universal-app="vodda" style={{ minHeight: "100dvh", display: "grid", placeItems: "center", background: colors.sand50 }}>
         <LoadingState label={L("در حال دریافت اطلاعات حساب…")} />
       </main>
     );
@@ -184,6 +184,7 @@ export function ProfileCompletionScreen({ config }: ProfileCompletionScreenProps
   return (
     <main
       dir={dir}
+      id="main-content"
       data-universal-app="vodda"
       data-platform={platform.kind}
       style={{ minHeight: "100dvh", background: colors.sand50, color: colors.ink, fontFamily: typography.fontFamily }}
