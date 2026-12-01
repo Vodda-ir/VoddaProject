@@ -1,14 +1,22 @@
 "use client";
 
 /*
- * بنر تبلیغاتی «ربات بله وُدّا» — دعوت کاربران و اساتید به ربات رسمی وُدّا در بله.
- * آناتومی هم‌اندازهٔ بنرهای تبلیغاتی خانه (گوشهٔ ۲۲ / قاب هنر ۱۳ / هالهٔ برند / دکمهٔ قرصی)،
- * اما با هویت رسمی بله (لوگوی رسمی اپ + قرمز/آبی برند) و دو حالت هوشمند:
- *   • متصل نیست → دعوت کامل با «اتصال با یک لمس» (deep link یک‌بارمصرف از سرور)
- *   • متصل است → حالت آرام «متصل» با دکمهٔ «ورود به ربات» — دعوت تکراری و مزاحم نمی‌شود
- * مسیر همیشه از سرور می‌آید (/bot/deep-link → ble.ir/<bot>?start=LNK-…؛ اگر رمز پیش از
- * باز شدن تمام شود، ربات پیام مهربان «لینک منقضی» با راهنمای اتصال می‌دهد) و در خطا
- * به آدرس ثابت ربات برمی‌گردیم.
+ * بنر تبلیغاتی «ربات وُدّا در بله» — دعوت کاربران و اساتید به ربات رسمی وُدّا در بله.
+ *
+ * هویت بصری، عیناً از آیکون رسمی پیام‌رسان بله گرفته شده است:
+ *   • لوگو: آیکون رسمی بله (حباب پیام با تیک سفید) — همان چیزی که کاربر در فهرست
+ *     اپ‌های گوشیِ خودش می‌بیند و بلافاصله می‌شناسد.
+ *   • تم رنگ: گرادیان رسمی لوگو — نعنایی (#6BC1A6) → فیروزه‌ای (#4A8A95) →
+ *     بنفشِ عمیق (#362569). هیچ رنگ قرمز یا آبیِ بی‌ربطی در کار نیست.
+ *   • متن‌ها: تماماً فارسی، بدون حتی یک واژهٔ بیگانه.
+ *
+ * دو حالت هوشمند:
+ *   • متصل نیست → دعوت کامل با «اتصال با یک لمس» (پیوند عمیق یک‌بارمصرف از سرور)
+ *   • متصل است → حالت آرام «متصل» با دکمهٔ «ورود به ربات» — دعوت تکراری مزاحم نمی‌شود
+ *
+ * مسیر همیشه از سرور می‌آید (پایانهٔ ربات → پیوند عمیق یک‌بارمصرف؛ اگر رمز پیش از
+ * باز شدن تمام شود، ربات پیام مهربان «لینک منقضی» با راهنمای اتصال می‌دهد) و در
+ * خطا به آدرس ثابت ربات برمی‌گردیم.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -19,8 +27,14 @@ import { usePlatform } from "../../platform/context";
 import { resolveAssetUrl } from "../../platform/asset";
 import { getBaleDeepLink, getBaleLinkStatus, openBaleLink } from "./api";
 
-/** نقطهٔ ورود همیشگی — فقط fallback؛ مسیر اصلی همیشه از سرور می‌آید. */
+/** نقطهٔ ورود همیشگی — فقط پشتیبان؛ مسیر اصلی همیشه از سرور می‌آید. */
 export const BLE_BOT_URL = "https://ble.ir/voddabot";
+
+/* ─── پالت رسمی آیکون بله (برداشت مستقیم از لوگوی رسمی) ─── */
+const BALE_MINT = "#6BC1A6";
+const BALE_TEAL = "#4A8A95";
+const BALE_PURPLE = "#362569";
+const BALE_PURPLE_DEEP = "#2E125C";
 
 /* ─── توکن‌های هم‌اندازگی با بنرهای تبلیغاتی خانه ─── */
 const CARD_RADIUS = 22;
@@ -82,26 +96,26 @@ export function BaleBotBanner({
       ? linked
         ? {
             desc: L(
-              "حساب شما متصل است؛ صندوق درخواست‌ها، یادآور جلسات و گزارش‌های شما به‌صورت کارت در بله می‌رسد.",
+              "حساب شما به بله متصل است؛ گزارش‌ها، درخواست‌ها و یادآورهای وُدّا به‌صورت کارت به چت شما ارسال می‌شود. برای دیدن پیام‌های تازه، وارد ربات شوید.",
             ),
-            aria: L("ربات وُدّا در بله — ورود به چت ربات"),
+            aria: L("ربات وُدّا در بله — ورود به گفت‌وگوی ربات"),
           }
         : {
             desc: L(
-              "صندوق درخواست‌ها، گزارش صبحگاهی، گزارش هفتگی درآمد و یادآور جلسات — همه به‌صورت کارت در چت بله شما. با یک لمس متصل شوید.",
+              "گزارش صبحگاهی، گزارش هفتگی درآمد، صندوق درخواست‌ها و یادآور جلسات — همهٔ خبرهای وُدّا به‌صورت کارت در چت بلهٔ شما می‌رسد. با یک لمس، حساب خود را متصل کنید.",
             ),
             aria: L("ربات وُدّا در بله — اتصال حساب با یک لمس"),
           }
       : linked
         ? {
             desc: L(
-              "حساب شما متصل است؛ گزارش جلسات، یادآور پیش از کلاس و کد ورود به‌صورت کارت به بله شما ارسال می‌شود.",
+              "حساب شما به بله متصل است؛ گزارش جلسات، یادآورها و کدهای ورود وُدّا به‌صورت کارت به چت شما ارسال می‌شود. برای دیدن پیام‌های تازه، وارد ربات شوید.",
             ),
-            aria: L("ربات وُدّا در بله — ورود به چت ربات"),
+            aria: L("ربات وُدّا در بله — ورود به گفت‌وگوی ربات"),
           }
         : {
             desc: L(
-              "گزارش جلسات، یادآور پیش از کلاس، کد ورود سریع و پیگیری درخواست‌ها — همه به‌صورت کارت در چت بله شما. همین حالا با یک لمس وصل شوید.",
+              "گزارش جلسات، یادآور پیش از کلاس، کد ورود سریع و پیگیری درخواست‌ها — همهٔ خبرهای وُدّا به‌صورت کارت در چت بلهٔ شما می‌رسد. با یک لمس وصل شوید.",
             ),
             aria: L("ربات وُدّا در بله — اتصال حساب با یک لمس"),
           };
@@ -124,15 +138,16 @@ export function BaleBotBanner({
         overflow: "hidden",
         cursor: "pointer",
         textAlign: "start",
-        border: "1px solid rgba(224,45,32,.24)",
-        background: "linear-gradient(150deg, #fff6f2 0%, #fdeceb 45%, #eef3fe 100%)",
-        boxShadow: "0 18px 40px rgba(190,40,30,.13), 0 0 22px rgba(0,87,255,.10)",
+        border: `1px solid rgba(54, 37, 105, .16)`,
+        background:
+          "linear-gradient(150deg, #f3fbf8 0%, #eef5f7 48%, #f3f0fa 100%)",
+        boxShadow: `0 18px 40px ${hexToRgba(BALE_PURPLE, .13)}, 0 0 22px ${hexToRgba(BALE_MINT, .18)}`,
         fontFamily: typography.fontFamily,
         isolation: "isolate",
         minWidth: 0,
       }}
     >
-      {/* هاله‌های برند بله — قرمز لوگوی «balé» در آغاز، آبی «btn» در پایان */}
+      {/* هاله‌های گرادیان رسمی بله — نعنایی در آغاز، بنفشِ عمیق در پایان */}
       <span
         aria-hidden="true"
         style={{
@@ -143,7 +158,7 @@ export function BaleBotBanner({
           height: 165,
           borderRadius: "50%",
           zIndex: 0,
-          background: "radial-gradient(circle, rgba(255,45,32,.16), transparent 70%)",
+          background: `radial-gradient(circle, ${hexToRgba(BALE_MINT, .28)}, transparent 70%)`,
         }}
       />
       <span
@@ -156,11 +171,11 @@ export function BaleBotBanner({
           height: 180,
           borderRadius: "50%",
           zIndex: 0,
-          background: "radial-gradient(circle, rgba(0,87,255,.13), transparent 70%)",
+          background: `radial-gradient(circle, ${hexToRgba(BALE_PURPLE_DEEP, .16)}, transparent 70%)`,
         }}
       />
 
-      {/* قاب لوگو — لوگوی رسمی اپ بله (balé by btn) با گوشهٔ گرد خودِ لوگو */}
+      {/* قاب لوگو — آیکون رسمی بله، با گوشهٔ گرد خودِ لوگو */}
       <span
         aria-hidden="true"
         style={{
@@ -169,18 +184,18 @@ export function BaleBotBanner({
           flex: `0 0 ${wide ? "30%" : "42%"}`,
           borderRadius: ART_RADIUS,
           overflow: "hidden",
-          border: "1px solid rgba(224,45,32,.20)",
-          boxShadow: "0 8px 18px rgba(190,40,30,.16)",
+          border: `1px solid ${hexToRgba(BALE_PURPLE, .12)}`,
+          boxShadow: `0 8px 18px ${hexToRgba(BALE_PURPLE_DEEP, .14)}`,
           background: "#ffffff",
           minHeight: 116,
           display: "grid",
           placeItems: "center",
-          padding: wide ? 14 : 10,
+          padding: wide ? 12 : 8,
         }}
       >
         <img
           src={resolveAssetUrl("/banners/bale-logo.png")}
-          alt={L("لوگوی رسمی پیام‌رسان بله")}
+          alt={L("آیکون رسمی پیام‌رسان بله")}
           loading="lazy"
           style={{ width: "100%", height: "100%", objectFit: "contain" }}
         />
@@ -220,9 +235,9 @@ export function BaleBotBanner({
               ...typography.caption,
               fontSize: wide ? 12.5 : 11,
               fontWeight: 800,
-              color: "#c52416",
-              background: "rgba(224,45,32,.10)",
-              border: "1px solid rgba(224,45,32,.30)",
+              color: BALE_PURPLE,
+              background: hexToRgba(BALE_PURPLE, .08),
+              border: `1px solid ${hexToRgba(BALE_PURPLE, .24)}`,
               whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
@@ -241,9 +256,9 @@ export function BaleBotBanner({
                 borderRadius: 999,
                 fontSize: 11,
                 fontWeight: 800,
-                color: "#3f7a33",
-                background: "rgba(76,140,64,.14)",
-                border: "1px solid rgba(76,140,64,.30)",
+                color: "#1F7A5C",
+                background: hexToRgba(BALE_MINT, .22),
+                border: "1px solid rgba(31, 122, 92, .30)",
                 whiteSpace: "nowrap",
               }}
             >
@@ -269,7 +284,7 @@ export function BaleBotBanner({
             ...typography.caption,
             fontSize: wide ? 12.5 : 11,
             lineHeight: 1.75,
-            color: "rgba(74,52,46,.85)",
+            color: "rgba(56, 47, 77, .85)",
             display: "-webkit-box",
             WebkitLineClamp: wide ? 3 : 2,
             WebkitBoxOrient: "vertical",
@@ -279,7 +294,7 @@ export function BaleBotBanner({
           {copy.desc}
         </span>
 
-        {/* دکمهٔ قرصی — قرمز برند بله؛ پس از اتصال سبزِ تأیید */}
+        {/* دکمهٔ قرصی — گرادیان رسمی بله: نعنایی → فیروزه‌ای → بنفشِ عمیق */}
         <span
           style={{
             display: "inline-flex",
@@ -294,15 +309,15 @@ export function BaleBotBanner({
             fontWeight: 900,
             lineHeight: 1,
             whiteSpace: "nowrap",
-            color: linked ? "#ffffff" : "#ffffff",
+            color: "#ffffff",
             background: busy
-              ? "linear-gradient(135deg, #ff5f52 0%, #e6271c 100%)"
+              ? "linear-gradient(120deg, #3E8F7C 0%, #3E7482 55%, #362569 100%)"
               : linked
-                ? "linear-gradient(135deg, #4c8c40 0%, #3f7a33 100%)"
-                : "linear-gradient(135deg, #ff3b2f 0%, #e6271c 55%, #cf1d13 100%)",
+                ? "linear-gradient(135deg, #2E9A77 0%, #1F7A5C 100%)"
+                : `linear-gradient(120deg, #3E9C81 0%, ${BALE_TEAL} 48%, ${BALE_PURPLE} 100%)`,
             boxShadow: linked
-              ? "0 6px 16px rgba(76,140,64,.38), inset 0 1px 0 rgba(255,255,255,.30)"
-              : "0 6px 16px rgba(224,45,32,.38), inset 0 1px 0 rgba(255,255,255,.30)",
+              ? "0 6px 16px rgba(31, 122, 92, .38), inset 0 1px 0 rgba(255, 255, 255, .30)"
+              : `0 6px 16px ${hexToRgba(BALE_PURPLE, .38)}, inset 0 1px 0 rgba(255, 255, 255, .30)`,
           }}
         >
           {busy
@@ -315,4 +330,13 @@ export function BaleBotBanner({
       </span>
     </button>
   );
+}
+
+/** تبدیل رنگ شش‌دهدهی به رنگ شفاف — برای هاله‌ها و سایه‌های هم‌خانوادهٔ لوگو. */
+function hexToRgba(hex: string, alpha: number): string {
+  const value = hex.replace("#", "");
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
