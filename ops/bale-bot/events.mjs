@@ -34,6 +34,10 @@ const KIND_META = {
   weekly_report: { icon: EMO.stats, title: "گزارش هفتگی" },
   link_welcome: { icon: EMO.link, title: "اتصال حساب" },
   notification: { icon: EMO.notif, title: "اعلان وُدّا" },
+  // نتیجهٔ رسیدگی اختلاف — کارت کامل با متن رأی و مبالغ
+  dispute: { icon: EMO.disputes, title: "اختلاف جلسه" },
+  // پیام‌های بخش‌محور مدیریت — کادر 🛡️ متمایز برای حساب ادمین
+  admin_notice: { icon: EMO.admin, title: "پیام مدیریت" },
 };
 
 // ---------- ساخت دکمه‌ها از data.b ----------

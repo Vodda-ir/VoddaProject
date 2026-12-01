@@ -37,6 +37,8 @@ const ROUTES = {
   help: (id) => F.cbHelp(id),
   about: (id) => F.cbAbout(id),
   mini: (id) => F.cbMini(id),
+  // پنل مدیریت (نقش ادمین) — شمارندهٔ قرمز هر بخش + ورود به جزئیات
+  admin: (id) => F.cbAdminPanel(id),
 };
 
 // ---------- کال‌بک‌های پیشوندی ----------
@@ -59,6 +61,7 @@ const PREFIX_ROUTES = [
   { p: "bcall:acc:", h: (id, v) => F.cbBaleCallRespond(id, v, true), ack: "در حال ثبت پذیرش…" },
   { p: "bcall:rej:", h: (id, v) => F.cbBaleCallRespond(id, v, false), ack: "در حال ثبت رد…" },
   { p: "bcall:wd:", h: (id, v) => F.cbBaleCallWithdraw(id, v), ack: "در حال پس گرفتن…" },
+  { p: "adm:", h: (id, v) => F.cbAdminSection(id, v), ack: "بازکردن بخش مدیریت…" },
   { p: "fb:", h: (id, v) => F.cbFeedback(id, v), ack: "فرم امتیاز…" },
   { p: "rate:", h: (id, v, rest) => F.cbRate(id, v, rest), ack: "ثبت امتیاز…" },
   { p: "ev:", h: (id, v) => cbEventAction(id, v), ack: "در حال انجام…" },
@@ -137,6 +140,7 @@ const ACK_TEXT = {
   settings: "تنظیمات…", support: "پشتیبانی…", help: "راهنما…", about: "دربارهٔ وُدّا…",
   mini: "مینی‌اپ…", unlink: "قطع اتصال…", sup_new: "تیکت جدید…", sup_list: "تیکت‌های شما…",
   link_type: "فرم شماره…", link_contact: "اشتراک مخاطب…", link_app: "راهنمای اتصال از اپ…",
+  admin: "پنل مدیریت…",
 };
 
 // ---------- کال‌بک ----------
@@ -173,6 +177,7 @@ const REPLY_LABELS = {
   "📥 درخواست‌های من": "t_inbox",
   "👨‍🏫 جلسات استاد": "t_sessions",
   "🚀 مینی‌اپ وُدّا": "mini",
+  "🛡️ پنل مدیریت": "admin",
 };
 
 // ---------- دستورها ----------
@@ -216,6 +221,8 @@ export async function handleCommand(m, text, lookupFn) {
       return F.cbWallet(chatId);
     case "/teachers":
       return F.cbTeachers(chatId);
+    case "/admin":
+      return F.cbAdminPanel(chatId);
     case "/courses":
       return F.cbCourses(chatId);
     default: {

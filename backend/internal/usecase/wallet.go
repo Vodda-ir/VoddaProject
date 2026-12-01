@@ -153,8 +153,8 @@ func (uc *WalletUsecase) RequestWithdrawal(ctx context.Context, userID uint, in 
 		_ = uc.wallet.UpdateWithdrawal(ctx, w)
 		return nil, err
 	}
-	NotifyAdmins(ctx, uc.notif, uc.users, "مدیریت: درخواست برداشت جدید",
-		"استاد «"+user.Name+"» درخواست برداشت "+fmt.Sprintf("%d", in.Amount)+" تومانی ثبت کرد.")
+	NotifyAdminsTyped(ctx, uc.notif, uc.users, "withdrawals", "مدیریت: درخواست برداشت جدید — بخش برداشت‌ها",
+		"بخش برداشت‌ها: استاد «"+user.Name+"» درخواست برداشت "+fmt.Sprintf("%d", in.Amount)+" تومانی ثبت کرد."+"\n💰 برای پرداخت یا رد، بخش «برداشت‌ها» پنل مدیریت را باز کنید.")
 	return w, nil
 }
 
@@ -186,9 +186,9 @@ func (uc *WalletUsecase) ProcessWithdrawal(ctx context.Context, id uint, paid bo
 			return nil, err
 		}
 		if paid {
-			uc.notify(ctx, w.UserID, "برداشت وجه انجام شد", "درخواست برداشت شما پرداخت شد.")
+			uc.notify(ctx, w.UserID, "برداشت وجه انجام شد", withdrawalPaidBody(w.Amount))
 		} else {
-			uc.notify(ctx, w.UserID, "برداشت وجه رد شد", "درخواست برداشت شما رد و مبلغ بازگردانده شد.")
+			uc.notify(ctx, w.UserID, "برداشت وجه رد شد", withdrawalRejectedBody(w.Amount))
 		}
 		return w, nil
 	}
@@ -198,7 +198,7 @@ func (uc *WalletUsecase) ProcessWithdrawal(ctx context.Context, id uint, paid bo
 		if err := uc.wallet.UpdateWithdrawal(ctx, w); err != nil {
 			return nil, err
 		}
-		uc.notify(ctx, w.UserID, "برداشت وجه انجام شد", "درخواست برداشت شما پرداخت شد.")
+		uc.notify(ctx, w.UserID, "برداشت وجه انجام شد", withdrawalPaidBody(w.Amount))
 		return w, nil
 	}
 
@@ -216,8 +216,18 @@ func (uc *WalletUsecase) ProcessWithdrawal(ctx context.Context, id uint, paid bo
 	}); err != nil {
 		return nil, err
 	}
-	uc.notify(ctx, w.UserID, "برداشت وجه رد شد", "درخواست برداشت شما رد و مبلغ بازگردانده شد.")
+	uc.notify(ctx, w.UserID, "برداشت وجه رد شد", withdrawalRejectedBody(w.Amount))
 	return w, nil
+}
+
+// withdrawalPaidBody — نتیجهٔ کامل پرداخت برداشت با مبلغ و مهلت بانکی.
+func withdrawalPaidBody(amount int64) string {
+	return "✅ درخواست برداشت شما به مبلغ " + fmt.Sprintf("%d", amount) + " تومان پرداخت شد." + "\n🧾 مبلغ از کیف پول شما کسر و برای واریز بانکی به حساب شما ارسال شد." + "\n💳 ثبت نهایی در دفتر تراکنش‌های کیف پول شما قابل مشاهده است."
+}
+
+// withdrawalRejectedBody — نتیجهٔ کامل رد برداشت با مبلغ بازگردانده‌شده.
+func withdrawalRejectedBody(amount int64) string {
+	return "🚫 درخواست برداشت شما به مبلغ " + fmt.Sprintf("%d", amount) + " تومان رد شد و همان مبلغ به‌طور کامل به کیف پول شما بازگشت داده شد." + "\n↩️ ردیف «بازگشت وجه برداشت» در تراکنش‌های کیف پول ثبت شده است." + "\n🆘 اگر دلیل رد را می‌خواهید، از بخش پشتیبانی وُدّا پیگیری کنید."
 }
 
 func (uc *WalletUsecase) notify(ctx context.Context, userID uint, title, body string) {

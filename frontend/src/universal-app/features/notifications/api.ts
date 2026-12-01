@@ -7,7 +7,32 @@ export type AppNotification = {
   body: string;
   read: boolean;
   createdAt: string;
+  /* برچسب بخش‌محور اعلان‌های ادمین (disputes/withdrawals/support/…) — عادی‌ها خالی */
+  type?: string;
 };
+
+/* اعلان‌های بخش‌محور مدیریت — با پیشوند «مدیریت:» یا فیلد type متمایز می‌شوند */
+export function isAdminNotification(title: string, type?: string): boolean {
+  return Boolean(type) || title.includes("مدیریت:");
+}
+
+/* برچسب فارسی بخش برای نشان اعلان ادمین */
+export function adminNotificationSectionLabel(type?: string): string {
+  switch (type) {
+    case "disputes": return "اختلاف جلسات";
+    case "withdrawals": return "برداشت‌ها";
+    case "finance": return "گزارش مالی";
+    case "support": return "پشتیبانی";
+    case "teachers": return "اساتید";
+    case "services": return "خدمات";
+    case "users": return "کاربران";
+    case "sessions": return "جلسات";
+    case "challenges": return "چالش‌ها";
+    case "blog": return "بلاگ";
+    case "reviews": return "نظرات";
+    default: return "مدیریت";
+  }
+}
 
 function parseNotification(value: unknown): AppNotification {
   const data = asRecord(value) ?? {};
@@ -17,6 +42,7 @@ function parseNotification(value: unknown): AppNotification {
     body: asString(data.body),
     read: data.read === true,
     createdAt: asString(data.created_at),
+    type: asString(data.type) || undefined,
   };
 }
 

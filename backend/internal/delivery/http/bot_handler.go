@@ -160,6 +160,18 @@ func (h *Handler) BotDigest(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
+// BotAdminSummary serves the per-section pending counters for the in-bot admin
+// panel (red badges). Chat must be linked to an active admin account; the raw
+// JSON shape matches the other bot-service endpoints (no app envelope).
+func (h *Handler) BotAdminSummary(c *gin.Context) {
+	result, err := h.Bot.AdminSummaryForChat(c.Request.Context(), domain.BotProviderBale, c.Param("chatID"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
 // ── فاز گزارش‌محور — لینک عمق، تنظیمات، مینی‌اپ، جلسهٔ فوری ───────────────
 
 type botLinkTokenRequest struct {
@@ -366,13 +378,16 @@ func (h *Handler) SessionBaleCallStatus(c *gin.Context) {
 
 // ── نقاط احرازشدهٔ اپ (کاربر با JWT) برای قابلیت‌های ربات ─────────────────
 
+// همهٔ نقاط احرازشدهٔ اپ با پاکت استاندارد ok() پاسخ می‌دهند — کلاینت اپ مقدار را
+// از response.data می‌خواند؛ پاسخ خام باعث می‌شد کارت اتصال بله در پروفایل
+// اساتید و کاربران همیشه «متصل نیست» نشان دهد.
 func (h *Handler) BotMyLink(c *gin.Context) {
 	result, err := h.Bot.MyLinkStatus(c.Request.Context(), userID(c))
 	if err != nil {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, result)
+	ok(c, result)
 }
 
 func (h *Handler) BotDeepLink(c *gin.Context) {
@@ -381,7 +396,7 @@ func (h *Handler) BotDeepLink(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
+	ok(c, gin.H{
 		"url":   "https://ble.ir/" + h.BotUsername + "?start=LNK-" + token,
 		"token": token,
 	})
@@ -402,7 +417,7 @@ func (h *Handler) BotVCLink(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
+	ok(c, gin.H{
 		"url":   "https://ble.ir/" + h.BotUsername + "?start=VC-" + result.Token,
 		"token": result.Token,
 	})
@@ -414,7 +429,7 @@ func (h *Handler) BotMiniLink(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, result)
+	ok(c, result)
 }
 
 // BotMiniAuth exchanges a botmini token for a short-lived access token used
@@ -437,5 +452,5 @@ func (h *Handler) BotMiniAuth(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"token": tkn, "name": h.Bot.UserName(user), "role": string(user.Role)})
+	ok(c, gin.H{"token": tkn, "name": h.Bot.UserName(user), "role": string(user.Role)})
 }

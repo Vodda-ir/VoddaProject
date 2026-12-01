@@ -102,7 +102,11 @@ export async function lookup(chatId) {
 export function mainReplyKeyboard(linked, role) {
   const rows = [];
   rows.push([{ text: "📖 خدمات وُدّا" }, { text: "🏠 خانه" }]);
-  if (linked && role === "teacher") {
+  if (linked && role === "admin") {
+    rows.push([{ text: "🛡️ پنل مدیریت" }, { text: "🔔 اعلان‌ها" }]);
+    rows.push([{ text: "🆘 پشتیبانی" }, { text: "⚙️ تنظیمات" }]);
+    rows.push([{ text: "🚀 مینی‌اپ وُدّا" }, { text: "ℹ️ دربارهٔ وُدّا" }]);
+  } else if (linked && role === "teacher") {
     rows.push([{ text: "📥 درخواست‌های من" }, { text: "👨‍🏫 جلسات استاد" }]);
     rows.push([{ text: "💳 کیف پول" }, { text: "🔔 اعلان‌ها" }]);
     rows.push([{ text: "🆘 پشتیبانی" }, { text: "⚙️ تنظیمات" }]);
@@ -450,7 +454,28 @@ export async function renderMe(chatId, lookupResp = null) {
   if (d?.wallet_balance != null) rows.push([`${EMO.wallet} موجودی کیف پول: ${faToman(d.wallet_balance)}`]);
   if (d?.unseen_requests) rows.push([`${EMO.inbox} درخواست‌های بی‌پاسخ: ${faDigits(d.unseen_requests)}`]);
   if (d?.unread_notifications) rows.push([`${EMO.notif} اعلان‌های نخوانده: ${faDigits(d.unread_notifications)}`]);
-  if (!d?.wallet_balance && !d?.unseen_requests && !d?.unread_notifications) {
+  // پنل مدیریت — موردهای در انتظار رسیدگی هر بخش، با نمایشگر قرمز
+  const ap = d?.admin_pending;
+  if (ap) {
+    rows.push("");
+    rows.push([`${EMO.admin} موردهای در انتظار رسیدگی پنل مدیریت:`]);
+    const admRows = [
+      [EMO.disputes, "اختلاف جلسات", ap.open_disputes],
+      [EMO.withdrawals, "برداشت‌ها", ap.pending_withdrawals],
+      [EMO.teachers, "اساتید در انتظار", ap.pending_teachers],
+      [EMO.services, "خدمات در انتظار", ap.pending_services],
+      [EMO.support, "تیکت‌های پشتیبانی", ap.staff_unread],
+      [EMO.contact, "پیام‌های تماس جدید", ap.new_support],
+    ];
+    for (const [icon, label, value] of admRows) {
+      const n = Math.max(0, Number(value) || 0);
+      if (n > 0) rows.push([`${icon} ${label}: 🔴 ${faDigits(n)}`]);
+    }
+    if (Number(ap.open_tickets) > 0) rows.push([`${EMO.chat} تیکت‌های بدون پاسخ: 🔴 ${faDigits(ap.open_tickets)}`]);
+    const admTotal = Math.max(0, Number(ap.total) || 0);
+    rows.push([admTotal > 0 ? `${EMO.warn} با دکمهٔ «🛡️ پنل مدیریت» جزئیات هر بخش را ببینید.` : `${EMO.ok} همهٔ بخش‌های مدیریت مرتب است.`]);
+  }
+  if (!d?.wallet_balance && !d?.unseen_requests && !d?.unread_notifications && !d?.admin_pending) {
     rows.push([`${EMO.ok} همه‌چیز مرتب است؛ مورد فوری‌ای نیست.`]);
   }
   const upcoming = Array.isArray(d?.upcoming) ? d.upcoming : [];
@@ -469,12 +494,14 @@ export async function renderMe(chatId, lookupResp = null) {
   rows.push([`${EMO.stats} گزارش همهٔ رویدادها (تأیید، پرداخت، تسویه، یادآور) به‌صورت کارت به همین چت ارسال می‌شود.`]);
   const text = card("حساب من", rows, "👇 بخش موردنظر را انتخاب کنید", { icon: EMO.account });
   const items = [];
-  if (role === "teacher") {
+  if (role === "admin") {
+    items.push(btnData(`${EMO.admin} پنل مدیریت`, "admin"), btnData(`${EMO.notif} اعلان‌ها`, "notifs"));
+  } else if (role === "teacher") {
     items.push(btnData(`${EMO.inbox} درخواست‌ها`, "t_inbox"), btnData(`${EMO.wallet} کیف پول`, "wallet"));
   } else {
     items.push(btnData(`${EMO.sessions} جلسات من`, "sessions"), btnData(`${EMO.wallet} کیف پول`, "wallet"));
   }
-  items.push(btnData(`${EMO.notif} اعلان‌ها`, "notifs"), btnData(`${EMO.settings} تنظیمات`, "settings"));
+  items.push(btnData(`${EMO.settings} تنظیمات`, "settings"));
   return sendMessage(chatId, text, { reply_markup: subKbd(items) });
 }
 
@@ -1843,4 +1870,211 @@ export async function cbAbout(chatId) {
       "درباره",
     ),
   });
+}
+
+// ============================================================
+// پنل مدیریت (نقش ادمین) — نمایشگر قرمز هر بخش + ورود به جزئیات
+// ------------------------------------------------------------
+// هر بخش پنل مدیریت یک شمارندهٔ در انتظار دارد؛ ادمین با یک نگاه
+// می‌فهمد پیام برای کدام بخش است و با کلیک، فهرست همان بخش را
+// همین‌جا در چت می‌بیند.
+// ============================================================
+
+const ADMIN_SECTIONS = [
+  { key: "disputes", emoji: EMO.disputes, label: "اختلاف جلسات", field: "open_disputes", ack: "اختلاف‌ها…" },
+  { key: "withdrawals", emoji: EMO.withdrawals, label: "برداشت‌ها", field: "pending_withdrawals", ack: "برداشت‌ها…" },
+  { key: "teachers", emoji: EMO.teachers, label: "اساتید در انتظار", field: "pending_teachers", ack: "اساتید…" },
+  { key: "services", emoji: EMO.services, label: "خدمات در انتظار", field: "pending_services", ack: "خدمات…" },
+  { key: "tickets", emoji: EMO.support, label: "تیکت‌های پشتیبانی", field: "staff_unread", ack: "تیکت‌ها…" },
+  { key: "contact", emoji: EMO.contact, label: "پیام‌های تماس جدید", field: "new_support", ack: "پیام‌های تماس…" },
+];
+
+const ADM_QUERY = {
+  disputes: "/admin/disputes?limit=8",
+  withdrawals: "/admin/withdrawals?status=pending&limit=8",
+  teachers: "/admin/teachers?status=pending&limit=8",
+  services: "/admin/services",
+  tickets: "/support-staff/tickets?limit=8",
+  contact: "/admin/support/messages?limit=8",
+};
+
+const DISPUTE_REASONS = {
+  teacher_absent: "غیبت استاد",
+  learner_absent: "غیبت قرآن‌آموز",
+  quality_issue: "کیفیت آموزش",
+  refund_request: "درخواست بازگشت وجه",
+  other: "سایر",
+};
+
+const TICKET_STATUS = {
+  open: "🟡 باز",
+  pending: "🟡 در انتظار پاسخ شما",
+  answered: "🟢 پاسخ داده‌شده",
+  closed: "⚫ بسته",
+};
+
+// کارت هاب پنل مدیریت — شمارندهٔ قرمز هر بخش
+export async function cbAdminPanel(chatId) {
+  const lk = await lookup(chatId);
+  if (!lk?.linked) {
+    await sendMessage(chatId, TXT.notLinked(lk?.name));
+    return sendLinkMenu(chatId);
+  }
+  if (lk.role !== "admin") {
+    const text = card(
+      "پنل مدیریت",
+      [
+        [`${EMO.admin} این بخش فقط برای حساب مدیریت وُدّا فعال است.`],
+        [`${EMO.note} اگر حساب ادمین دارید، همان حساب را به ربات متصل کنید.`],
+      ],
+      "",
+      { icon: EMO.admin },
+    );
+    return sendMessage(chatId, text, { reply_markup: subKbd([]) });
+  }
+  let s = null;
+  try {
+    s = await api(`/bot/admin-summary/${chatId}`, { secret: CTX.cfg.botSecret });
+  } catch (e) {
+    logErr(`[adm] ${e.message}`);
+    return sendMessage(chatId, TXT.retry);
+  }
+  const rows = [
+    [`${EMO.admin} گزارش زندهٔ موردهای در انتظار رسیدگی شما`],
+    "",
+  ];
+  let total = 0;
+  for (const sec of ADMIN_SECTIONS) {
+    const count = Math.max(0, Number(s?.[sec.field]) || 0);
+    total += count;
+    rows.push([count > 0
+      ? `${sec.emoji} ${sec.label}: 🔴 ${faDigits(count)} در انتظار`
+      : `${sec.emoji} ${sec.label}: 🟢 بدون مورد`]);
+  }
+  rows.push("");
+  rows.push([total > 0
+    ? `${EMO.warn} جمع کل: 🔴 ${faDigits(total)} مورد نیاز به رسیدگی`
+    : `${EMO.ok} همهٔ بخش‌ها مرتب است؛ مورد در انتظاری نیست.`]);
+  rows.push([`${EMO.note} با لمس هر بخش، فهرست همان بخش همین‌جا باز می‌شود.`]);
+
+  const items = ADMIN_SECTIONS.map((sec) => {
+    const count = Math.max(0, Number(s?.[sec.field]) || 0);
+    const badge = count > 0 ? ` 🔴${faDigits(count)}` : "";
+    return btnData(`${sec.emoji} ${sec.label}${badge}`, `adm:${sec.key}`);
+  });
+  const appLink = btnUrl(`${EMO.app} بازکردن پنل در اپ`, `${CTX.cfg.appUrl}/a`);
+  const text = card("پنل مدیریت وُدّا", rows, "👇 بخش موردنظر را انتخاب کنید", { icon: EMO.admin });
+  return sendMessage(chatId, text, { reply_markup: subKbd([...items, appLink], "پنل مدیریت") });
+}
+
+// فهرست جزئیات یک بخش — همان «ورود به بخش و جزئیات»
+export async function cbAdminSection(chatId, key) {
+  const lk = await lookup(chatId);
+  if (!lk?.linked || lk.role !== "admin") return cbAdminPanel(chatId);
+  const sec = ADMIN_SECTIONS.find((x) => x.key === key);
+  if (!sec) return cbAdminPanel(chatId);
+
+  let token;
+  try {
+    token = await userToken(chatId);
+  } catch (e) {
+    logErr(`[adm-token] ${e.message}`);
+    return sendMessage(chatId, TXT.retry);
+  }
+  let resp;
+  try {
+    resp = await api(ADM_QUERY[sec.key] || "/admin/summary", { token });
+  } catch (e) {
+    logErr(`[adm:${sec.key}] ${e.message}`);
+    return sendMessage(chatId, TXT.retry);
+  }
+  const list = itemsOf(resp).slice(0, 8);
+
+  const rows = [];
+  const items = [];
+  let count = 0;
+
+  if (sec.key === "disputes") {
+    const open = list.filter((d) => d?.status === "open" || d?.status === "in_review");
+    count = open.length;
+    if (!open.length) rows.push([`${EMO.ok} اختلاف در انتظار رسیدگی ندارید.`]);
+    open.forEach((d) => {
+      rows.push([`#${faDigits(d.id)} «${String(d.session_title || "جلسه").slice(0, 40)}»`]);
+      rows.push([`   ${EMO.disputes} دلیل: ${DISPUTE_REASONS[d.reason] || d.reason} · ${d.opened_by_role === "teacher" ? "استاد" : "قرآن‌آموز"}`]);
+      if (d.opened_by_name) rows.push([`   ${EMO.learner} ثبت‌کننده: ${String(d.opened_by_name).slice(0, 30)}`]);
+      rows.push([`   ${EMO.note} ${String(d.description || "").slice(0, 90)}${String(d.description || "").length > 90 ? "…" : ""}`]);
+      rows.push([`   ${EMO.time} ${faDate(d.created_at)} · ${d.status === "in_review" ? "در حال بررسی" : "در انتظار بررسی"}`]);
+      rows.push("");
+    });
+    if (open.length) rows.push([`${EMO.note} رسیدگی و تعیین مبالغ در بخش «اختلاف جلسات» اپ مدیریت انجام می‌شود.`]);
+  } else if (sec.key === "withdrawals") {
+    count = list.length;
+    if (!list.length) rows.push([`${EMO.ok} درخواست برداشت در انتظار پرداخت نیست.`]);
+    list.forEach((wd) => {
+      rows.push([`#${faDigits(wd.id)} ${EMO.money} ${faToman(wd.amount)}`]);
+      if (wd.user?.name) rows.push([`   ${EMO.teacher} استاد: ${String(wd.user.name).slice(0, 30)}`]);
+      if (wd.sheba || wd.card) rows.push([`   ${EMO.receipt} مقصد: ${String(wd.sheba || wd.card).slice(-12)}`]);
+      rows.push([`   ${EMO.time} ${faDate(wd.created_at)}`]);
+      rows.push("");
+    });
+    if (list.length) rows.push([`${EMO.note} ثبت پرداخت یا رد، از بخش «برداشت‌ها» اپ مدیریت.`]);
+  } else if (sec.key === "teachers") {
+    count = list.length;
+    if (!list.length) rows.push([`${EMO.ok} پروفایل استادی در انتظار بررسی نیست.`]);
+    list.forEach((t) => {
+      rows.push([`${EMO.teachers} ${teacherName(t).slice(0, 34)}`]);
+      if (t.field) rows.push([`   ${EMO.services} رشته: ${String(t.field).slice(0, 30)}`]);
+      if (t.city) rows.push([`   ${EMO.city} شهر: ${String(t.city).slice(0, 24)}`]);
+      rows.push([`   ${EMO.time} ${faDate(t.created_at)}`]);
+      rows.push("");
+    });
+    if (list.length) rows.push([`${EMO.note} تأیید یا رد پروفایل، از بخش «اساتید» اپ مدیریت.`]);
+  } else if (sec.key === "services") {
+    count = list.length;
+    if (!list.length) rows.push([`${EMO.ok} خدمتی در انتظار تأیید نیست.`]);
+    list.forEach((sv) => {
+      rows.push([`${EMO.services} «${String(sv.title || "خدمت").slice(0, 40)}»`]);
+      if (sv.price) rows.push([`   ${EMO.money} ${faToman(sv.price)}`]);
+      rows.push([`   ${EMO.time} ${faDate(sv.created_at)}`]);
+      rows.push("");
+    });
+    if (list.length) rows.push([`${EMO.note} تأیید یا رد خدمت، از بخش «خدمات» اپ مدیریت.`]);
+  } else if (sec.key === "tickets") {
+    const alive = list.filter((tk) => tk?.status !== "closed");
+    count = alive.filter((tk) => tk?.status === "open" || tk?.status === "pending").length;
+    if (!alive.length) rows.push([`${EMO.ok} تیکت زندهٔ پشتیبانی ندارید.`]);
+    alive.forEach((tk) => {
+      const unread = Math.max(0, Number(tk.unread_staff) || 0);
+      rows.push([`#${faDigits(tk.id)} ${unread > 0 ? "🟠" : "📄"} «${String(tk.subject || "تیکت").slice(0, 40)}»`]);
+      rows.push([`   ${TICKET_STATUS[tk.status] || tk.status}${unread > 0 ? ` · 🔴 ${faDigits(unread)} پیام تازه` : ""}`]);
+      rows.push([`   ${EMO.time} آخرین پیام: ${faDate(tk.last_message_at || tk.updated_at)}`]);
+      rows.push("");
+    });
+    if (alive.length) rows.push([`${EMO.note} پاسخ‌گویی از بخش «پشتیبانی» اپ مدیریت.`]);
+  } else if (sec.key === "contact") {
+    const fresh = list.filter((m) => m?.status === "new");
+    count = fresh.length;
+    if (!fresh.length) rows.push([`${EMO.ok} پیام تماس جدیدی ندارید.`]);
+    fresh.forEach((m) => {
+      rows.push([`#${faDigits(m.id)} ${EMO.learner} ${String(m.name || "—").slice(0, 30)}`]);
+      rows.push([`   ${EMO.phone} ${String(m.contact || "—").slice(0, 30)}`]);
+      rows.push([`   ${EMO.note} ${String(m.message || "").slice(0, 90)}${String(m.message || "").length > 90 ? "…" : ""}`]);
+      rows.push([`   ${EMO.time} ${faDate(m.created_at)}`]);
+      rows.push("");
+    });
+    if (fresh.length) rows.push([`${EMO.note} رسیدگی پیام‌های تماس، از بخش پشتیبانی اپ مدیریت.`]);
+  } else {
+    rows.push([`${EMO.warn} این بخش از داخل چت پشتیبانی نمی‌شود.`]);
+  }
+
+  const header = count > 0
+    ? `${sec.emoji} ${sec.label} — 🔴 ${faDigits(count)} در انتظار رسیدگی`
+    : `${sec.emoji} ${sec.label} — 🟢 مرتب است`;
+  const kb = [
+    btnData(`${EMO.refresh} تازه‌سازی`, `adm:${sec.key}`),
+    btnData(`${EMO.admin} همهٔ بخش‌ها`, "admin"),
+    btnUrl(`${EMO.app} بازکردن در اپ`, `${CTX.cfg.appUrl}/a`),
+  ];
+  const text = card(header, rows.length ? rows : [[`${EMO.warn} موردی یافت نشد.`]], "", { icon: sec.emoji });
+  return sendMessage(chatId, text, { reply_markup: subKbd(kb, "پنل مدیریت") });
 }

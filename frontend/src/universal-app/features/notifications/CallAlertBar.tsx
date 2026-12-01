@@ -257,7 +257,7 @@ export function CallAlertBar({ config }: { config: UniversalAppConfig }) {
     <div className="vodda-call-alert" role="alert">
       <button
         type="button"
-        className="vodda-call-alert-card"
+        className={`vodda-call-alert-card${alert.kind === "admin" ? " vodda-call-alert-card--admin" : ""}`}
         onClick={open}
         aria-label={`${label}: ${L(alert.name)} — ${L("مشاهده")}`}
       >
@@ -271,13 +271,17 @@ export function CallAlertBar({ config }: { config: UniversalAppConfig }) {
             placeItems: "center",
             flex: "0 0 44px",
             borderRadius: "50%",
-            background: "linear-gradient(145deg, #d8b869, #b8923c)",
+            background: alert.kind === "admin"
+              ? "linear-gradient(145deg, #7b5ea7, #4c3a6e)"
+              : "linear-gradient(145deg, #d8b869, #b8923c)",
             color: "#ffffff",
-            boxShadow: "0 4px 10px rgba(139,104,31,.35)",
+            boxShadow: alert.kind === "admin"
+              ? "0 4px 10px rgba(66,50,104,.4)"
+              : "0 4px 10px rgba(139,104,31,.35)",
           }}
         >
-          <span className="vodda-call-alert-bell" style={{ display: "grid", placeItems: "center" }}>
-            <Icon name="bell" size={21} stroke={2} />
+          <span className="vodda-call-alert-bell" style={{ display: "grid", placeItems: "center", fontSize: 20 }}>
+            {alert.kind === "admin" ? "🛡️" : <Icon name="bell" size={21} stroke={2} />}
           </span>
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>

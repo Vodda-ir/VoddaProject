@@ -329,8 +329,8 @@ type Session struct {
 	BaleCallProposedAt *time.Time `json:"bale_call_proposed_at,omitempty"`
 	BaleCallAnsweredAt *time.Time `json:"bale_call_answered_at,omitempty"`
 	Rated              bool       `gorm:"default:false" json:"rated"`
-	CreatedAt            time.Time  `json:"created_at"`
-	UpdatedAt            time.Time  `json:"updated_at"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
 
 	Learner *User    `gorm:"foreignKey:LearnerID" json:"learner,omitempty"`
 	Teacher *Teacher `gorm:"foreignKey:TeacherID" json:"teacher,omitempty"`
@@ -461,10 +461,14 @@ const (
 
 // Notification is an in-app notification.
 type Notification struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	UserID    uint      `gorm:"index" json:"user_id"`
-	Title     string    `gorm:"size:160" json:"title"`
-	Body      string    `gorm:"size:500" json:"body"`
+	ID     uint   `gorm:"primaryKey" json:"id"`
+	UserID uint   `gorm:"index" json:"user_id"`
+	Title  string `gorm:"size:160" json:"title"`
+	Body   string `gorm:"size:500" json:"body"`
+	// Type دستهٔ بخش‌محور اعلان برای ادمین است (disputes/withdrawals/support/
+	// teachers/services/finance/...) تا پنل مدیریت برای هر بخش کادر و شمارندهٔ
+	// رنگی مخصوص خودش را بسازد. برای اعلان‌های عادی خالی است.
+	Type      string    `gorm:"size:32;default:'';index" json:"type"`
 	Read      bool      `gorm:"default:false;index" json:"read"`
 	CreatedAt time.Time `gorm:"index" json:"created_at"`
 }

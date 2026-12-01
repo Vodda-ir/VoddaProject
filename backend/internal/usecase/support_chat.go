@@ -363,8 +363,14 @@ func (uc *SupportChatUsecase) SendStaffMessage(ctx context.Context, staffID uint
 		return nil, err
 	}
 
+	// متن کامل پاسخ کارشناس در اعلان می‌آید — کاربر نباید برای فهمیدن جواب
+	// به اپ برگردد؛ اعلان حاوی خودِ پاسخ است.
+	reply := strings.TrimSpace(message.Body)
+	if len([]rune(reply)) > 300 {
+		reply = string([]rune(reply)[:300]) + "…"
+	}
 	uc.notifyUser(ctx, ticket, "پاسخ پشتیبانی وُدّا",
-		"پشتیبانی به تیکت «"+ticket.Subject+"» پاسخ داد؛ برای دیدن پاسخ وارد گفتگو شوید.")
+		clampRunes("💬 پاسخ کارشناس به تیکت «"+ticket.Subject+"»:"+"\n«"+reply+"»"+"\n\n📩 برای ادامهٔ گفتگو و پیوست، وارد همان تیکت در بخش پشتیبانی شوید.", 500))
 	return message, nil
 }
 
@@ -424,7 +430,7 @@ func (uc *SupportChatUsecase) SetTicketStatus(ctx context.Context, status domain
 	}
 	if status == domain.TicketClosed {
 		uc.notifyUser(ctx, ticket, "بستن تیکت پشتیبانی",
-			"تیکت «"+ticket.Subject+"» بسته شد. اگر مسئلهٔ دیگری دارید تیکت جدیدی باز کنید.")
+			"🔒 تیکت «"+ticket.Subject+"» توسط کارشناس پشتیبانی بسته شد."+"\n🧾 تاریخچهٔ کامل گفتگو در همان تیکت محفوظ است."+"\n اگر مسئلهٔ دیگری دارید، تیکت جدیدی در بخش پشتیبانی باز کنید.")
 	}
 	return ticket, nil
 }

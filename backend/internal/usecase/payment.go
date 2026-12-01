@@ -532,8 +532,15 @@ func (uc *PaymentUsecase) HandleCallback(ctx context.Context, form payment.Callb
 	}
 	log.Printf("[payment] settled order=%d user=%d amount=%d toman refnum=%s trace=%s",
 		settled.ID, settled.UserID, settled.Amount, settled.RefNum, settled.TraceNo)
-	NotifyAdmins(ctx, uc.notifs, uc.users, "مدیریت: تراکنش موفق",
-		"شارژ کیف پول به مبلغ "+fmt.Sprintf("%d", settled.Amount)+" تومان با موفقیت انجام شد.")
+	adminBody := "شارژ کیف پول به مبلغ " + fmt.Sprintf("%d", settled.Amount) + " تومان با موفقیت انجام شد."
+	if u, uerr := uc.users.ByID(ctx, settled.UserID); uerr == nil && u != nil {
+		name := strings.TrimSpace(u.Name)
+		if name == "" {
+			name = "کاربر #" + fmt.Sprintf("%d", u.ID)
+		}
+		adminBody = "شارژ کیف پول توسط کاربر «" + name + "» به مبلغ " + fmt.Sprintf("%d", settled.Amount) + " تومان با موفقیت انجام شد."
+	}
+	NotifyAdminsTyped(ctx, uc.notifs, uc.users, "finance", "مدیریت: تراکنش موفق — گزارش مالی", adminBody+"\n🧾 کد پیگیری: "+settled.RefNum+"\n📊 جزئیات در بخش «گزارش مالی» پنل مدیریت.")
 	// کارت موفقیت شارژ کیف پول در بله (فاز گزارش‌محور)
 	if uc.bot != nil {
 		uc.bot.NotifyCard(ctx, settled.UserID, domain.BotKindPayment, &domain.BotCardData{

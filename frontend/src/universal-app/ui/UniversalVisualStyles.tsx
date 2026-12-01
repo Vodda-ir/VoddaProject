@@ -803,6 +803,20 @@ export function UniversalVisualStyles() {
         box-shadow: 0 18px 40px rgba(42, 40, 32, 0.34), 0 0 0 1px rgba(42, 40, 32, 0.05), 0 4px 12px rgba(139, 104, 31, 0.18);
         animation: vodda-call-alert-in 460ms cubic-bezier(.18,.89,.28,1.14) both;
       }
+      /* اعلان‌های حساب مدیریت — بنفش‌طلاییِ متمایز تا ادمین در سه حساب مختلف
+         (کاربر/استاد/مدیر) نوار مدیریت را در یک نگاه تشخیص دهد */
+      .vodda-call-alert-card--admin {
+        background: linear-gradient(140deg, #3b2a55 0%, #55406f 58%, #5f4a7c 100%);
+        border: 1px solid rgba(212, 175, 96, 0.65);
+        box-shadow: 0 18px 40px rgba(38, 28, 58, 0.4), 0 0 0 1px rgba(38, 28, 58, 0.06), 0 4px 12px rgba(139, 104, 31, 0.22);
+      }
+      .vodda-call-alert-card--admin .vodda-call-alert-halo {
+        animation-name: vodda-call-halo-admin;
+      }
+      @keyframes vodda-call-halo-admin {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(186, 160, 235, 0.5); }
+        55% { box-shadow: 0 0 0 9px rgba(186, 160, 235, 0); }
+      }
       .vodda-call-alert-card:focus-visible {
         outline: 2px solid #e7d5a8;
         outline-offset: 2px;

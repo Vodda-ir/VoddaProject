@@ -25,6 +25,14 @@ type DisputeUsecase struct {
 	financial domain.FinancialRepository
 	notif     domain.NotificationRepository
 	cfg       *NoShowConfig
+	bot       *BotUsecase
+}
+
+// WithBot attaches the bot fanout so dispute decisions reach both parties as
+// rich, complete Bale cards (full resolution text + money lines).
+func (uc *DisputeUsecase) WithBot(bot *BotUsecase) *DisputeUsecase {
+	uc.bot = bot
+	return uc
 }
 
 // NoShowConfig carries the platform-funded compensation percentage used by the
@@ -199,12 +207,92 @@ func (uc *DisputeUsecase) Resolve(ctx context.Context, adminID, disputeID uint, 
 		return nil, err
 	}
 
+	uc.announceResolution(ctx, dispute, s, in)
+	return dispute, nil
+}
+
+// disputeReasonLabel translates the dispute reason for messages and cards.
+func disputeReasonLabel(r domain.DisputeReason) string {
+	switch r {
+	case domain.DisputeTeacherAbsent:
+		return "غیبت استاد"
+	case domain.DisputeLearnerAbsent:
+		return "غیبت قرآن‌آموز"
+	case domain.DisputeQualityIssue:
+		return "کیفیت آموزش"
+	case domain.DisputeRefundRequest:
+		return "درخواست بازگشت وجه"
+	default:
+		return "سایر"
+	}
+}
+
+// disputeRoleLabel translates the opener role.
+func disputeRoleLabel(role string) string {
+	if role == "teacher" {
+		return "استاد"
+	}
+	return "قرآن‌آموز"
+}
+
+// resolveMoneyLines renders the exact money outcome of the decision for the
+// learner and the teacher — nothing about the settlement stays hidden.
+func resolveMoneyLines(in ResolveInput, forLearner bool) []string {
+	lines := make([]string, 0, 3)
+	if forLearner {
+		if in.RefundAmount > 0 {
+			lines = append(lines, "↩️ بازگشت وجه به کیف پول شما: "+toFaDigits(comma(in.RefundAmount))+" تومان")
+		}
+		if in.Compensation > 0 {
+			lines = append(lines, "🎁 پاداش دلجویی پلتفرم: "+toFaDigits(comma(in.Compensation))+" تومان")
+		}
+		if in.TeacherShare > 0 {
+			lines = append(lines, "🤝 سهم تسویه‌شدهٔ استاد: "+toFaDigits(comma(in.TeacherShare))+" تومان")
+		}
+	} else {
+		if in.TeacherShare > 0 {
+			lines = append(lines, "🤝 سهم تسویه‌شدهٔ شما: "+toFaDigits(comma(in.TeacherShare))+" تومان")
+		}
+		if in.RefundAmount > 0 {
+			lines = append(lines, "↩️ بازگشت وجه به قرآن‌آموز: "+toFaDigits(comma(in.RefundAmount))+" تومان")
+		}
+		if in.Compensation > 0 {
+			lines = append(lines, "🎁 پاداش دلجویی به قرآن‌آموز: "+toFaDigits(comma(in.Compensation))+" تومان")
+		}
+	}
+	return lines
+}
+
+// announceResolution notifies both parties with the complete decision —
+// the exact resolution text, every money line and the dispute code — so
+// nobody has to open the app to know what was decided and why.
+func (uc *DisputeUsecase) announceResolution(ctx context.Context, dispute *domain.SessionDispute, s *domain.Session, in ResolveInput) {
 	statusLabel := "رسیدگی و تأیید"
+	statusEmoji := "✅"
 	if in.Reject {
 		statusLabel = "رد"
+		statusEmoji = "🚫"
 	}
-	uc.notify(ctx, dispute.OpenedBy, "نتیجهٔ اختلاف جلسه",
-		"درخواست رسیدگی به جلسهٔ «"+s.Title+"» با وضعیت «"+statusLabel+"» نهایی شد.")
+	resolution := strings.TrimSpace(in.Resolution)
+	if len([]rune(resolution)) > 300 {
+		resolution = string([]rune(resolution)[:300]) + "…"
+	}
+	money := resolveMoneyLines(in, true)
+
+	// ── اعلان متن کامل برای ثبت‌کنندهٔ اختلاف ──
+	var body strings.Builder
+	body.WriteString("اختلاف جلسهٔ «" + s.Title + "» با نتیجهٔ «" + statusLabel + "» نهایی شد.")
+	body.WriteString("\n📝 متن نتیجه: " + resolution)
+	for _, line := range money {
+		body.WriteString("\n" + line)
+	}
+	if in.Reject && len(money) == 0 {
+		body.WriteString("\n🧾 پس از بررسی، مالیاتی اعمال نشد و تغییری در پرداخت‌ها انجام نشد.")
+	}
+	body.WriteString("\n🆔 کد اختلاف: " + toFa(int64(dispute.ID)))
+	uc.notify(ctx, dispute.OpenedBy, "نتیجهٔ اختلاف جلسه", clampRunes(body.String(), 500))
+
+	// ── طرف مقابل هم همان نتیجهٔ کامل را می‌گیرد ──
 	otherID := s.LearnerID
 	if dispute.OpenedByRole == "learner" {
 		if teacher, err := uc.teachers.ByID(ctx, s.TeacherID); err == nil {
@@ -213,9 +301,58 @@ func (uc *DisputeUsecase) Resolve(ctx context.Context, adminID, disputeID uint, 
 	} else {
 		otherID = s.LearnerID
 	}
-	uc.notify(ctx, otherID, "به‌روزرسانی اختلاف جلسه",
-		"اختلاف ثبت‌شده روی جلسهٔ «"+s.Title+"» نهایی شد؛ جزئیات در جزئیات جلسه در دسترس است.")
-	return dispute, nil
+	moneyOther := resolveMoneyLines(in, dispute.OpenedByRole != "learner")
+	var bodyOther strings.Builder
+	bodyOther.WriteString("اختلاف ثبت‌شده روی جلسهٔ «" + s.Title + "» نهایی شد.")
+	bodyOther.WriteString("\n📝 متن نتیجه: " + resolution)
+	for _, line := range moneyOther {
+		bodyOther.WriteString("\n" + line)
+	}
+	bodyOther.WriteString("\n🆔 کد اختلاف: " + toFa(int64(dispute.ID)))
+	uc.notify(ctx, otherID, "به‌روزرسانی اختلاف جلسه", clampRunes(bodyOther.String(), 500))
+
+	// ── کارت کامل بله برای هر دو طرف ──
+	if uc.bot == nil {
+		return
+	}
+	openerMoney := resolveMoneyLines(in, true)
+	otherMoney := resolveMoneyLines(in, dispute.OpenedByRole != "learner")
+	buildCard := func(title string, moneyLines []string) *domain.BotCardData {
+		rows := [][]string{
+			{statusEmoji + " نتیجه: ", statusLabel},
+			{"📖 جلسه: ", s.Title},
+			{"🏷 دلیل اختلاف: ", disputeReasonLabel(dispute.Reason)},
+			{"🆔 کد اختلاف: ", toFa(int64(dispute.ID))},
+		}
+		rows = append(rows, []string{""})
+		rows = append(rows, []string{"📝 متن نتیجهٔ مدیر:", ""})
+		rows = append(rows, []string{resolution, ""})
+		if len(moneyLines) > 0 {
+			rows = append(rows, []string{""})
+			for _, line := range moneyLines {
+				rows = append(rows, []string{line, ""})
+			}
+		}
+		rows = append(rows, []string{""})
+		rows = append(rows, []string{"🧾 جزئیات کامل از بخش «📅 جلسات من» در دسترس است."})
+		return &domain.BotCardData{
+			Title:  title,
+			Icon:   "disputes",
+			Rows:   rows,
+			Footer: "💬 اگر دربارهٔ نتیجه پرسشی دارید، از پشتیبانی وُدّا پیگیری کنید.",
+			Buttons: []domain.BotButton{
+				{Label: "📅 جلسات من", Section: "sessions"},
+				{Label: "🆘 پشتیبانی", Section: "support"},
+				{Label: "🏠 منوی اصلی", Callback: "menu"},
+			},
+		}
+	}
+	uc.bot.NotifyCard(ctx, dispute.OpenedBy, domain.BotKindDispute,
+		buildCard("نتیجهٔ اختلاف جلسه", openerMoney))
+	if otherID != 0 && otherID != dispute.OpenedBy {
+		uc.bot.NotifyCard(ctx, otherID, domain.BotKindDispute,
+			buildCard("به‌روزرسانی اختلاف جلسه", otherMoney))
+	}
 }
 
 // AdminList returns the admin dispute queue with an optional status filter.
@@ -253,8 +390,8 @@ func (uc *DisputeUsecase) noShowCompensationPercent() int {
 }
 
 func (uc *DisputeUsecase) notifyAdmins(ctx context.Context, d *domain.SessionDispute, s *domain.Session) {
-	NotifyAdmins(ctx, uc.notif, uc.users, "مدیریت: اختلاف جلسه جدید",
-		"اختلافی روی جلسهٔ «"+s.Title+"» ثبت شد؛ دلایل و رسیدگی در پنل مدیریت.")
+	NotifyAdminsTyped(ctx, uc.notif, uc.users, "disputes", "مدیریت: اختلاف جلسه جدید — بخش اختلاف جلسات",
+		"بخش اختلاف جلسات: اختلافی روی جلسهٔ «"+s.Title+"» ثبت شد."+"\n🏷 دلیل: "+disputeReasonLabel(d.Reason)+"\n👤 ثبت‌کننده: "+disputeRoleLabel(d.OpenedByRole)+"\n📝 شرح: "+clampRunes(d.Description, 240)+"\n🆔 کد اختلاف: "+toFa(int64(d.ID))+"\n⚖️ برای رسیدگی، بخش «اختلاف جلسات» پنل مدیریت را باز کنید.")
 }
 
 func (uc *DisputeUsecase) notify(ctx context.Context, userID uint, title, body string) {

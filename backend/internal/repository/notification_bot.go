@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"strings"
 
 	"vodda/backend/internal/domain"
 )
@@ -44,6 +45,33 @@ func (w *botFanoutNotifications) MarkRead(ctx context.Context, userID, id uint) 
 	return w.base.MarkRead(ctx, userID, id)
 }
 
+// adminSectionIcons maps the section-oriented admin notification Type to the
+// bot icon key (EMO table of the bot renderer). Type is set by NotifyAdminsTyped.
+var adminSectionIcons = map[string]string{
+	"disputes":    "disputes",
+	"withdrawals": "withdrawals",
+	"support":     "support",
+	"teachers":    "teachers",
+	"services":    "services",
+	"finance":     "finance",
+	"users":       "users",
+	"sessions":    "sessions",
+	"challenges":  "challenges",
+	"blog":        "blog",
+}
+
+// adminNoticeOf classifies an admin-targeted notification: either the usecase
+// stamped an explicit Type, or the legacy «مدیریت:» title prefix marks it.
+func adminNoticeOf(n *domain.Notification) (string, bool) {
+	if n.Type != "" {
+		return n.Type, true
+	}
+	if strings.HasPrefix(n.Title, "مدیریت:") {
+		return "admin", true
+	}
+	return "", false
+}
+
 func (w *botFanoutNotifications) fanout(ctx context.Context, n *domain.Notification) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -57,20 +85,48 @@ func (w *botFanoutNotifications) fanout(ctx context.Context, n *domain.Notificat
 	if err != nil || link == nil {
 		return
 	}
-	d := &domain.BotCardData{
-		Title: n.Title,
-		Icon:  "notif",
-		Rows:  [][]string{{"📝 ", n.Body}},
-		Buttons: []domain.BotButton{
+
+	title := n.Title
+	icon := "notif"
+	kind := domain.BotKindNotification
+	buttons := []domain.BotButton{
+		{Label: "🔔 اعلان‌ها", Section: "notifs"},
+		{Label: "🏠 منوی اصلی", Callback: "menu"},
+	}
+	footer := ""
+
+	// پیام‌های بخش‌محور مدیریت — کادر 🛡️ متمایز با آیکونِ بخش، تا ادمین در دلِ
+	// اعلان‌های معمولی حساب‌های دیگر، پیام مدیریت را در یک نگاه تشخیص دهد.
+	if section, isAdmin := adminNoticeOf(n); isAdmin {
+		title = strings.TrimPrefix(strings.TrimPrefix(n.Title, "مدیریت:"), " ")
+		if title == "" {
+			title = "پیام مدیریت"
+		}
+		kind = domain.BotKindAdminNotice
+		icon = "admin"
+		if mapped, ok := adminSectionIcons[section]; ok {
+			icon = mapped
+		}
+		footer = "🛡 این پیام برای حساب مدیریت شماست — از دکمهٔ زیر وارد پنل مدیریت شوید."
+		buttons = []domain.BotButton{
+			{Label: "🛡 پنل مدیریت", Section: "admin"},
 			{Label: "🔔 اعلان‌ها", Section: "notifs"},
 			{Label: "🏠 منوی اصلی", Callback: "menu"},
-		},
+		}
+	}
+
+	d := &domain.BotCardData{
+		Title:   title,
+		Icon:    icon,
+		Rows:    [][]string{{"📝 ", n.Body}},
+		Footer:  footer,
+		Buttons: buttons,
 	}
 	raw, _ := json.Marshal(d)
 	msg := &domain.BotOutbox{
 		Provider: domain.BotProviderBale,
 		ChatID:   link.ChatID,
-		Kind:     domain.BotKindNotification,
+		Kind:     kind,
 		Text:     n.Title + "\n" + n.Body,
 		Data:     string(raw),
 	}

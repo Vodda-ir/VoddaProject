@@ -8,7 +8,16 @@ import { useAppearance } from "../../ui/appearance";
 import { useMinWidth } from "../../ui/useMediaQuery";
 import { messageOf } from "../../ui/errorMessage";
 import { formatNumber } from "@/lib/datetime";
-import { fetchAdminDashboard, type AdminDashboard } from "./api";
+import {
+  fetchAdminDashboard,
+  fetchAdminPendingSummary,
+  fetchAdminNotifications,
+  markAdminNotificationRead,
+  type AdminDashboard,
+  type AdminPendingSummary,
+  type AdminNotificationRow,
+} from "./api";
+import { AdminBadge, toneOf, type AdminTone } from "./AdminUI";
 import {
   AdminAuditSection,
 } from "./sections/AdminAuditSection";
@@ -65,6 +74,143 @@ const SECTIONS: Array<{ key: AdminSectionKey; label: string; description: string
   { key: "settings", label: "تنظیمات", description: "استوری‌ها، اعلان و ورود گوگل", icon: "settings" },
 ];
 
+/* نگاشت بخش → شمارندهٔ در انتظار؛ مبنای نمایشگر قرمز هر بخش */
+const SECTION_BADGE: Partial<Record<AdminSectionKey, (s: AdminPendingSummary) => number>> = {
+  teachers: (s) => s.pendingTeachers,
+  services: (s) => s.pendingServices,
+  withdrawals: (s) => s.pendingWithdrawals,
+  disputes: (s) => s.openDisputes,
+  // تیکت‌های در انتظار پاسخ (open+pending) با پیام تازهٔ کارشناس و پیام‌های تماس؛
+  // max برای آنکه یک تیکت دوبار شمرده نشود
+  support: (s) => Math.max(s.openTickets, s.staffUnread) + s.newSupport,
+};
+
+/* رنگ بخش‌محور کادر اعلان‌های مدیریت — هر بخش رنگ مخصوص خودش */
+const NOTIF_TONE: Record<string, AdminTone> = {
+  disputes: "rose",
+  withdrawals: "gold",
+  finance: "gold",
+  support: "info",
+  teachers: "clay",
+  services: "green",
+  users: "muted",
+  sessions: "olive",
+  challenges: "olive",
+  blog: "muted",
+  reviews: "clay",
+};
+
+function adminNotifTone(row: AdminNotificationRow): AdminTone {
+  if (row.type && NOTIF_TONE[row.type]) return NOTIF_TONE[row.type];
+  if (row.title.includes("مدیریت:")) return "olive";
+  return "muted";
+}
+
+function adminSectionLabelOf(row: AdminNotificationRow): string {
+  switch (row.type) {
+    case "disputes": return "اختلاف جلسات";
+    case "withdrawals": return "برداشت‌ها";
+    case "finance": return "گزارش مالی";
+    case "support": return "پشتیبانی";
+    case "teachers": return "اساتید";
+    case "services": return "خدمات";
+    case "users": return "کاربران";
+    case "sessions": return "جلسات";
+    case "challenges": return "چالش‌ها";
+    case "blog": return "بلاگ";
+    case "reviews": return "نظرات";
+    default: return "";
+  }
+}
+
+/* پنل اعلان‌های مدیریت — هر اعلان با کادر رنگی بخش خودش + نقطهٔ قرمز ناخوانده */
+function AdminNotificationsPanel({
+  notes,
+  onOpen,
+}: {
+  notes: AdminNotificationRow[];
+  onOpen: (row: AdminNotificationRow) => void;
+}) {
+  if (!notes.length) return null;
+  return (
+    <div style={{ display: "grid", gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <strong style={{ fontSize: 13.5, fontWeight: 900, color: colors.ink }}>پیام‌های مدیریت</strong>
+        <span style={{ fontSize: 10.5, fontWeight: 700, color: colors.inkMuted }}>
+          کادر هر پیام رنگِ بخش مربوط است
+        </span>
+        {notes.some((row) => !row.read) ? <AdminBadge tone="rose">تازه</AdminBadge> : null}
+      </div>
+      {notes.slice(0, 6).map((row) => {
+        const tone = toneOf(adminNotifTone(row));
+        const sectionLabel = adminSectionLabelOf(row);
+        const titleClean = row.title.startsWith("مدیریت:") ? row.title.slice("مدیریت:".length).trim() : row.title;
+        return (
+          <button
+            key={row.id}
+            type="button"
+            onClick={() => onOpen(row)}
+            aria-label={titleClean}
+            className="vodda-tappable"
+            style={{
+              display: "grid",
+              gap: 4,
+              textAlign: "start",
+              padding: "11px 13px",
+              borderRadius: 14,
+              background: tone.bg,
+              border: `1px solid ${tone.border}`,
+              borderInlineStartWidth: 4,
+              borderInlineStartColor: row.read ? tone.border : colors.danger,
+              cursor: "pointer",
+              minWidth: 0,
+              fontFamily: typography.fontFamily,
+            }}
+          >
+            <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+              {!row.read ? (
+                <span
+                  aria-hidden="true"
+                  style={{ width: 7, height: 7, borderRadius: "50%", background: colors.danger, flexShrink: 0 }}
+                />
+              ) : null}
+              {sectionLabel ? <AdminBadge tone={adminNotifTone(row)}>{sectionLabel}</AdminBadge> : null}
+              <strong
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: row.read ? 700 : 900,
+                  color: colors.ink,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {titleClean}
+              </strong>
+            </span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                color: colors.inkSecondary,
+                lineHeight: 1.8,
+                display: "-webkit-box",
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: "vertical",
+                overflow: "hidden",
+                whiteSpace: "pre-line",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {row.body}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function StatCard({ icon, label, value }: { icon: AdminTileIcon; label: string; value: number }) {
   return (
     <span
@@ -117,6 +263,12 @@ export function AdminDashboardScreen({ config }: { config: UniversalAppConfig })
   const [dashLoading, setDashLoading] = useState(true);
   const [dashError, setDashError] = useState<string | null>(null);
 
+  /* شمارندهٔ در انتظارِ هر بخش — نمایشگر قرمز عددی روی هر بخش */
+  const [summary, setSummary] = useState<AdminPendingSummary | null>(null);
+
+  /* اعلان‌های مدیریت با کادر رنگی بخش‌محور */
+  const [notes, setNotes] = useState<AdminNotificationRow[]>([]);
+
   const loadDash = useCallback(async () => {
     setDashLoading(true);
     setDashError(null);
@@ -130,9 +282,60 @@ export function AdminDashboardScreen({ config }: { config: UniversalAppConfig })
     }
   }, [runtime, L]);
 
+  const loadSummary = useCallback(async () => {
+    try {
+      setSummary(await fetchAdminPendingSummary(runtime));
+    } catch {
+      // شمارنده‌ها حیاتی نیستند — خطا بدون تغییر نگه داشته می‌شود
+    }
+  }, [runtime]);
+
+  const loadNotes = useCallback(async () => {
+    try {
+      setNotes(await fetchAdminNotifications(runtime, 10));
+    } catch {
+      setNotes([]);
+    }
+  }, [runtime]);
+
   useEffect(() => {
     void loadDash();
-  }, [loadDash]);
+    void loadSummary();
+    void loadNotes();
+  }, [loadDash, loadSummary, loadNotes]);
+
+  /* بازگشت به هاب یا بازگشت به اپ — شمارنده‌ها تازه می‌شوند + نظرسنجی سبک */
+  useEffect(() => {
+    if (section !== "hub") return;
+    void loadSummary();
+    void loadNotes();
+    const timer = window.setInterval(() => {
+      void loadSummary();
+      void loadNotes();
+    }, 45_000);
+    return () => window.clearInterval(timer);
+  }, [section, loadSummary, loadNotes]);
+
+  const openAdminNotification = useCallback(
+    (row: AdminNotificationRow) => {
+      setNotes((prev) => prev.map((n) => (n.id === row.id ? { ...n, read: true } : n)));
+      void markAdminNotificationRead(runtime, row.id).catch(() => {
+        void loadNotes();
+      });
+      void loadSummary();
+    },
+    [runtime, loadNotes, loadSummary],
+  );
+
+  /* تعداد بخش‌های دارای مورد در انتظار — نوار «نیاز به رسیدگی» هاب */
+  const pendingSections = summary
+    ? SECTIONS.filter((item) => {
+        const fn = SECTION_BADGE[item.key];
+        if (!fn || !summary) return false;
+        return fn(summary) > 0;
+      })
+    : [];
+  const totalPending = summary ? pendingSections.reduce((acc, item) => acc + (SECTION_BADGE[item.key]?.(summary) ?? 0), 0) : 0;
 
   /* بازگشت به بالای صفحه هنگام تعویض بخش */
   useEffect(() => {
@@ -190,52 +393,118 @@ export function AdminDashboardScreen({ config }: { config: UniversalAppConfig })
             </div>
           ) : null}
 
-          {/* شبکهٔ بخش‌ها */}
+          {/* نوار «نیاز به رسیدگی» — با لمس، به اولین بخشِ دارای مورد پرش می‌کند */}
+          {totalPending > 0 && summary ? (
+            <button
+              type="button"
+              onClick={() => setSection(pendingSections[0]?.key ?? "hub")}
+              className="vodda-tappable"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                padding: "11px 14px",
+                borderRadius: 14,
+                border: "1px solid rgba(166,81,81,.35)",
+                background: colors.dangerBackground,
+                cursor: "pointer",
+                textAlign: "start",
+                minWidth: 0,
+                fontFamily: typography.fontFamily,
+              }}
+            >
+              <span aria-hidden="true" style={{ fontSize: 17 }}>🛡️</span>
+              <span style={{ flex: 1, minWidth: 0, display: "grid", gap: 1 }}>
+                <strong style={{ fontSize: 12.5, fontWeight: 900, color: colors.danger }}>
+                  {faNumber(totalPending)} مورد در انتظار رسیدگی شماست
+                </strong>
+                <span style={{ fontSize: 10.5, fontWeight: 700, color: colors.inkMuted }}>
+                  {pendingSections.map((item) => L(item.label)).join(" · ")}
+                </span>
+              </span>
+              <Icon name="arrowL" size={15} stroke={2.2} />
+            </button>
+          ) : null}
+
+          {/* شبکهٔ بخش‌ها — هر بخش با نمایشگر قرمز عددیِ موردهای در انتظار خودش */}
           <div style={{ display: "grid", gridTemplateColumns: wide ? "repeat(3, minmax(0, 1fr))" : "repeat(2, minmax(0, 1fr))", gap: 10, minWidth: 0 }}>
-            {SECTIONS.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setSection(item.key)}
-                aria-label={L(item.label)}
-                className="vodda-tappable"
-                style={{
-                  display: "grid",
-                  gap: 8,
-                  justifyItems: "start",
-                  padding: 14,
-                  borderRadius: 16,
-                  border: `1px solid ${colors.sand150}`,
-                  background: colors.surface,
-                  boxShadow: shadows.xs,
-                  cursor: "pointer",
-                  textAlign: "start",
-                  minWidth: 0,
-                  fontFamily: typography.fontFamily,
-                }}
-              >
-                <span
-                  aria-hidden="true"
+            {SECTIONS.map((item) => {
+              const badgeFn = SECTION_BADGE[item.key];
+              const badgeCount = badgeFn && summary ? badgeFn(summary) : 0;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setSection(item.key)}
+                  aria-label={badgeCount > 0 ? `${L(item.label)} — ${faNumber(badgeCount)} در انتظار` : L(item.label)}
+                  className="vodda-tappable"
                   style={{
-                    width: 38,
-                    height: 38,
+                    position: "relative",
                     display: "grid",
-                    placeItems: "center",
-                    borderRadius: 12,
-                    background: gradients.soft,
-                    border: `1px solid ${colors.olive100}`,
-                    color: colors.olive700,
+                    gap: 8,
+                    justifyItems: "start",
+                    padding: 14,
+                    borderRadius: 16,
+                    border: badgeCount > 0 ? "1.5px solid rgba(166,81,81,.45)" : `1px solid ${colors.sand150}`,
+                    background: colors.surface,
+                    boxShadow: shadows.xs,
+                    cursor: "pointer",
+                    textAlign: "start",
+                    minWidth: 0,
+                    fontFamily: typography.fontFamily,
                   }}
                 >
-                  <Icon name={item.icon} size={19} />
-                </span>
-                <span style={{ display: "grid", gap: 2, minWidth: 0 }}>
-                  <strong style={{ fontSize: 13, fontWeight: 800, color: colors.ink }}>{L(item.label)}</strong>
-                  <span style={{ fontSize: 9.5, fontWeight: 600, color: colors.inkMuted, lineHeight: 1.6 }}>{L(item.description)}</span>
-                </span>
-              </button>
-            ))}
+                  {badgeCount > 0 ? (
+                    <span
+                      aria-label={`${faNumber(badgeCount)} در انتظار`}
+                      style={{
+                        position: "absolute",
+                        top: -7,
+                        insetInlineEnd: -7,
+                        minWidth: 22,
+                        height: 22,
+                        padding: "0 6px",
+                        display: "grid",
+                        placeItems: "center",
+                        borderRadius: 999,
+                        background: colors.danger,
+                        border: "2px solid #fffdf8",
+                        color: "#fff",
+                        fontSize: 10.5,
+                        fontWeight: 900,
+                        boxShadow: shadows.xs,
+                        lineHeight: 1,
+                      }}
+                    >
+                      {badgeCount > 99 ? "+۹۹" : faNumber(badgeCount)}
+                    </span>
+                  ) : null}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 38,
+                      height: 38,
+                      display: "grid",
+                      placeItems: "center",
+                      borderRadius: 12,
+                      background: gradients.soft,
+                      border: `1px solid ${colors.olive100}`,
+                      color: colors.olive700,
+                    }}
+                  >
+                    <Icon name={item.icon} size={19} />
+                  </span>
+                  <span style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                    <strong style={{ fontSize: 13, fontWeight: 800, color: colors.ink }}>{L(item.label)}</strong>
+                    <span style={{ fontSize: 9.5, fontWeight: 600, color: colors.inkMuted, lineHeight: 1.6 }}>{L(item.description)}</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
+
+          {/* اعلان‌های مدیریت — هر پیام با کادر رنگی بخش خودش */}
+          <AdminNotificationsPanel notes={notes} onOpen={openAdminNotification} />
         </>
       ) : (
         <>

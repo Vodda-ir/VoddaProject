@@ -34,6 +34,14 @@ type BotUsecase struct {
 	notifs   domain.NotificationRepository
 	tokens   *token.Manager
 	cfg      *config.Config
+	admin    *AdminUsecase
+}
+
+// WithAdmin attaches the admin usecase so a linked admin chat can pull the
+// pending-work counters of every admin-panel section (red badges in bot).
+func (uc *BotUsecase) WithAdmin(admin *AdminUsecase) *BotUsecase {
+	uc.admin = admin
+	return uc
 }
 
 // NewBotUsecase wires the bot usecase. notifications may be nil.
@@ -401,6 +409,8 @@ type BotDigest struct {
 	UnseenRequests      int                 `json:"unseen_requests,omitempty"`
 	UnreadNotifications int                 `json:"unread_notifications,omitempty"`
 	Upcoming            []BotDigestUpcoming `json:"upcoming,omitempty"`
+	// AdminPending — جمع موردهای در انتظار رسیدگی پنل مدیریت (فقط نقش ادمین).
+	AdminPending *AdminSummary `json:"admin_pending,omitempty"`
 }
 
 func (uc *BotUsecase) Digest(ctx context.Context, provider, chatID string) (*BotDigest, error) {
@@ -433,6 +443,11 @@ func (uc *BotUsecase) Digest(ctx context.Context, provider, chatID string) (*Bot
 	}
 
 	now := time.Now().UTC()
+	if user.Role == domain.RoleAdmin && uc.admin != nil {
+		if summary, err := uc.admin.Summary(ctx); err == nil {
+			digest.AdminPending = summary
+		}
+	}
 	if user.Role == domain.RoleTeacher && uc.teachers != nil {
 		if t, err := uc.teachers.ByUserID(ctx, user.ID); err == nil && t != nil {
 			pending, err := uc.sessions.ForTeacher(ctx, t.ID, []domain.SessionStatus{domain.SessionPending})
@@ -633,6 +648,27 @@ func (uc *BotUsecase) MyLinkStatus(ctx context.Context, userID uint) (*MyLinkSta
 		return &MyLinkStatus{Linked: false}, nil
 	}
 	return &MyLinkStatus{Linked: true}, nil
+}
+
+// AdminSummaryForChat answers GET /bot/admin-summary/:chatID — the chat must
+// belong to an active linked admin; otherwise access is denied. It returns the
+// per-section pending counters the bot renders as red badges.
+func (uc *BotUsecase) AdminSummaryForChat(ctx context.Context, provider, chatID string) (*AdminSummary, error) {
+	link, err := uc.links.ActiveByChat(ctx, provider, chatID)
+	if err == domain.ErrNotFound {
+		return nil, domain.ErrForbidden
+	}
+	if err != nil {
+		return nil, err
+	}
+	user, err := uc.users.ByID(ctx, link.UserID)
+	if err != nil || user == nil || !user.Active || user.Role != domain.RoleAdmin {
+		return nil, domain.ErrForbidden
+	}
+	if uc.admin == nil {
+		return nil, domain.ErrNotFound
+	}
+	return uc.admin.Summary(ctx)
 }
 
 // ── تنظیمات گزارش‌ها ──────────────────────────────────────────────────────

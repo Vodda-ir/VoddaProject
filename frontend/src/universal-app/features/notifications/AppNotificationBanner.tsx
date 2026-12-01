@@ -166,6 +166,8 @@ export function AppNotificationBanner({ runtime, active, role, config }: BannerP
 
   if (!banner) return null;
 
+  const isAdmin = Boolean(banner.type) || banner.title.includes("مدیریت:");
+
   return (
     <div
       role="status"
@@ -198,7 +200,12 @@ export function AppNotificationBanner({ runtime, active, role, config }: BannerP
           padding: "12px 14px",
           borderRadius: 18,
           background: colors.surface,
-          border: `1px solid ${colors.olive200}`,
+          // اعلان‌های مدیریت — قاب طلایی متمایز برای تشخیص سریع در اپ کاربر/استاد
+          border: isAdmin
+            ? "1px solid rgba(191,149,64,.55)"
+            : `1px solid ${colors.olive200}`,
+          borderInlineStartWidth: isAdmin ? 4 : undefined,
+          borderInlineStartColor: isAdmin ? "#b5892a" : undefined,
           boxShadow: shadows.olive,
           color: colors.ink,
           fontFamily: typography.fontFamily,
@@ -216,11 +223,12 @@ export function AppNotificationBanner({ runtime, active, role, config }: BannerP
             display: "grid",
             placeItems: "center",
             borderRadius: 12,
-            background: colors.olive50,
-            color: colors.olive700,
+            background: isAdmin ? "#f6ecd6" : colors.olive50,
+            color: isAdmin ? "#8a5b16" : colors.olive700,
+            fontSize: isAdmin ? 17 : undefined,
           }}
         >
-          <Icon name="bell" size={17} />
+          {isAdmin ? "🛡️" : <Icon name="bell" size={17} />}
         </span>
         <div style={{ minWidth: 0, flex: 1 }}>
           <strong style={{ display: "block", fontSize: 13.5, fontWeight: 800, lineHeight: 1.6 }}>

@@ -422,7 +422,8 @@ func (uc *SessionUsecase) Reject(ctx context.Context, userID, sessionID uint, re
 			return nil, err
 		}
 	}
-	uc.notify(ctx, s.LearnerID, "جلسه لغو شد", "استاد درخواست جلسه را رد کرد و مبلغ بازگشت داده شد.")
+	uc.notify(ctx, s.LearnerID, "جلسه لغو شد",
+		"🚫 استاد درخواست جلسهٔ «"+s.Title+"» را رد کرد."+"\n↩️ مبلغ "+fmt.Sprintf("%d", s.Price)+" تومان به‌طور کامل به کیف پول شما بازگشت داده شد."+"\n🧾 ردیف بازگشت وجه در تراکنش‌های کیف پول ثبت شده است.")
 	return s, nil
 }
 

@@ -19,6 +19,29 @@ export type AdminDashboard = {
   commission: number;
 };
 
+/* شمارندهٔ در انتظارِ هر بخش پنل مدیریت — مبنای نمایشگر قرمز عددی هر بخش.
+ * هر فیلد دقیقاً یک بخش را نشان می‌دهد تا ادمین بداند پیام برای کدام بخش است. */
+export type AdminPendingSummary = {
+  pendingTeachers: number;
+  pendingServices: number;
+  pendingWithdrawals: number;
+  openDisputes: number;
+  newSupport: number;
+  openTickets: number;
+  staffUnread: number;
+  total: number;
+};
+
+/* اعلان‌های مدیریت با برچسب بخش — مبنای کادر رنگی هر اعلان */
+export type AdminNotificationRow = {
+  id: number;
+  title: string;
+  body: string;
+  type: string;
+  read: boolean;
+  createdAt: string;
+};
+
 export type AdminTeacherRow = {
   id: number;
   userId: number;
@@ -180,6 +203,56 @@ function parseAnalytics(value: unknown): AdminAnalytics {
 }
 
 /* ── داشبورد ── */
+
+/* شمارنده‌های در انتظارِ هر بخش — /admin/summary با فیلدهای تازهٔ
+ * open_disputes و staff_unread؛ نسخه‌های قدیمی‌تر بک‌اند نیز پارس می‌شوند. */
+export async function fetchAdminPendingSummary(runtime: PlatformRuntime): Promise<AdminPendingSummary> {
+  const response = await runtime.request<ApiEnvelope>("/admin/summary");
+  const data = dataOf(response.data);
+  const pendingTeachers = asNumber(data.pending_teachers);
+  const pendingServices = asNumber(data.pending_services);
+  const pendingWithdrawals = asNumber(data.pending_withdrawals);
+  const openDisputes = asNumber(data.open_disputes);
+  const newSupport = asNumber(data.new_support);
+  const openTickets = asNumber(data.open_tickets);
+  const staffUnread = asNumber(data.staff_unread);
+  return {
+    pendingTeachers,
+    pendingServices,
+    pendingWithdrawals,
+    openDisputes,
+    newSupport,
+    openTickets,
+    staffUnread,
+    total: pendingTeachers + pendingServices + pendingWithdrawals + openDisputes + newSupport + openTickets + staffUnread,
+  };
+}
+
+/* اعلان‌های حساب مدیریت — با برچسب بخش (type) برای کادر رنگی بخش‌محور */
+export async function fetchAdminNotifications(runtime: PlatformRuntime, limit = 8): Promise<AdminNotificationRow[]> {
+  const response = await runtime.request<ApiEnvelope>(`/notifications?limit=${limit}`);
+  // پاکت /notifications شکل {data:[...]} دارد؛ پاسخ‌های قدیمی ممکن است
+  // {data:{notifications:[...]}} باشند — هر دو پشتیبانی می‌شود.
+  const unpacked = asArray(response.data).length
+    ? asArray(response.data)
+    : asArray(dataOf(response.data).notifications);
+  const rows = unpacked;
+  return rows.map((row) => {
+    const record = dataOf(row);
+    return {
+      id: asNumber(record.id),
+      title: asString(record.title) || "اعلان",
+      body: asString(record.body),
+      type: asString(record.type),
+      read: record.read === true,
+      createdAt: asString(record.created_at),
+    };
+  });
+}
+
+export async function markAdminNotificationRead(runtime: PlatformRuntime, id: number): Promise<void> {
+  await runtime.request(`/notifications/${id}/read`, { method: "POST" });
+}
 
 export async function fetchAdminDashboard(runtime: PlatformRuntime): Promise<AdminDashboard> {
   const response = await runtime.request<ApiEnvelope>("/admin/dashboard");

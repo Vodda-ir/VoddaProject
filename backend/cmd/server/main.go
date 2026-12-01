@@ -121,7 +121,7 @@ func main() {
 	disputeUsecase := usecase.NewDisputeUsecase(
 		disputeRepo, sessionRepo, teacherRepo, userRepo, financialRepo, botNotifRepo,
 		&usecase.NoShowConfig{CompensationPercent: cfg.NoShowCompensationPercent},
-	)
+	).WithBot(botUsecase)
 
 	// بند ۴ — آزمون تعیین‌سطح و پروفایل یادگیری + بند ۳ — ساختار دوره.
 	learningRepo := repository.NewLearningRepository(db)
@@ -132,6 +132,18 @@ func main() {
 	// بند ۹ — کتابخانهٔ منابع آموزشی.
 	resourceRepo := repository.NewResourceRepository(db)
 	resourceUsecase := usecase.NewResourceUsecase(resourceRepo)
+
+	adminUsecase := usecase.NewAdminUsecase(userRepo, teacherRepo, sessionRepo, walletRepo, botNotifRepo, analyticsRepo,
+		usecase.AdminExtendedDeps{
+			ReviewRepo:  reviewRepo,
+			ReviewTx:    reviewTransactionRepo,
+			Financial:   financialRepo,
+			Support:     supportRepo,
+			SupportChat: supportChatRepo,
+			Settings:    settingsRepo,
+			Disputes:    disputeRepo,
+		})
+	botUsecase.WithAdmin(adminUsecase)
 
 	h := &delivery.Handler{
 		Auth:         usecase.NewAuthUsecase(userRepo, otpRepo, sender, tm, cfg).WithObservers(botNotifRepo, settingsRepo).WithBotNotifier(botUsecase),
@@ -150,16 +162,8 @@ func main() {
 			walletRepo, userRepo, teacherRepo, botNotifRepo, financialRepo,
 			cfg.DevWalletChargeEnabled && !cfg.IsProduction(),
 		).WithSettlementConfig(cfg.PlatformCommissionPercent, cfg.WithdrawalReviewHours, cfg.SettlementMaxDays),
-		Review: usecase.NewReviewUsecase(reviewRepo, sessionRepo, teacherRepo, reviewTransactionRepo),
-		Admin: usecase.NewAdminUsecase(userRepo, teacherRepo, sessionRepo, walletRepo, botNotifRepo, analyticsRepo,
-			usecase.AdminExtendedDeps{
-				ReviewRepo:  reviewRepo,
-				ReviewTx:    reviewTransactionRepo,
-				Financial:   financialRepo,
-				Support:     supportRepo,
-				SupportChat: supportChatRepo,
-				Settings:    settingsRepo,
-			}),
+		Review:       usecase.NewReviewUsecase(reviewRepo, sessionRepo, teacherRepo, reviewTransactionRepo),
+		Admin:        adminUsecase,
 		Notif:        notifRepo,
 		BotUsername:  cfg.BaleBotUsername,
 		Live:         delivery.NewLiveHub(),

@@ -1044,29 +1044,63 @@ function NotificationsBell({
           ) : (
             <>
               <div style={{ display: "grid", gap: 8, maxHeight: 320, overflowY: "auto" }}>
-                {items.map((notification) => (
-                  <div
-                    key={notification.id}
-                    style={{
-                      display: "grid",
-                      gap: 3,
-                      padding: "10px 12px",
-                      borderRadius: radii.md,
-                      background: notification.read ? colors.surface : colors.olive50,
-                      border: `1px solid ${notification.read ? colors.sand150 : colors.olive100}`,
-                    }}
-                  >
-                    <span style={{ ...typography.bodySmall, display: "flex", alignItems: "center", gap: 6, color: colors.ink, fontWeight: notification.read ? 700 : 900 }}>
-                      {!notification.read ? (
-                        <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: colors.olive600, flex: "0 0 auto" }} />
+                {items.map((notification) => {
+                  const admin = notification.type ? true : notification.title.includes("مدیریت:");
+                  const adminUnread = admin && !notification.read;
+                  const adminStyle = admin
+                    ? {
+                        background: notification.read ? colors.surface : "#fdf3dd",
+                        border: `1px solid ${adminUnread ? "rgba(191,149,64,.55)" : "rgba(191,149,64,.3)"}`,
+                        borderInlineStartWidth: 4,
+                        borderInlineStartColor: adminUnread ? "#b5892a" : "rgba(191,149,64,.45)",
+                      }
+                    : {};
+                  return (
+                    <div
+                      key={notification.id}
+                      style={{
+                        display: "grid",
+                        gap: 3,
+                        padding: "10px 12px",
+                        borderRadius: radii.md,
+                        background: notification.read ? colors.surface : colors.olive50,
+                        border: `1px solid ${notification.read ? colors.sand150 : colors.olive100}`,
+                        ...adminStyle,
+                      }}
+                    >
+                      <span style={{ ...typography.bodySmall, display: "flex", alignItems: "center", gap: 6, color: colors.ink, fontWeight: notification.read ? 700 : 900 }}>
+                        {!notification.read ? (
+                          <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: admin ? "#b5892a" : colors.olive600, flex: "0 0 auto" }} />
+                        ) : null}
+                        {admin && notification.title.startsWith("مدیریت:") ? (
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              flex: "0 0 auto",
+                              padding: "1px 7px",
+                              borderRadius: 999,
+                              background: adminUnread ? "#8a5b16" : "rgba(191,149,64,.16)",
+                              color: adminUnread ? "#fff" : "#8a5b16",
+                              fontSize: 9,
+                              fontWeight: 900,
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            🛡 مدیریت
+                          </span>
+                        ) : null}
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {admin && notification.title.startsWith("مدیریت:")
+                            ? translateLoose(notification.title.slice("مدیریت:".length).trim(), lang)
+                            : translateLoose(notification.title, lang)}
+                        </span>
+                      </span>
+                      {notification.body ? (
+                        <span style={{ ...typography.caption, color: colors.inkMuted, lineHeight: 1.7 }}>{translateLoose(notification.body, lang)}</span>
                       ) : null}
-                      {translateLoose(notification.title, lang)}
-                    </span>
-                    {notification.body ? (
-                      <span style={{ ...typography.caption, color: colors.inkMuted, lineHeight: 1.7 }}>{translateLoose(notification.body, lang)}</span>
-                    ) : null}
-                  </div>
-                ))}
+                    </div>
+                  );
+                })}
               </div>
               {unread > 0 ? (
                 <Button variant="secondary" disabled={marking} onClick={markAllRead} style={{ minHeight: 42 }}>

@@ -321,6 +321,8 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 			bot.POST("/bale-call/propose", h.BotBaleCallPropose)
 			bot.POST("/bale-call/answer", h.BotBaleCallAnswer)
 			bot.POST("/bale-call/withdraw", h.BotBaleCallWithdraw)
+			// پنل مدیریت درون‌ربات — شمارنده‌های در انتظارِ هر بخش (نمایشگر قرمز)
+			bot.GET("/admin-summary/:chatID", h.BotAdminSummary)
 		}
 	}
 

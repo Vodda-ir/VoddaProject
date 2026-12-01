@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -26,6 +27,7 @@ type AdminUsecase struct {
 	support     domain.SupportMessageRepository
 	supportChat domain.SupportChatRepository
 	settings    domain.SettingRepository
+	disputes    domain.SessionDisputeRepository
 }
 
 // AdminExtendedDeps carries the optional admin dependencies added with the
@@ -37,6 +39,7 @@ type AdminExtendedDeps struct {
 	Support     domain.SupportMessageRepository
 	SupportChat domain.SupportChatRepository
 	Settings    domain.SettingRepository
+	Disputes    domain.SessionDisputeRepository
 }
 
 // NewAdminUsecase builds an AdminUsecase. The variadic tail keeps the original
@@ -44,6 +47,9 @@ type AdminExtendedDeps struct {
 // dependencies.
 func NewAdminUsecase(u domain.UserRepository, t domain.TeacherRepository, s domain.SessionRepository, w domain.WalletRepository, n domain.NotificationRepository, a domain.AdminAnalyticsRepository, extended ...AdminExtendedDeps) *AdminUsecase {
 	uc := &AdminUsecase{users: u, teachers: t, sessions: s, wallet: w, notif: n, analytics: a}
+	if len(extended) > 0 {
+		uc.disputes = extended[0].Disputes
+	}
 	if len(extended) > 0 {
 		uc.reviewRepo = extended[0].ReviewRepo
 		uc.reviewTx = extended[0].ReviewTx
@@ -284,9 +290,11 @@ func (uc *AdminUsecase) ReviewTeacher(ctx context.Context, id uint, approve bool
 		return nil, err
 	}
 	if approve {
-		uc.notify(ctx, t.UserID, "پروفایل تأیید شد", "پروفایل استادی شما تأیید و منتشر شد.")
+		uc.notifyTyped(ctx, t.UserID, "teachers", "پروفایل استادی شما تأیید شد",
+			"✅ پروفایل استادی شما توسط تیم مدیریت تأیید و منتشر شد."+"\n از این لحظه درخواست‌های جلسه دریافت می‌کنید و پروفایل شما در فهرست اساتید وُدّا نمایش داده می‌شود."+"\n📖 تکمیل خدمات و به‌روزرسانی عنوان و توضیحات، شانس دیده‌شدن شما را بالا می‌برد.")
 	} else {
-		uc.notify(ctx, t.UserID, "پروفایل رد شد", "پروفایل استادی شما تأیید نشد.")
+		uc.notifyTyped(ctx, t.UserID, "teachers", "پروفایل استادی شما تأیید نشد",
+			"🚫 پس از بررسی، پروفایل استادی شما تأیید نشد."+"\n📝 می‌توانید با اصلاح عنوان، توضیحات و تصویر پروفایل، دوباره برای بررسی ارسال کنید."+"\n🆘 اگر پرسشی دارید، از بخش پشتیبانی وُدّا پیگیری کنید.")
 	}
 	return t, nil
 }
@@ -339,7 +347,8 @@ func (uc *AdminUsecase) ApproveService(ctx context.Context, serviceID uint) erro
 	if err := uc.teachers.UpdateService(ctx, s); err != nil {
 		return err
 	}
-	uc.notifyTeacher(ctx, s.TeacherID, "خدمت تأیید شد", "خدمت «"+s.Title+"» توسط ادمین تأیید شد.")
+	uc.notifyTeacherTyped(ctx, s.TeacherID, "services", "خدمت «"+s.Title+"» تأیید شد",
+		"✅ خدمت «"+s.Title+"» توسط تیم مدیریت تأیید و در صفحهٔ استادی شما فعال شد."+"\n از این لحظه هنرجوها می‌توانند این خدمت را رزرو کنند.")
 	return nil
 }
 
@@ -354,7 +363,8 @@ func (uc *AdminUsecase) RejectService(ctx context.Context, serviceID uint) error
 	if err := uc.teachers.DeleteService(ctx, s.TeacherID, serviceID); err != nil {
 		return err
 	}
-	uc.notifyTeacher(ctx, s.TeacherID, "خدمت رد شد", "خدمت «"+s.Title+"» توسط ادمین رد شد.")
+	uc.notifyTeacherTyped(ctx, s.TeacherID, "services", "خدمت «"+s.Title+"» تأیید نشد",
+		"🚫 خدمت «"+s.Title+"» توسط تیم مدیریت تأیید نشد و از صفحهٔ استادی شما حذف شد."+"\n📝 در صورت نیاز می‌توانید خدمت را با ویرایش محتوا دوباره ثبت و ارسال کنید.")
 	return nil
 }
 
@@ -366,11 +376,27 @@ func (uc *AdminUsecase) notifyTeacher(ctx context.Context, teacherID uint, title
 	uc.notify(ctx, teacher.UserID, title, body)
 }
 
+func (uc *AdminUsecase) notifyTeacherTyped(ctx context.Context, teacherID uint, adminType, title, body string) {
+	teacher, err := uc.teachers.ByID(ctx, teacherID)
+	if err != nil {
+		return
+	}
+	uc.notifyTyped(ctx, teacher.UserID, adminType, title, body)
+}
+
 func (uc *AdminUsecase) notify(ctx context.Context, userID uint, title, body string) {
+	uc.notifyTyped(ctx, userID, "", title, body)
+}
+
+// notifyTyped stamps the section-oriented Type so the app and the bot can
+// color-code and badge each notification per admin/operational section.
+func (uc *AdminUsecase) notifyTyped(ctx context.Context, userID uint, adminType, title, body string) {
 	if userID == 0 {
 		return
 	}
-	_ = uc.notif.Create(ctx, &domain.Notification{UserID: userID, Title: title, Body: body})
+	_ = uc.notif.Create(ctx, &domain.Notification{
+		UserID: userID, Title: clampRunes(title, 160), Body: clampRunes(body, 500), Type: adminType,
+	})
 }
 
 // AdminReviewRow is the moderation-friendly projection of a review: it bundles
@@ -442,7 +468,12 @@ func (uc *AdminUsecase) DeleteReview(ctx context.Context, reviewID uint) error {
 		return err
 	}
 	if review, err := uc.reviewRepo.ByID(ctx, reviewID); err == nil && review != nil {
-		uc.notify(ctx, review.LearnerID, "نظر شما حذف شد", "نظر ثبت‌شده شما توسط تیم مدیریت حذف شد.")
+		snippet := strings.TrimSpace(review.Text)
+		if len([]rune(snippet)) > 120 {
+			snippet = string([]rune(snippet)[:120]) + "…"
+		}
+		uc.notifyTyped(ctx, review.LearnerID, "reviews", "نظر شما حذف شد",
+			"📝 نظر ثبت‌شدهٔ شما توسط تیم مدیریت حذف شد."+"\n🗨 متن نظر: «"+snippet+"»"+"\n⚖️ نظرها باید متناسب با جلسه و بدون توهین باشد؛ می‌توانید نظر جدیدی ثبت کنید.")
 	}
 	return nil
 }
@@ -469,7 +500,15 @@ func (uc *AdminUsecase) SetUserRole(ctx context.Context, actorID, targetID uint,
 	if err := uc.users.Update(ctx, user); err != nil {
 		return nil, err
 	}
-	uc.notify(ctx, user.ID, "نقش حساب به‌روزرسانی شد", "نقش حساب شما توسط تیم مدیریت تغییر کرد.")
+	roleLabel := "هنرجو"
+	switch role {
+	case domain.RoleTeacher:
+		roleLabel = "استاد"
+	case domain.RoleAdmin:
+		roleLabel = "مدیر"
+	}
+	uc.notifyTyped(ctx, user.ID, "users", "نقش حساب شما تغییر کرد",
+		"🔄 نقش حساب شما توسط تیم مدیریت به «"+roleLabel+"» تغییر کرد."+"\n ورود دوباره به اپ لازم است تا ابزارهای نقش جدید (جلسات استاد، کیف پول و…) فعال شوند.")
 	return user, nil
 }
 
@@ -489,7 +528,21 @@ func (uc *AdminUsecase) AdjustWallet(ctx context.Context, userID uint, amount in
 		}
 		title = title + " · " + trimmed
 	}
-	return uc.financial.AdminAdjustWallet(ctx, userID, amount, title)
+	if err := uc.financial.AdminAdjustWallet(ctx, userID, amount, title); err != nil {
+		return err
+	}
+	// اعلان شفاف به کاربر — جهت، مبلغ و دلیلِ تعدیل هرگز پنهان نمی‌ماند.
+	direction := "افزایش"
+	if amount < 0 {
+		direction = "کاهش"
+		pamount := -amount
+		uc.notifyTyped(ctx, userID, "users", "تعدیل کیف پول توسط مدیریت",
+			"💳 کیف پول شما به مبلغ "+fmt.Sprintf("%d", pamount)+" تومان توسط تیم مدیریت کاهش یافت."+"\n📝 دلیل: "+strings.TrimSpace(reason)+"\n🧾 این تغییر در دفتر تراکنش‌های کیف پول شما ثبت شده است.")
+	} else {
+		uc.notifyTyped(ctx, userID, "users", "تعدیل کیف پول توسط مدیریت",
+			"💳 مبلغ "+fmt.Sprintf("%d", amount)+" تومان توسط تیم مدیریت به کیف پول شما "+direction+" شد."+"\n📝 دلیل: "+strings.TrimSpace(reason)+"\n🧾 این تغییر در دفتر تراکنش‌های کیف پول شما ثبت شده است.")
+	}
+	return nil
 }
 
 // Platform settings: whitelisted keys only, safe to expose publicly.
@@ -605,18 +658,23 @@ func (uc *AdminUsecase) UpdateSettings(ctx context.Context, values map[string]st
 }
 
 // AdminSummary holds the pending-work counters that drive the admin
-// notification bell and operational badges.
+// notification bell and operational badges. هر شمارنده دقیقاً یک بخش پنل
+// مدیریت است تا نمایشگر قرمزِ عددی هر بخش معنای دقیق داشته باشد.
 type AdminSummary struct {
 	PendingTeachers    int64 `json:"pending_teachers"`
 	PendingServices    int64 `json:"pending_services"`
 	PendingWithdrawals int64 `json:"pending_withdrawals"`
+	OpenDisputes       int64 `json:"open_disputes"`
 	NewSupport         int64 `json:"new_support"`
 	OpenTickets        int64 `json:"open_tickets"`
+	StaffUnread        int64 `json:"staff_unread"`
+	Total              int64 `json:"total"`
 }
 
-// Total sums all pending counters for badge display.
-func (s *AdminSummary) Total() int64 {
-	return s.PendingTeachers + s.PendingServices + s.PendingWithdrawals + s.NewSupport + s.OpenTickets
+// sumTotal computes the badge total; the value is serialized on Total so the
+// app, the legacy web panel and the bot share one number.
+func (s *AdminSummary) sumTotal() int64 {
+	return s.PendingTeachers + s.PendingServices + s.PendingWithdrawals + s.OpenDisputes + s.NewSupport + s.OpenTickets + s.StaffUnread
 }
 
 // Summary computes real-time pending-work counters for the admin panel.
@@ -656,6 +714,21 @@ func (uc *AdminUsecase) Summary(ctx context.Context) (*AdminSummary, error) {
 			return nil, err
 		}
 		summary.OpenTickets = openCount + pendingCount
+		// پیام‌های ناخواندهٔ سمت کارشناس — نمایشگر قرمز «تیکت‌ها».
+		summary.StaffUnread, err = uc.supportChat.StaffUnreadTotal(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
+
+	// اختلاف‌های در انتظار رسیدگی (باز یا در بررسی).
+	if uc.disputes != nil {
+		byStatus, err := uc.disputes.CountOpenByStatus(ctx)
+		if err != nil {
+			return nil, err
+		}
+		summary.OpenDisputes = byStatus[domain.DisputeOpen] + byStatus[domain.DisputeInReview]
+	}
+	summary.Total = summary.sumTotal()
 	return summary, nil
 }

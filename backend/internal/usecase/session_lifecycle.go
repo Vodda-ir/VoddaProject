@@ -263,7 +263,8 @@ func (uc *SessionUsecase) CancelAsTeacher(ctx context.Context, userID, sessionID
 		}
 	}
 	uc.notifyRescheduleClosed(ctx, s)
-	uc.notify(ctx, s.LearnerID, "جلسه لغو شد", "استاد جلسه را لغو کرد و کل مبلغ به کیف پول شما بازگشت. می‌توانید زمان دیگری را رزرو کنید.")
+	uc.notify(ctx, s.LearnerID, "جلسه لغو شد",
+		"🚫 استاد جلسهٔ «"+s.Title+"» را لغو کرد."+"\n↩️ کل مبلغ "+fmt.Sprintf("%d", s.Price)+" تومان به کیف پول شما بازگشت داده شد."+"\n📅 می‌توانید همین حالا زمان دیگری را رزرو کنید؛ ردیف بازگشت وجه در تراکنش‌های کیف پول ثبت شده است.")
 	_ = teacher
 	return s, nil
 }

@@ -32,6 +32,8 @@ export const EMO = {
   chat: "💬", vc: "🎥", back: "↩️", ok: "✅", warn: "⚠️", err: "❌",
   pending: "🟡", done: "✅", cancel: "🚫", refresh: "🔄", gift: "🎁",
   stats: "📈", rate: "⭐", id: "🆔", today: "📌", week: "🗓️",
+  // بخش‌های پنل مدیریت — کادرهای متمایز اعلان‌های ادمین
+  disputes: "⚖️", withdrawals: "💸", finance: "💰", users: "👤", blog: "📰", contact: "📮",
   // وضعیت‌ها
   status: {
     pending: "🟡 در انتظار تأیید استاد",

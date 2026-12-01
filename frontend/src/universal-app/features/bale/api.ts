@@ -17,7 +17,10 @@ export const BLE_BOT_URL = "https://ble.ir/voddabot";
 export async function getBaleLinkStatus(runtime: PlatformRuntime): Promise<BaleLinkStatus> {
   try {
     const response = await runtime.request<ApiEnvelope>("/bot/my-link");
-    const data = asRecord(response.data) ?? {};
+    // خوانش بخشندار و مقاوم: پاسخ بک‌اند پاکت {data:{linked}} است؛ نسخه‌های
+    // قدیمی‌تر بدون پاکت جواب می‌دادند — هر دو شکل پشتیبانی می‌شود تا وضعیت
+    // اتصال در پروفایل اساتید و کاربران هرگز به‌اشتباه «متصل نیست» نشان ندهد.
+    const data = asRecord(response.data) ?? asRecord(response) ?? {};
     return { linked: data.linked === true };
   } catch {
     return { linked: false };
@@ -26,7 +29,7 @@ export async function getBaleLinkStatus(runtime: PlatformRuntime): Promise<BaleL
 
 export async function getBaleDeepLink(runtime: PlatformRuntime): Promise<string> {
   const response = await runtime.request<ApiEnvelope>("/bot/deep-link", { method: "POST" });
-  const data = asRecord(response.data) ?? {};
+  const data = asRecord(response.data) ?? asRecord(response) ?? {};
   return asString(data.url);
 }
 
@@ -35,13 +38,13 @@ export async function getBaleVCLink(runtime: PlatformRuntime, sessionId: number)
     method: "POST",
     body: JSON.stringify({ session_id: sessionId }),
   });
-  const data = asRecord(response.data) ?? {};
+  const data = asRecord(response.data) ?? asRecord(response) ?? {};
   return asString(data.url);
 }
 
 export async function getBaleMiniToken(runtime: PlatformRuntime): Promise<string> {
   const response = await runtime.request<ApiEnvelope>("/bot/mini-link", { method: "POST" });
-  const data = asRecord(response.data) ?? {};
+  const data = asRecord(response.data) ?? asRecord(response) ?? {};
   return asString(data.token);
 }
 

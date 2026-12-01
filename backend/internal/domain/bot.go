@@ -45,6 +45,11 @@ const (
 	// برگزاری جلسه در بله — کارت پیشنهاد/تأیید + کارت حامل مخاطب تماس
 	BotKindBaleCall        = "bale_call"
 	BotKindBaleCallContact = "bale_call_contact"
+
+	// رسیدگی اختلاف جلسات — کارت کامل نتیجه با متن رأی و مبالغ
+	BotKindDispute = "dispute"
+	// پیام‌های بخش‌محور مدیریت — کادر 🛡️ متمایز برای حساب ادمین در بله
+	BotKindAdminNotice = "admin_notice"
 )
 
 // BotButton is one action button of a rich card: inline callback,
@@ -72,7 +77,7 @@ type BotCardData struct {
 	Icon    string          `json:"i,omitempty"`
 	Rows    [][]string      `json:"r,omitempty"`
 	Footer  string          `json:"f,omitempty"`
-	Buttons []BotButton      `json:"b,omitempty"`
+	Buttons []BotButton     `json:"b,omitempty"`
 	Contact *BotCardContact `json:"contact,omitempty"`
 }
 
