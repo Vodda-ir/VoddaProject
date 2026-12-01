@@ -9,6 +9,7 @@ import type { AuthUser, PlatformRuntime } from "../../platform/types";
 import { navigateApp } from "../../router";
 import { messageOf } from "../../ui/errorMessage";
 import { RoleModeSheet } from "../auth/RoleModeSheet";
+import { BaleBotBanner } from "../bale/BaleBotBanner";
 import { getTeacherCeremonyInbox } from "../ceremony/api";
 import { getTeacherDispatchInbox } from "../dispatch/api";
 import { NotificationsBell } from "../notifications/NotificationsBell";
@@ -938,6 +939,10 @@ export function TeacherDashboardScreen({ config }: { config: UniversalAppConfig 
 
         </>
       )}
+
+      {/* بنر دعوت به «ربات بله وُدّا» — پایان‌بخش داشبورد استاد؛ صندوق درخواست‌ها،
+           گزارش صبحگاهی و گزارش هفتگی درآمد از بله می‌آید (اتصال یک‌لمسی) */}
+      <BaleBotBanner role="teacher" />
 
       <RoleModeSheet
         open={roleSheetOpen}

@@ -71,6 +71,7 @@ import { fetchStoriesEnabled, fetchStoriesFeed, type Story } from "../stories/ap
 import { StoryComposer } from "../stories/StoryComposer";
 import { PromoBannerMonafeseh, PromoBannerInstaQuran } from "./PromoBanners";
 import { NeonFeatureCard } from "./NeonFeatureCard";
+import { BaleBotBanner } from "../bale/BaleBotBanner";
 import { fetchChallenges } from "../challenge/api";
 import { BanoTeachersCarousel } from "./BanoTeachersCarousel";
 import type { Teacher } from "../teachers/types";
@@ -1572,6 +1573,10 @@ export function LearnerHomeScreen({ config }: LearnerHomeScreenProps) {
 
       {/* ۱.۱ — بخش ۶ خدمات رایگان — کارت نمایشی بزرگ ثابت؛ اکنون پایان‌بخش خانه */}
       <FreeServicesShowcase cards={freeCards} loading={teachersLoading} runtime={runtime} config={config} wide={wide} />
+
+      {/* ۱.۱۲.۲ — بنر دعوت به «ربات بله وُدّا» — پایان‌بخش خانه؛ دعوت به اتصال یک‌لمسی
+           (لوگوی رسمی بله، متن نقش‌محور، پس از اتصال به حالت آرام «متصل» تبدیل می‌شود) */}
+      <BaleBotBanner role="learner" wide={wide} />
 
       {/* ۱.۱ — بخش ۸ footer: نوار پایین اپ (MobileAppShell) */}
 
