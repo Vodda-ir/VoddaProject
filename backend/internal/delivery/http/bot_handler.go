@@ -254,6 +254,116 @@ func (h *Handler) BotVCContext(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
+// ── برگزاری جلسه در بله — نقاط ربات (با X-Bot-Secret، از دکمه‌های کارت) ────
+
+type botBaleCallRequest struct {
+	ChatID    string `json:"chat_id" binding:"required"`
+	SessionID uint   `json:"session_id" binding:"required"`
+	Kind      string `json:"kind"`
+	Accept    bool   `json:"accept"`
+}
+
+// BotBaleCallPropose proposes holding a session in Bale from the bot card.
+func (h *Handler) BotBaleCallPropose(c *gin.Context) {
+	var req botBaleCallRequest
+	if err := c.ShouldBindJSON(&req); err != nil || req.Kind == "" {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	s, err := h.Bot.ProposeBaleCallByChat(c.Request.Context(), req.ChatID, req.SessionID, req.Kind)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": s.BaleCallStatus})
+}
+
+// BotBaleCallAnswer accepts/rejects the pending proposal from bot buttons.
+func (h *Handler) BotBaleCallAnswer(c *gin.Context) {
+	var req botBaleCallRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	s, err := h.Bot.RespondBaleCallByChat(c.Request.Context(), req.ChatID, req.SessionID, req.Accept)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": s.BaleCallStatus})
+}
+
+// BotBaleCallWithdraw takes a pending proposal back from the bot button.
+func (h *Handler) BotBaleCallWithdraw(c *gin.Context) {
+	var req botBaleCallRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	s, err := h.Bot.WithdrawBaleCallByChat(c.Request.Context(), req.ChatID, req.SessionID)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": s.BaleCallStatus})
+}
+
+// ── برگزاری جلسه در بله — نقاط اپ (کاربر با JWT) ──────────────────────────
+
+// SessionBaleCallPropose lets either party propose the session in Bale.
+func (h *Handler) SessionBaleCallPropose(c *gin.Context) {
+	var req struct {
+		Kind string `json:"kind" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	s, err := h.Bot.ProposeBaleCall(c.Request.Context(), userID(c), paramID(c), req.Kind)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, s)
+}
+
+// SessionBaleCallAnswer lets the other party accept/reject the proposal.
+func (h *Handler) SessionBaleCallAnswer(c *gin.Context) {
+	var req struct {
+		Accept bool `json:"accept"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, domain.ErrValidation)
+		return
+	}
+	s, err := h.Bot.RespondBaleCall(c.Request.Context(), userID(c), paramID(c), req.Accept)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, s)
+}
+
+// SessionBaleCallWithdraw lets the proposer take the pending proposal back.
+func (h *Handler) SessionBaleCallWithdraw(c *gin.Context) {
+	s, err := h.Bot.WithdrawBaleCall(c.Request.Context(), userID(c), paramID(c))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, s)
+}
+
+// SessionBaleCallStatus exposes the current proposal state for polling.
+func (h *Handler) SessionBaleCallStatus(c *gin.Context) {
+	view, err := h.Bot.BaleCallForUser(c.Request.Context(), userID(c), paramID(c))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, view)
+}
+
 // ── نقاط احرازشدهٔ اپ (کاربر با JWT) برای قابلیت‌های ربات ─────────────────
 
 func (h *Handler) BotMyLink(c *gin.Context) {

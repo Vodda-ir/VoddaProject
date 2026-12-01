@@ -193,6 +193,11 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 		authed.POST("/sessions/:id/reschedule", mutationLimiter.Middleware("session-reschedule"), proposeRescheduleHandler(h.Session))
 		authed.POST("/sessions/:id/reschedule/respond", mutationLimiter.Middleware("session-reschedule"), respondRescheduleHandler(h.Session))
 		authed.POST("/sessions/:id/reschedule/withdraw", mutationLimiter.Middleware("session-reschedule"), withdrawRescheduleHandler(h.Session))
+		// برگزاری جلسه در بله — پیشنهاد دوطرفه با پذیرش اجباری طرف مقابل
+		authed.POST("/sessions/:id/bale-call", mutationLimiter.Middleware("session-bale-call"), h.SessionBaleCallPropose)
+		authed.POST("/sessions/:id/bale-call/answer", mutationLimiter.Middleware("session-bale-call"), h.SessionBaleCallAnswer)
+		authed.POST("/sessions/:id/bale-call/withdraw", mutationLimiter.Middleware("session-bale-call"), h.SessionBaleCallWithdraw)
+		authed.GET("/sessions/:id/bale-call", authedLimiter.Middleware("authenticated"), h.SessionBaleCallStatus)
 		authed.POST("/sessions/:id/dispute", mutationLimiter.Middleware("session-dispute"), openDisputeHandler(h.Dispute))
 		authed.GET("/sessions/:id/disputes", authedLimiter.Middleware("authenticated"), sessionDisputesHandler(h.Dispute))
 		authed.GET("/disputes", authedLimiter.Middleware("authenticated"), myDisputesHandler(h.Dispute))
@@ -313,6 +318,9 @@ func NewRouter(cfg *config.Config, h *Handler, tm *token.Manager, readiness func
 			bot.POST("/mini-session", h.BotMiniSession)
 			bot.POST("/vc-token", h.BotVCToken)
 			bot.GET("/vc-context/:token", h.BotVCContext)
+			bot.POST("/bale-call/propose", h.BotBaleCallPropose)
+			bot.POST("/bale-call/answer", h.BotBaleCallAnswer)
+			bot.POST("/bale-call/withdraw", h.BotBaleCallWithdraw)
 		}
 	}
 

@@ -795,11 +795,15 @@ export async function cbSessionDetail(chatId, id) {
   rows.push([`${EMO.time} اتاق جلسه ۱۵ دقیقه پیش از شروع باز می‌شود.`]);
   rows.push([`${EMO.app} ورود از اپ وُدّا → جلسات → همین جلسه.`]);
   rows.push("");
-  rows.push([`${EMO.support} اگر مشکل در برگزاری داشتید (خطا، صداهای نادرست و…)، دکمهٔ زیر کمک جلسهٔ فوری و تماس تصویری بله را برایتان آماده می‌کند.`]);
+  rows.push([`${EMO.vc} اگر می‌خواهید جلسه با تماس صوتی/تصویری بله برگزار شود، دکمهٔ «برگزاری در بله» را بزنید؛ پیشنهاد به طرف مقابل می‌رود و با پذیرش او، مخاطب‌ها برای تماس به هر دو طرف می‌رسد.`]);
+  rows.push([`${EMO.support} اگر مشکل در برگزاری داشتید (خطا، صداهای نادرست و…)، دکمهٔ کمک جلسه سه راه سریع پیشنهاد می‌دهد.`]);
   const text = card(`جلسه #${faDigits(id)}`, rows, "👇 گزینه‌های جلسه", { icon: EMO.sessions });
   return sendMessage(chatId, text, {
     reply_markup: subKbd(
-      [btnData(`${EMO.vc} مشکل در برگزاری؟`, `vcask:${id}`)],
+      [
+        btnData(`${EMO.vc} برگزاری در بله`, `bcall:sel:${id}`),
+        btnData(`${EMO.vc} مشکل در برگزاری؟`, `vcask:${id}`),
+      ],
       "جلسات",
       { after: [btnData(`${EMO.sessions} همهٔ جلسات`, "sessions")] },
     ),
@@ -1501,6 +1505,172 @@ export async function runVcFlow(chatId, vcToken) {
     await sendContact(chatId, other.phone, other.name || "طرف مقابل جلسه");
   }
   return true;
+}
+
+// ============================================================
+// برگزاری جلسه در بله (تماس صوتی/تصویری) — پیشنهاد دوطرفه با پذیرش اجباری
+// ------------------------------------------------------------
+//  • bcall:sel:<id>          → انتخاب نوع تماس (تصویری/صوتی)
+//  • bcall:new:<id>:<kind>   → ثبت پیشنهاد از سمت هر دو طرف
+//  • bcall:acc|rej:<id>      → پذیرش/ردِ طرف مقابل (از دکمه‌های کارت)
+//  • bcall:wd:<id>           → پس گرفتن پیشنهاد توسط پیشنهاددهنده
+// کارت‌های گزارشی «ثبت شد/تأیید شد/مخاطب» همه از صف رویدادهای بک‌اند می‌آیند؛
+// اینجا فقط انتخاب، تأیید کوتاه و خطاهای دوست‌دار کاربر رندر می‌شود.
+// ============================================================
+
+// کارت خطای مشترک نقاط bcall — هر خطا توضیح دقیق دارد
+function bcallErrorCard(chatId, sessionId, e) {
+  const status = e?.status;
+  let why = "خطای غیرمنتظره رخ داد؛ چند لحظه بعد دوباره تلاش کنید.";
+  if (status === 409) why = "پیشنهاد فعلی دیگری روی این جلسه در جریان است یا وضعیت جلسه اجازهٔ پیشنهاد جدید نمی‌دهد.";
+  else if (status === 403) why = "این پیشنهاد متعلق به خودتان است یا به این جلسه دسترسی ندارید.";
+  else if (status === 404) why = "جلسه پیدا نشد؛ ممکن است لغو یا حذف شده باشد.";
+  else if (status === 400 || status === 422) why = "درخواست کامل ثبت نشد؛ دوباره تلاش کنید.";
+  const text = card(
+    "ثبت پاسخ ناموفق",
+    [
+      [`${EMO.warn} پاسخ برای جلسهٔ #${faDigits(sessionId)} ثبت نشد.`],
+      [`${EMO.note} ${why}`],
+      [`${EMO.support} اگر مشکل ادامه داشت، تیکت پشتیبانی فوری پیگیری می‌کند.`],
+    ],
+    "",
+    { icon: EMO.warn },
+  );
+  return sendMessage(chatId, text, {
+    reply_markup: subKbd([btnData(`${EMO.support} تیکت پشتیبانی`, "sup_new")], "جلسات"),
+  });
+}
+
+// انتخاب نوع تماس برای پیشنهاد برگزاری جلسه در بله
+export async function cbBaleCallChoice(chatId, sessionId) {
+  const lk = await lookup(chatId);
+  if (!lk?.linked) {
+    await sendMessage(chatId, TXT.notLinked(lk?.name));
+    return sendLinkMenu(chatId);
+  }
+  const text = card(
+    "برگزاری جلسه در بله",
+    [
+      [`${EMO.vc} جلسهٔ #${faDigits(sessionId)} را از طریق تماس بله برگزار کنید.`],
+      [`${EMO.vc} تماس تصویری: با تصویر زنده — نزدیک‌ترین حالت به کلاس واقعی.`],
+      [`${EMO.phone} تماس صوتی: سبک و کم‌مصرف — مناسب اینترنت ضعیف.`],
+      "",
+      [`${EMO.note} پیشنهاد شما به طرف مقابل ارسال می‌شود؛ پس از پذیرش او، کارت مخاطب برای تماس به هر دو طرف می‌رسد.`],
+    ],
+    "👇 نوع تماس را انتخاب کنید",
+    { icon: EMO.vc },
+  );
+  return sendMessage(chatId, text, {
+    reply_markup: subKbd(
+      [
+        btnData(`${EMO.vc} تماس تصویری`, `bcall:new:${sessionId}:video`),
+        btnData(`${EMO.phone} تماس صوتی`, `bcall:new:${sessionId}:voice`),
+      ],
+      "جلسات",
+    ),
+  });
+}
+
+// ثبت پیشنهاد از سمت ربات (هر دو نقش)
+export async function cbBaleCallPropose(chatId, sessionId, kind) {
+  const lk = await lookup(chatId);
+  if (!lk?.linked) {
+    await sendMessage(chatId, TXT.notLinked(lk?.name));
+    return sendLinkMenu(chatId);
+  }
+  if (kind !== "voice" && kind !== "video") kind = "video";
+  let resp;
+  try {
+    resp = await api("/bot/bale-call/propose", {
+      method: "POST",
+      body: { chat_id: chatId, session_id: Number(sessionId), kind },
+      secret: CTX.cfg.botSecret,
+    });
+  } catch (e) {
+    logErr(`[bcall-propose] ${e.message}`);
+    return bcallErrorCard(chatId, sessionId, e);
+  }
+  if (resp?.status === "pending") {
+    const text = card(
+      "پیشنهاد ارسال شد",
+      [
+        [`${EMO.ok} پیشنهاد برگزاری جلسهٔ #${faDigits(sessionId)} در بله ثبت شد.`],
+        [`${EMO.time} پس از پذیرش طرف مقابل، کارت مخاطب برای تماس به چت شما می‌آید.`],
+      ],
+      "",
+      { icon: EMO.vc },
+    );
+    return sendMessage(chatId, text, { reply_markup: subKbd([]) });
+  }
+  return sendMessage(chatId, TXT.retry);
+}
+
+// پذیرش/رد پیشنهاد از دکمه‌های کارت (طرف مقابل پیشنهاددهنده)
+export async function cbBaleCallRespond(chatId, sessionId, accept) {
+  const lk = await lookup(chatId);
+  if (!lk?.linked) {
+    await sendMessage(chatId, TXT.notLinked(lk?.name));
+    return sendLinkMenu(chatId);
+  }
+  let resp;
+  try {
+    resp = await api("/bot/bale-call/answer", {
+      method: "POST",
+      body: { chat_id: chatId, session_id: Number(sessionId), accept: Boolean(accept) },
+      secret: CTX.cfg.botSecret,
+    });
+  } catch (e) {
+    logErr(`[bcall-respond] ${e.message}`);
+    return bcallErrorCard(chatId, sessionId, e);
+  }
+  const st = resp?.status;
+  if (st === "accepted" || st === "rejected") {
+    const text = card(
+      "پاسخ شما ثبت شد",
+      [
+        st === "accepted"
+          ? [`${EMO.ok} پذیرش شما ثبت شد؛ کارت مخاطب طرف مقابل برای تماس در پیام بعدی می‌آید.`]
+          : [`${EMO.err} ردِ پیشنهاد ثبت شد؛ به پیشنهاددهنده اطلاع داده می‌شود.`],
+      ],
+      "",
+      { icon: EMO.vc },
+    );
+    return sendMessage(chatId, text, { reply_markup: subKbd([]) });
+  }
+  return sendMessage(chatId, TXT.retry);
+}
+
+// پس گرفتن پیشنهاد در انتظار (فقط پیشنهاددهنده)
+export async function cbBaleCallWithdraw(chatId, sessionId) {
+  const lk = await lookup(chatId);
+  if (!lk?.linked) {
+    await sendMessage(chatId, TXT.notLinked(lk?.name));
+    return sendLinkMenu(chatId);
+  }
+  let resp;
+  try {
+    resp = await api("/bot/bale-call/withdraw", {
+      method: "POST",
+      body: { chat_id: chatId, session_id: Number(sessionId) },
+      secret: CTX.cfg.botSecret,
+    });
+  } catch (e) {
+    logErr(`[bcall-withdraw] ${e.message}`);
+    return bcallErrorCard(chatId, sessionId, e);
+  }
+  if (resp?.status === "canceled") {
+    const text = card(
+      "پیشنهاد پس گرفته شد",
+      [
+        [`${EMO.ok} پیشنهاد برگزاری جلسهٔ #${faDigits(sessionId)} در بله پس گرفته شد.`],
+        [`${EMO.note} به طرف مقابل اطلاع داده شد؛ هر زمان می‌توانید دوباره پیشنهاد بدهید.`],
+      ],
+      "",
+      { icon: EMO.vc },
+    );
+    return sendMessage(chatId, text, { reply_markup: subKbd([]) });
+  }
+  return sendMessage(chatId, TXT.retry);
 }
 
 // ============================================================

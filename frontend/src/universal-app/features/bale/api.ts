@@ -11,6 +11,9 @@ export type BaleLinkStatus = {
   linked: boolean;
 };
 
+/** نقطهٔ ورود همیشگی ربات — فقط پشتیبان؛ مسیر اصلی همیشه از سرور می‌آید. */
+export const BLE_BOT_URL = "https://ble.ir/voddabot";
+
 export async function getBaleLinkStatus(runtime: PlatformRuntime): Promise<BaleLinkStatus> {
   try {
     const response = await runtime.request<ApiEnvelope>("/bot/my-link");

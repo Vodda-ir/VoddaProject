@@ -39,6 +39,19 @@ const (
 	SessionAwaitingPayment SessionStatus = "awaiting_payment"
 )
 
+// Bale-call proposal states — برگزاری جلسه از طریق تماس صوتی/تصویری بله.
+// الگوی همان پیشنهاد جابجایی: هر لحظه حداکثر یک پیشنهاد فعال روی جلسه است؛
+// طرف پیشنهاددهنده می‌تواند پس بگیرد و طرف مقابل باید پذیرش یا رد کند.
+const (
+	BaleCallNone     = ""
+	BaleCallVoice    = "voice"
+	BaleCallVideo    = "video"
+	BaleCallPending  = "pending"
+	BaleCallAccepted = "accepted"
+	BaleCallRejected = "rejected"
+	BaleCallCanceled = "canceled"
+)
+
 // TxType enumerates wallet transaction kinds.
 type TxType string
 
@@ -307,7 +320,15 @@ type Session struct {
 	RescheduleNewAt      *time.Time `json:"reschedule_new_at,omitempty"`
 	RescheduleProposedAt *time.Time `json:"reschedule_proposed_at,omitempty"`
 	RescheduleProposedBy string     `gorm:"size:10;default:''" json:"reschedule_proposed_by"`
-	Rated                bool       `gorm:"default:false" json:"rated"`
+	// برگزاری جلسه در بله (تماس صوتی/تصویری پیام‌رسان) — همان الگوی پیشنهاد
+	// جابجایی: هر طرف پیشنهاد می‌دهد، طرف مقابل باید پذیرش کند؛ با پذیرش،
+	// ربات مخاطب طرف مقابل را برای تماس در بله به هر دو طرف می‌رساند.
+	BaleCallKind       string     `gorm:"size:10;default:''" json:"bale_call_kind"`
+	BaleCallStatus     string     `gorm:"size:10;default:''" json:"bale_call_status"`
+	BaleCallProposedBy string     `gorm:"size:10;default:''" json:"bale_call_proposed_by"`
+	BaleCallProposedAt *time.Time `json:"bale_call_proposed_at,omitempty"`
+	BaleCallAnsweredAt *time.Time `json:"bale_call_answered_at,omitempty"`
+	Rated              bool       `gorm:"default:false" json:"rated"`
 	CreatedAt            time.Time  `json:"created_at"`
 	UpdatedAt            time.Time  `json:"updated_at"`
 

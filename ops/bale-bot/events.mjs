@@ -8,7 +8,7 @@
 //   اگر data نبود → متن خام در قالب کارت عمومی نمایش داده می‌شود.
 // ============================================================
 
-import { api, sendMessage, log, logErr } from "./api.mjs";
+import { api, sendMessage, sendContact, log, logErr } from "./api.mjs";
 import { EMO, card, pairButtons, btnUrl, btnMenu, btnHelp, dedupeButtons } from "./ui.mjs";
 import { CTX } from "./flows.mjs";
 
@@ -28,6 +28,8 @@ const KIND_META = {
   ceremony: { icon: EMO.ceremonies, title: "مراسم" },
   challenge: { icon: EMO.gift, title: "چالش" },
   vc_fallback: { icon: EMO.vc, title: "جلسهٔ فوری" },
+  bale_call: { icon: EMO.vc, title: "جلسه در بله" },
+  bale_call_contact: { icon: EMO.vc, title: "مخاطب جلسه در بله" },
   daily_digest: { icon: EMO.today, title: "برنامهٔ امروز" },
   weekly_report: { icon: EMO.stats, title: "گزارش هفتگی" },
   link_welcome: { icon: EMO.link, title: "اتصال حساب" },
@@ -69,7 +71,9 @@ export function renderEvent(ev) {
     const items = dedupeButtons(buttonsOf(d.b));
     if (items.length % 2 === 1) items.push(btnMenu);
     if (!items.length) items.push(btnMenu, btnHelp);
-    return { text, markup: { inline_keyboard: pairButtons(items) } };
+    // مخاطب تماس بله — پس از کارت، کارت مخاطب واقعی هم ارسال می‌شود
+    const contact = d.contact && d.contact.phone ? { name: String(d.contact.name || "طرف مقابل"), phone: String(d.contact.phone) } : null;
+    return { text, markup: { inline_keyboard: pairButtons(items) }, contact };
   }
   // fallback عمومی
   const meta = KIND_META[kind] || { icon: EMO.notif, title: "اعلان وُدّا" };
@@ -78,6 +82,7 @@ export function renderEvent(ev) {
   return {
     text,
     markup: { inline_keyboard: pairButtons([btnMenu, btnHelp]) },
+    contact: null,
   };
 }
 
@@ -106,9 +111,14 @@ export function makeEventsTick(state, saveState, { dry = false } = {}) {
       const ids = [];
       for (const ev of events) {
         if (ev?.id !== undefined && ev?.id !== null) ids.push(ev.id);
-        const { text, markup } = renderEvent(ev);
+        const { text, markup, contact } = renderEvent(ev);
         const ok = await sendMessage(ev?.chat_id, text, markup ? { reply_markup: markup } : {});
         if (!ok) allOk = false;
+        // کارت مخاطب تماس بله — مخاطب واقعی طرف مقابل برای تماس یک‌لمسی
+        if (ok && contact?.phone) {
+          const contactOk = await sendContact(ev?.chat_id, contact.phone, contact.name);
+          if (!contactOk) logErr(`[events] contact failed chat=${ev?.chat_id}`);
+        }
       }
       state.eventCursor = cursor;
       saveState();

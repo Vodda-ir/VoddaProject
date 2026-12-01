@@ -25,10 +25,10 @@ import { Icon, colors, typography } from "../../ui";
 import { useAppearance } from "../../ui/appearance";
 import { usePlatform } from "../../platform/context";
 import { resolveAssetUrl } from "../../platform/asset";
-import { getBaleDeepLink, getBaleLinkStatus, openBaleLink } from "./api";
+import { BLE_BOT_URL, getBaleDeepLink, getBaleLinkStatus, openBaleLink } from "./api";
 
-/** نقطهٔ ورود همیشگی — فقط پشتیبان؛ مسیر اصلی همیشه از سرور می‌آید. */
-export const BLE_BOT_URL = "https://ble.ir/voddabot";
+/** بازنشر نقطهٔ ورود همیشگی برای هم‌سازگاری با نسخه‌های قبلی. */
+export { BLE_BOT_URL };
 
 /* ─── پالت رسمی آیکون بله (برداشت مستقیم از لوگوی رسمی) ─── */
 const BALE_MINT = "#6BC1A6";

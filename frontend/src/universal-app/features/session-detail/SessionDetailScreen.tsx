@@ -4,7 +4,7 @@
 // کادر وضعیت با حاشیهٔ برجسته، مشخصات کامل جلسه، چت هماهنگی طرفین،
 // شروع کلاس تصویری، تأیید/رد برای استاد، پایان جلسه و نظرسنجی برای شاگرد.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { UniversalAppConfig } from "../../config";
 import { usePlatform } from "../../platform/context";
 import { navigateApp } from "../../router";
@@ -27,7 +27,8 @@ import {
   typography,
 } from "../../ui";
 import { messageOf } from "../../ui/errorMessage";
-import { getBaleVCLink, openBaleLink } from "../bale/api";
+import { showToast } from "../../ui/toast";
+import { BLE_BOT_URL, getBaleDeepLink, getBaleVCLink, openBaleLink } from "../bale/api";
 import { formatWalletAmount } from "../wallet/WalletTransactionCard";
 import { localizedDigits } from "../../ui/persian";
 import { formatAppDate, formatAppDateTime } from "../../ui/jalali";
@@ -40,9 +41,11 @@ import {
 } from "../sessions/ReviewFactorStars";
 import {
   acceptTeacherSession,
+  answerBaleCall,
   cancelSessionAsLearner,
   cancelSessionAsTeacher,
   completeTeacherSession,
+  getBaleCallStatus,
   getBbbJoin,
   getRefundPreview,
   getSessionDetail,
@@ -51,10 +54,12 @@ import {
   getTeacherUnseenSessionCount,
   isMyMessage,
   openSessionDispute,
+  proposeBaleCall,
   proposeSessionReschedule,
   rejectTeacherSession,
   respondSessionReschedule,
   sendSessionMessage,
+  withdrawBaleCall,
   withdrawSessionReschedule,
   type DisputeReason,
   type RefundPreviewData,
@@ -90,6 +95,59 @@ function officialTime(detail: SessionDetailData, lang: "fa" | "en", L: (text: st
 
 function startMs(detail: SessionDetailData): number {
   return Date.parse(detail.scheduledAt);
+}
+
+/* ─── پالت رسمی آیکون بله (هم‌خانوادهٔ بنر ربات) ─── */
+const BALE_GRADIENT = "linear-gradient(120deg, #3E9C81 0%, #4A8A95 48%, #362569 100%)";
+const BALE_PURPLE = "#362569";
+const BALE_PANEL = "linear-gradient(150deg, #f3fbf8 0%, #eef5f7 48%, #f3f0fa 100%)";
+
+/** برچسب فارسی نوع تماس بله برای پیشنهاد جلسه. */
+function baleCallKindLabel(kind: string, L: (text: string) => string): string {
+  return kind === "voice" ? L("تماس صوتی بله") : L("تماس تصویری بله");
+}
+
+/** دکمهٔ قرصی با گرادیان رسمی بله — ورود تمیز و برجسته به جریان جلسه در بله. */
+function BaleGradientButton({
+  loading,
+  onClick,
+  children,
+  ariaLabel,
+}: {
+  loading?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  ariaLabel: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={loading}
+      aria-label={ariaLabel}
+      className="vodda-tappable"
+      style={{
+        width: "100%",
+        minHeight: 50,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+        border: 0,
+        borderRadius: 16,
+        cursor: loading ? "wait" : "pointer",
+        fontFamily: typography.fontFamily,
+        fontSize: 13.5,
+        fontWeight: 900,
+        color: "#ffffff",
+        background: BALE_GRADIENT,
+        boxShadow: "0 8px 20px rgba(54, 37, 105, .32), inset 0 1px 0 rgba(255, 255, 255, .28)",
+        opacity: loading ? 0.75 : 1,
+      }}
+    >
+      {loading ? <Icon name="refresh" size={17} /> : children}
+    </button>
+  );
 }
 
 /** پنجرهٔ ورود به کلاس تصویری: ۱۰ دقیقه قبل از شروع تا بعد از پایان. */
@@ -337,7 +395,9 @@ export function SessionDetailScreen({
   const [liveOpen, setLiveOpen] = useState(false);
   const [bbbBusy, setBbbBusy] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [vcBusy, setVcBusy] = useState(false);
+  // برگزاری جلسه در بله — شیت انتخاب نوع تماس + وضعیت مشغولی جریان بله
+  const [baleChoiceOpen, setBaleChoiceOpen] = useState(false);
+  const [baleBusy, setBaleBusy] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -454,6 +514,16 @@ export function SessionDetailScreen({
     };
   }, [cancelOpen, detail, runtime]);
 
+  // جلسه در بله — اگر طرف مقابل از ربات یا اپ پاسخ داد، صفحه به‌صورت خودکار تازه می‌شود
+  useEffect(() => {
+    if (!detail || detail.baleCallStatus !== "pending") return;
+    const timer = window.setInterval(async () => {
+      const status = await getBaleCallStatus(runtime, detail.id);
+      if (status && status !== "pending") void load();
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [detail, runtime, load]);
+
   // کلاس کامل بیگ‌بلوباتن — URL امضاشده از سرور گرفته و در مرورگر باز می‌شود
   // (اپ: مرورگر سیستم؛ وب: تب جدید). برگزاری جلسات تصویری فعلاً فقط روی
   // بیگ‌بلوباتن است؛ اتاق P2P وُدّا پنهان ولی دست‌نخورده مانده (پرچم feature-flags).
@@ -472,21 +542,34 @@ export function SessionDetailScreen({
     }
   }, [detail, runtime, L, t]);
 
-  // جلسهٔ فوری بله — اگر اتاق/اینترنت مشکل داشت، تماس تصویری بله بین طرفین
-  const continueInBale = useCallback(async () => {
-    if (!detail || vcBusy) return;
-    setVcBusy(true);
+  // جلسه در بله — ورود به گفت‌وگوی ربات (پیوند عمیق یک‌بارمصرف)
+  const openBaleChat = useCallback(async () => {
+    if (!detail) return;
+    setBaleBusy(true);
+    try {
+      const url = await getBaleDeepLink(runtime);
+      openBaleLink(url || BLE_BOT_URL);
+    } catch {
+      openBaleLink(BLE_BOT_URL);
+    } finally {
+      setBaleBusy(false);
+    }
+  }, [detail, runtime]);
+
+  // جلسه در بله — کارت مخاطب و راهنمای تماس (جریان واسطه‌گری VC)
+  const openBaleMediation = useCallback(async () => {
+    if (!detail) return;
+    setBaleBusy(true);
     try {
       const url = await getBaleVCLink(runtime, detail.id);
       if (url) openBaleLink(url);
-      else setActionError(L("فعال‌سازی جلسهٔ فوری بله در حال آماده‌سازی است."));
+      else showToast(L("کارت مخاطب در بله آماده نشد؛ از «ورود به گفت‌وگوی بله» استفاده کنید."), "info");
     } catch {
-      setActionError(L("فعال‌سازی جلسهٔ فوری بله در حال آماده‌سازی است."));
+      showToast(L("کارت مخاطب در بله آماده نشد؛ از «ورود به گفت‌وگوی بله» استفاده کنید."), "info");
     } finally {
-      setVcBusy(false);
-      setHelpOpen(false);
+      setBaleBusy(false);
     }
-  }, [detail, runtime, vcBusy, L]);
+  }, [detail, runtime, L]);
 
   async function runAction(action: () => Promise<void>) {
     if (busy) return;
@@ -571,6 +654,14 @@ export function SessionDetailScreen({
   const rescheduleActive =
     Boolean(detail.rescheduleNewAt) &&
     (detail.status === "pending" || detail.status === "confirmed");
+  // برگزاری جلسه در بله — پیشنهاددهنده، آیکون نوع تماس و نمایش کارت
+  const baleCallProposerIsMe =
+    (detail.baleCallProposedBy === "learner" && isLearner) ||
+    (detail.baleCallProposedBy === "teacher" && isTeacher);
+  const baleCallLive = detail.baleCallStatus === "pending" || detail.baleCallStatus === "accepted";
+  const baleCallIcon: "phone" | "video" = detail.baleCallKind === "voice" ? "phone" : "video";
+  const baleCallCardVisible =
+    detail.status === "pending" || detail.status === "confirmed";
   // فاز ۱ — اعتراض‌ها: ثبت گزارش جدید فقط وقتی اعتراضِ باز/در‌حال‌بررسی وجود ندارد
   const canFileDispute = !disputes.some((item) => item.status === "open" || item.status === "in_review");
   const factorsComplete = reviewFactorsComplete(factorScores);
@@ -791,6 +882,212 @@ export function SessionDetailScreen({
               </div>
             </>
           )}
+        </Card>
+      ) : null}
+
+      {/* برگزاری جلسه در بله — پیشنهاد دوطرفه با پذیرش اجباری طرف مقابل؛
+          با پذیرش، ربات مخاطب طرف مقابل را برای تماس صوتی/تصویری به چت هر دو طرف می‌فرستد */}
+      {baleCallCardVisible ? (
+        <Card
+          role="status"
+          aria-label={L("برگزاری جلسه در بله")}
+          style={{
+            display: "grid",
+            gap: 10,
+            padding: 16,
+            borderRadius: 22,
+            border: "1.5px solid rgba(54, 37, 105, .22)",
+            background: BALE_PANEL,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span
+              aria-hidden="true"
+              style={{
+                width: 42,
+                height: 42,
+                display: "grid",
+                placeItems: "center",
+                borderRadius: 14,
+                flex: "0 0 42px",
+                background: BALE_GRADIENT,
+                color: "#ffffff",
+                boxShadow: "0 6px 14px rgba(54, 37, 105, .28)",
+              }}
+            >
+              <Icon name={baleCallIcon} size={21} />
+            </span>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <strong style={{ display: "block", fontSize: 13.5, fontWeight: 800, color: colors.ink }}>
+                {detail.baleCallStatus === "accepted"
+                  ? L("جلسه در بله آماده است")
+                  : detail.baleCallStatus === "pending"
+                    ? baleCallProposerIsMe
+                      ? L("پیشنهاد شما در انتظار پذیرش است")
+                      : L("درخواست برگزاری جلسه در بله")
+                    : L("برگزاری جلسه در بله")}
+              </strong>
+              <span style={{ display: "block", fontSize: 11.5, color: "rgba(56, 47, 77, .8)", marginTop: 1, lineHeight: 1.8 }}>
+                {detail.baleCallStatus === "accepted"
+                  ? L("کارت مخاطب طرف مقابل به چت ربات بله ارسال شد؛ روی کارت بزنید و تماس را شروع کنید.")
+                  : detail.baleCallStatus === "pending"
+                    ? baleCallProposerIsMe
+                      ? L("پس از پذیرش {n}، کارت مخاطب برای تماس به چت بلهٔ شما می‌آید.").replace("{n}", peerLabel)
+                      : L("{n} پیشنهاد کرده این جلسه با {k} در بله برگزار شود.").replace("{n}", peerLabel).replace("{k}", baleCallKindLabel(detail.baleCallKind, L))
+                    : L("تماس صوتی و تصویری رایگان پیام‌رسان بله — پیشنهاد شما به طرف مقابل می‌رود و با پذیرش او، مخاطب‌ها به هر دو طرف می‌رسد.")}
+              </span>
+            </div>
+            {detail.baleCallStatus === "pending" ? (
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "4px 10px",
+                  borderRadius: 999,
+                  flex: "0 0 auto",
+                  fontSize: 10.5,
+                  fontWeight: 800,
+                  color: BALE_PURPLE,
+                  background: "rgba(54, 37, 105, .08)",
+                  border: "1px solid rgba(54, 37, 105, .24)",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {L("در انتظار پذیرش")}
+              </span>
+            ) : detail.baleCallStatus === "accepted" ? (
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "4px 10px",
+                  borderRadius: 999,
+                  flex: "0 0 auto",
+                  fontSize: 10.5,
+                  fontWeight: 800,
+                  color: "#1F7A5C",
+                  background: "rgba(111, 193, 166, .20)",
+                  border: "1px solid rgba(31, 122, 92, .30)",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {L("آمادهٔ تماس")}
+              </span>
+            ) : null}
+          </div>
+
+          {baleCallLive ? (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 7,
+                padding: "10px 13px",
+                borderRadius: 13,
+                background: "rgba(255, 255, 255, .8)",
+                border: `1px solid ${colors.sand150}`,
+                color: colors.ink,
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              <Icon name={baleCallIcon} size={15} style={{ flex: "0 0 auto", color: BALE_PURPLE }} />
+              {baleCallKindLabel(detail.baleCallKind, L)}
+              <span style={{ fontSize: 10.5, color: colors.inkMuted, fontWeight: 700 }}>
+                · {L("جلسهٔ #{n}").replace("{n}", localizedDigits(detail.id, lang))}
+              </span>
+            </div>
+          ) : null}
+
+          {detail.baleCallStatus === "accepted" ? (
+            <>
+              <BaleGradientButton
+                loading={baleBusy}
+                onClick={() => void openBaleChat()}
+                ariaLabel={L("ورود به گفت‌وگوی ربات بله")}
+              >
+                <Icon name="message" size={17} />
+                {L("ورود به گفت‌وگوی بله")}
+              </BaleGradientButton>
+              <Button
+                variant="secondary"
+                fullWidth
+                loading={baleBusy}
+                disabled={baleBusy}
+                onClick={() => void openBaleMediation()}
+                style={{ minHeight: 46 }}
+              >
+                <Icon name="video" size={17} />
+                {L("کارت مخاطب و راهنمای تماس")}
+              </Button>
+            </>
+          ) : detail.baleCallStatus === "pending" ? (
+            baleCallProposerIsMe ? (
+              <Button
+                variant="secondary"
+                fullWidth
+                loading={busy}
+                onClick={() =>
+                  void runAction(async () => {
+                    await withdrawBaleCall(runtime, detail.id);
+                    showToast(L("پیشنهاد پس گرفته شد؛ به طرف مقابل اطلاع داده شد."), "info");
+                  })
+                }
+              >
+                <Icon name="refresh" size={17} />
+                {L("پس گرفتن پیشنهاد")}
+              </Button>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <Button
+                  variant="secondary"
+                  loading={busy}
+                  onClick={() =>
+                    void runAction(async () => {
+                      await answerBaleCall(runtime, detail.id, false);
+                      showToast(L("پیشنهاد رد شد؛ به پیشنهاددهنده اطلاع داده شد."), "info");
+                    })
+                  }
+                >
+                  <Icon name="x" size={16} />
+                  {L("رد")}
+                </Button>
+                <Button
+                  loading={busy}
+                  onClick={() =>
+                    void runAction(async () => {
+                      await answerBaleCall(runtime, detail.id, true);
+                      showToast(L("پذیرش ثبت شد؛ کارت مخاطب به چت ربات بله ارسال شد."));
+                    })
+                  }
+                >
+                  <Icon name="checkCircle" size={17} />
+                  {L("پذیرش")}
+                </Button>
+              </div>
+            )
+          ) : (
+            <BaleGradientButton
+              loading={baleBusy}
+              onClick={() => setBaleChoiceOpen(true)}
+              ariaLabel={L("پیشنهاد برگزاری جلسه در بله")}
+            >
+              <Icon name="video" size={17} />
+              {detail.baleCallStatus ? L("پیشنهاد جدید در بله") : L("پیشنهاد برگزاری در بله")}
+            </BaleGradientButton>
+          )}
+
+          {detail.baleCallStatus === "rejected" ? (
+            <span style={{ fontSize: 11, color: colors.inkMuted, textAlign: "center" }}>
+              {L("پیشنهاد قبلی رد شد؛ می‌توانید هر زمان پیشنهاد تازه‌ای بدهید.")}
+            </span>
+          ) : detail.baleCallStatus === "canceled" ? (
+            <span style={{ fontSize: 11, color: colors.inkMuted, textAlign: "center" }}>
+              {L("پیشنهاد قبلی پس گرفته شد؛ می‌توانید دوباره پیشنهاد بدهید.")}
+            </span>
+          ) : null}
         </Card>
       ) : null}
 
@@ -1456,15 +1753,22 @@ export function SessionDetailScreen({
         </div>
       </Sheet>
 
-      {/* فاز C — شیت کمک جلسه: ادامه از طریق بله / تلاش اتاق / گزارش مشکل */}
+      {/* فاز C — شیت کمک جلسه: پیشنهاد برگزاری از طریق بله / تلاش اتاق */}
       <Sheet open={helpOpen} title={L("مشکل در برگزاری جلسه")} onClose={() => setHelpOpen(false)}>
         <div style={{ display: "grid", gap: spacing.md }}>
           <span style={{ fontSize: 12.5, fontWeight: 600, color: colors.inkMuted, lineHeight: 2 }}>
-            {L("اگر اتاق جلسه باز نشد یا صدا و تصویر مشکل داشت، می‌توانید همین حالا از طریق تماس تصویری بله با طرف مقابل جلسه را ادامه دهید؛ هر دو طرف مطلع می‌شوند.")}
+            {L("اگر اتاق جلسه باز نشد یا صدا و تصویر مشکل داشت، می‌توانید برگزاری جلسه را از طریق تماس صوتی/تصویری بله پیشنهاد دهید؛ پس از پذیرش طرف مقابل، مخاطب‌ها برای تماس به چت بلهٔ هر دو طرف می‌رسد.")}
           </span>
-          <Button fullWidth loading={vcBusy} onClick={() => void continueInBale()} style={{ minHeight: 48 }}>
+          <Button
+            fullWidth
+            onClick={() => {
+              setHelpOpen(false);
+              setBaleChoiceOpen(true);
+            }}
+            style={{ minHeight: 48 }}
+          >
             <Icon name="video" size={18} />
-            {L("ادامه از طریق تماس تصویری بله")}
+            {L("برگزاری جلسه از طریق بله")}
           </Button>
           <Button
             variant="secondary"
@@ -1479,6 +1783,81 @@ export function SessionDetailScreen({
             <Icon name="refresh" size={17} />
             {L("تلاش دوباره اتاق جلسه")}
           </Button>
+        </div>
+      </Sheet>
+
+      {/* برگزاری جلسه در بله — انتخاب نوع تماس (تصویری/صوتی) */}
+      <Sheet open={baleChoiceOpen} title={L("برگزاری جلسه در بله")} onClose={() => setBaleChoiceOpen(false)}>
+        <div style={{ display: "grid", gap: spacing.md }}>
+          <span style={{ fontSize: 12.5, fontWeight: 600, color: colors.inkMuted, lineHeight: 2 }}>
+            {L("نوع تماس را انتخاب کنید؛ پیشنهاد به طرف مقابل می‌رود و پس از پذیرش او، کارت مخاطب برای تماس به چت بلهٔ هر دو طرف می‌رسد. تماس صوتی و تصویری بله رایگان است.")}
+          </span>
+          {[
+            {
+              kind: "video" as const,
+              icon: "video" as const,
+              title: L("تماس تصویری بله"),
+              desc: L("با تصویر زنده — نزدیک‌ترین حالت به کلاس واقعی"),
+            },
+            {
+              kind: "voice" as const,
+              icon: "phone" as const,
+              title: L("تماس صوتی بله"),
+              desc: L("سبک و کم‌مصرف — مناسب اینترنت ضعیف"),
+            },
+          ].map((option) => (
+            <button
+              key={option.kind}
+              type="button"
+              disabled={busy || baleBusy}
+              className="vodda-tappable"
+              aria-label={option.title}
+              onClick={() => {
+                void runAction(async () => {
+                  await proposeBaleCall(runtime, detail.id, option.kind);
+                  showToast(L("پیشنهاد برگزاری در بله ثبت شد؛ پس از پذیرش طرف مقابل، کارت مخاطب به چت بله می‌آید."));
+                }).finally(() => setBaleChoiceOpen(false));
+              }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                padding: "13px 14px",
+                borderRadius: 16,
+                cursor: busy || baleBusy ? "wait" : "pointer",
+                textAlign: "start",
+                fontFamily: typography.fontFamily,
+                background: BALE_PANEL,
+                border: "1.5px solid rgba(54, 37, 105, .22)",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 42,
+                  height: 42,
+                  display: "grid",
+                  placeItems: "center",
+                  borderRadius: 13,
+                  flex: "0 0 42px",
+                  background: BALE_GRADIENT,
+                  color: "#ffffff",
+                  boxShadow: "0 6px 14px rgba(54, 37, 105, .28)",
+                }}
+              >
+                <Icon name={option.icon} size={20} />
+              </span>
+              <span style={{ minWidth: 0, flex: 1 }}>
+                <strong style={{ display: "block", fontSize: 13, fontWeight: 800, color: colors.ink }}>
+                  {option.title}
+                </strong>
+                <span style={{ display: "block", fontSize: 11, color: "rgba(56, 47, 77, .8)", marginTop: 2 }}>
+                  {option.desc}
+                </span>
+              </span>
+              <Icon name="chevronL" size={16} style={{ flex: "0 0 auto", color: BALE_PURPLE }} />
+            </button>
+          ))}
         </div>
       </Sheet>
 

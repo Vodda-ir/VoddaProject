@@ -44,6 +44,12 @@ export type SessionDetailData = {
   rescheduleProposedAt: string | null;
   /** پیشنهاددهندهٔ جابجایی — "learner" | "teacher" | خالی. */
   rescheduleProposedBy: "learner" | "teacher" | "";
+  /** برگزاری جلسه در بله — نوع تماس پیشنهادی: صوتی/تصویری یا خالی. */
+  baleCallKind: "voice" | "video" | "";
+  /** وضعیت پیشنهاد جلسه در بله: در انتظار/پذیرفته/رد/پس‌گرفته یا خالی. */
+  baleCallStatus: "pending" | "accepted" | "rejected" | "canceled" | "";
+  /** پیشنهاددهندهٔ جلسه در بله — "learner" | "teacher" | خالی. */
+  baleCallProposedBy: "learner" | "teacher" | "";
 };
 
 export type SessionMessageKind = "text" | "audio" | "image";
@@ -125,6 +131,19 @@ function parseSessionDetail(value: unknown): SessionDetailData | null {
     rescheduleProposedBy:
       row.reschedule_proposed_by === "learner" || row.reschedule_proposed_by === "teacher"
         ? row.reschedule_proposed_by
+        : "",
+    baleCallKind:
+      row.bale_call_kind === "voice" || row.bale_call_kind === "video" ? row.bale_call_kind : "",
+    baleCallStatus:
+      row.bale_call_status === "pending" ||
+      row.bale_call_status === "accepted" ||
+      row.bale_call_status === "rejected" ||
+      row.bale_call_status === "canceled"
+        ? row.bale_call_status
+        : "",
+    baleCallProposedBy:
+      row.bale_call_proposed_by === "learner" || row.bale_call_proposed_by === "teacher"
+        ? row.bale_call_proposed_by
         : "",
   };
 }
@@ -366,6 +385,60 @@ export async function withdrawSessionReschedule(
   await runtime.request<ApiEnvelope>(`/sessions/${sessionId}/reschedule/withdraw`, {
     method: "POST",
   });
+}
+
+// ── برگزاری جلسه در بله (تماس صوتی/تصویری پیام‌رسان) ─────────────────────
+
+/** پیشنهاد برگزاری جلسه در بله از سمت هر دو نقش؛ قطعی فقط با پذیرش طرف مقابل. */
+export async function proposeBaleCall(
+  runtime: PlatformRuntime,
+  sessionId: number,
+  kind: "voice" | "video",
+): Promise<void> {
+  assertValidSessionId(sessionId);
+  await runtime.request<ApiEnvelope>(`/sessions/${sessionId}/bale-call`, {
+    method: "POST",
+    body: JSON.stringify({ kind }),
+  });
+}
+
+/** پذیرش یا رد پیشنهاد جلسه در بله — فقط طرف غیرِ پیشنهاددهنده. */
+export async function answerBaleCall(
+  runtime: PlatformRuntime,
+  sessionId: number,
+  accept: boolean,
+): Promise<void> {
+  assertValidSessionId(sessionId);
+  await runtime.request<ApiEnvelope>(`/sessions/${sessionId}/bale-call/answer`, {
+    method: "POST",
+    body: JSON.stringify({ accept }),
+  });
+}
+
+/** پس گرفتن پیشنهاد در انتظار توسط خودِ پیشنهاددهنده. */
+export async function withdrawBaleCall(runtime: PlatformRuntime, sessionId: number): Promise<void> {
+  assertValidSessionId(sessionId);
+  await runtime.request<ApiEnvelope>(`/sessions/${sessionId}/bale-call/withdraw`, {
+    method: "POST",
+  });
+}
+
+/** وضعیت لحظه‌ای پیشنهاد جلسه در بله — برای polling صفحهٔ جلسه. */
+export async function getBaleCallStatus(
+  runtime: PlatformRuntime,
+  sessionId: number,
+): Promise<"pending" | "accepted" | "rejected" | "canceled" | ""> {
+  assertValidSessionId(sessionId);
+  try {
+    const response = await runtime.request<ApiEnvelope>(`/sessions/${sessionId}/bale-call`);
+    const row = record(response.data);
+    const status = text(row?.status);
+    return status === "pending" || status === "accepted" || status === "rejected" || status === "canceled"
+      ? status
+      : "";
+  } catch {
+    return "";
+  }
 }
 
 /** لغو جلسه از سوی استاد — قرآن‌آموز همیشه بازگشت کامل وجه می‌گیرد. */

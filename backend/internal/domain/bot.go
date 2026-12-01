@@ -41,6 +41,10 @@ const (
 	BotKindVCFallback     = "vc_fallback"
 	BotKindDailyDigest    = "daily_digest"
 	BotKindWeeklyReport   = "weekly_report"
+
+	// برگزاری جلسه در بله — کارت پیشنهاد/تأیید + کارت حامل مخاطب تماس
+	BotKindBaleCall        = "bale_call"
+	BotKindBaleCallContact = "bale_call_contact"
 )
 
 // BotButton is one action button of a rich card: inline callback,
@@ -52,15 +56,24 @@ type BotButton struct {
 	Section  string `json:"s,omitempty"`
 }
 
+// BotCardContact is the optional contact-delivery payload of a rich card:
+// the bot renders the card text, then sends this contact so the other party
+// is one tap away for the Bale voice/video call.
+type BotCardContact struct {
+	Name  string `json:"name"`
+	Phone string `json:"phone"`
+}
+
 // BotCardData is the structured, layout-agnostic payload of a rich bot card.
 // The bot renders t/r/f with the shared design system and builds the keyboard
 // from b. Text stays the plain fallback for older bot versions.
 type BotCardData struct {
-	Title   string      `json:"t,omitempty"`
-	Icon    string      `json:"i,omitempty"`
-	Rows    [][]string  `json:"r,omitempty"`
-	Footer  string      `json:"f,omitempty"`
-	Buttons []BotButton `json:"b,omitempty"`
+	Title   string          `json:"t,omitempty"`
+	Icon    string          `json:"i,omitempty"`
+	Rows    [][]string      `json:"r,omitempty"`
+	Footer  string          `json:"f,omitempty"`
+	Buttons []BotButton      `json:"b,omitempty"`
+	Contact *BotCardContact `json:"contact,omitempty"`
 }
 
 // Marshal renders the card data as compact JSON for the outbox Data column.
