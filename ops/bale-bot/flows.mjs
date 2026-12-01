@@ -13,7 +13,7 @@ import {
   logErr,
 } from "./api.mjs";
 import {
-  EMO, SEP, BRAND, card, pairButtons, btnMenu, btnUrl, btnData,
+  EMO, BRAND, card, pairButtons, btnMenu, btnUrl, btnData, btnHelp,
   subKbd, faToman, faDigits, faDateTime, faDate, faClock,
   sessionStatus, txType, roleLabel, TXT, BOT_USER,
 } from "./ui.mjs";
@@ -98,20 +98,25 @@ export async function lookup(chatId) {
 }
 
 // ---------- کیبورد منوی اصلی (reply) ----------
+// همهٔ ردیف‌ها دودکمه‌ای و بدون هیچ دکمهٔ تکراری
 export function mainReplyKeyboard(linked, role) {
   const rows = [];
   rows.push([{ text: "📖 خدمات وُدّا" }, { text: "🏠 خانه" }]);
   if (linked && role === "teacher") {
     rows.push([{ text: "📥 درخواست‌های من" }, { text: "👨‍🏫 جلسات استاد" }]);
     rows.push([{ text: "💳 کیف پول" }, { text: "🔔 اعلان‌ها" }]);
+    rows.push([{ text: "🆘 پشتیبانی" }, { text: "⚙️ تنظیمات" }]);
+    rows.push([{ text: "🚀 مینی‌اپ وُدّا" }, { text: "ℹ️ دربارهٔ وُدّا" }]);
   } else if (linked) {
     rows.push([{ text: "📅 جلسات من" }, { text: "💳 کیف پول" }]);
     rows.push([{ text: "🔔 اعلان‌ها" }, { text: "📊 حساب من" }]);
+    rows.push([{ text: "🆘 پشتیبانی" }, { text: "⚙️ تنظیمات" }]);
+    rows.push([{ text: "🚀 مینی‌اپ وُدّا" }, { text: "ℹ️ دربارهٔ وُدّا" }]);
   } else {
-    rows.push([{ text: "🔗 اتصال حساب وُدّا" }, { text: "ℹ️ دربارهٔ وُدّا" }]);
+    rows.push([{ text: "🔗 اتصال حساب وُدّا" }, { text: "🚀 مینی‌اپ وُدّا" }]);
+    rows.push([{ text: "🆘 پشتیبانی" }, { text: "⚙️ تنظیمات" }]);
+    rows.push([{ text: "ℹ️ دربارهٔ وُدّا" }]);
   }
-  rows.push([{ text: "🆘 پشتیبانی" }, { text: "⚙️ تنظیمات" }]);
-  rows.push([{ text: "🚀 مینی‌اپ وُدّا" }]);
   return { keyboard: rows, resize_keyboard: true };
 }
 
@@ -123,8 +128,14 @@ export function mainMenuText(linked, role, name) {
       [
         [`${EMO.about} ${BRAND} پلتفرم آموزش قرآن و مداحی است؛ از یافتن استاد و دوره تا رزرو جلسه، فراخوان مراسم و کیف پول.`],
         "",
-        [`${EMO.services} اساتید و دوره‌ها را همین‌جا ببینید.`],
-        [`${EMO.link} برای جلسات، کیف پول و گزارش‌های اختصاصی، حساب وُدّای خود را متصل کنید.`],
+        [`${EMO.services} بخش‌های عمومی (بدون نیاز به اتصال):`],
+        [`${EMO.teachers} اساتید — پروفایل و امتیاز برترین‌ها`],
+        [`${EMO.courses} دوره‌ها — آموزش تخصصی قرآن و مداحی`],
+        [`${EMO.resources} منابع — جزوات و محتوای رایگان`],
+        [`${EMO.ceremonies} مراسم — فراخوان خدمات حضوری`],
+        "",
+        [`${EMO.link} با اتصال حساب، این امکانات هم فعال می‌شود:`],
+        [`${EMO.sessions} جلسات و یادآورها · ${EMO.wallet} کیف پول · ${EMO.notif} اعلان‌ها · ${EMO.security} کد ورود`],
         "",
         [`${EMO.help} راهنمای کامل: /help`],
       ],
@@ -137,12 +148,21 @@ export function mainMenuText(linked, role, name) {
     `سلام${name ? ` ${name}` : ""}! 🌿`,
     [
       [`${EMO.account} حساب شما متصل است — نقش: ${r}`],
-      [`${EMO.sessions} جلسات، ${EMO.wallet} کیف پول و ${EMO.notif} اعلان‌ها از همین‌جا در دسترس‌اند.`],
-      [`${EMO.stats} همهٔ رویدادهای حساب‌تان به‌صورت کارت به این چت ارسال می‌شود.`],
       "",
-      [`${EMO.help} راهنما: /help  |  تنظیمات: /settings`],
+      [`${EMO.menu} مسیرهای سریع از همین چت:`],
+      [`${EMO.services} خدمات — اساتید، دوره‌ها، منابع و مراسم`],
+      [`${EMO.sessions} جلسات من — فهرست، جزئیات و یادآورها`],
+      [`${EMO.wallet} کیف پول — موجودی و آخرین تراکنش‌ها`],
+      [`${EMO.notif} اعلان‌ها — همهٔ رویدادهای حساب`],
+      [`${EMO.stats} حساب من — گزارش خلاصهٔ کامل`],
+      [`${EMO.settings} تنظیمات — انتخاب گزارش‌های دلخواه`],
+      [`${EMO.support} پشتیبانی — تیکت و گفتگوی مستقیم`],
+      [`${EMO.mini} مینی‌اپ — وُدّای سبک در دل بله`],
+      "",
+      [`${EMO.stats} گزارش همهٔ رویدادها (ثبت، تأیید، پرداخت، تسویه و یادآور) به‌صورت کارت به همین چت ارسال می‌شود.`],
+      [`${EMO.help} راهنما: /help · تنظیمات: /settings`],
     ],
-    "👇 از دکمه‌های پایین استفاده کنید",
+    "👇 از کیبورد پایین چت یا دکمه‌های زیر استفاده کنید",
     { icon: EMO.home },
   );
 }
@@ -172,13 +192,20 @@ export async function sendLinkMenu(chatId) {
   const text = card(
     "اتصال حساب وُدّا",
     [
-      [`${EMO.link} با اتصال حساب، همهٔ گزارش‌ها به این چت می‌آید:`],
-      [`${EMO.sessions} ثبت، تأیید و یادآور جلسات`],
-      [`${EMO.wallet} تراکنش‌ها و تسویه‌حساب‌ها`],
-      [`${EMO.inbox} درخواست‌های فراخوان و پشتیبانی`],
-      [`${EMO.security} کد ورود (OTP) بدون نیاز به پیامک`],
+      [`${EMO.link} با اتصال حساب، گزارش کامل حساب شما به همین چت می‌آید:`],
       "",
-      [`${EMO.phone} شماره باید با شمارهٔ ثبت‌شده در وُدّا یکی باشد.`],
+      [`${EMO.sessions} جلسات — ثبت، تأیید، یادآور ۲۴ و ۱ ساعت و ورود به کلاس`],
+      [`${EMO.wallet} مالی — تراکنش‌ها، پرداخت‌ها و تسویه‌حساب‌ها`],
+      [`${EMO.inbox} درخواست‌ها — فراخوان مراسم و درخواست جلسه با دکمهٔ پذیرش/رد`],
+      [`${EMO.support} پشتیبانی — ثبت تیکت و پاسخ درون‌چت`],
+      [`${EMO.security} امنیت — کد ورود (OTP) و هشدار ورود جدید`],
+      "",
+      [`${EMO.phone} سه راه اتصال دارید؛ نتیجهٔ هر سه یکسان است:`],
+      [`${EMO.app} ۱) اتصال از اپ — یک لمس، بدون تایپ (پیشنهادی)`],
+      [`${EMO.phone} ۲) تایپ شماره — شمارهٔ ثبت‌شدهٔ خود را بفرستید`],
+      [`${EMO.phone} ۳) مخاطب — ارسال خودکار شماره از دکمهٔ پایین چت`],
+      "",
+      [`${EMO.note} شماره باید دقیقاً با شمارهٔ ثبت‌شده در وُدّا یکی باشد.`],
     ],
     "👇 یکی از راه‌های اتصال را انتخاب کنید",
     { icon: EMO.link },
@@ -197,10 +224,13 @@ export async function cbLinkType(chatId) {
   const text = card(
     "تایپ شمارهٔ تماس",
     [
-      [`${EMO.phone} لطفاً شمارهٔ موبایل حساب وُدّای خود را بفرستید.`],
-      [`${EMO.note} نمونه: ۰۹۱۲۳۴۵۶۷۸۹`],
+      [`${EMO.phone} لطفاً شمارهٔ موبایل حساب وُدّای خود را بنویسید و ارسال کنید.`],
       "",
-      [`${EMO.cancel} انصراف: دکمهٔ «منوی اصلی» پایین چت.`],
+      [`${EMO.note} قالب درست: ۰۹۱۲۳۴۵۶۷۸۹`],
+      [`${EMO.ok} هر دو قالب ۰۹… و +۹۸۹… پذیرفته می‌شود.`],
+      [`${EMO.warn} اگر شماره در وُدّا ثبت‌نشده باشد، اتصال انجام نمی‌شود؛ اول در اپ ثبت‌نام کنید.`],
+      "",
+      [`${EMO.cancel} انصراف: دکمهٔ «🏠 منوی اصلی» پایین چت.`],
     ],
     "👇 شماره را بنویسید و ارسال کنید",
     { icon: EMO.phone },
@@ -217,8 +247,12 @@ export async function cbLinkContact(chatId) {
   const text = card(
     "اشتراک مخاطب",
     [
-      [`${EMO.phone} دکمهٔ «اشتراک‌گذاری شمارهٔ تماس» پایین صفحه را بزنید.`],
-      [`${EMO.warn} اگر این دکمه در بلهٔ شما کار نکرد، از «تایپ شماره» یا «اتصال از اپ» استفاده کنید.`],
+      [`${EMO.phone} ساده‌ترین راه بدون تایپ شماره:`],
+      [`${EMO.ok} دکمهٔ «اشتراک‌گذاری شمارهٔ تماس» در پایین صفحه را بزنید تا شماره به‌صورت خودکار ارسال شود.`],
+      "",
+      [`${EMO.warn} اگر این دکمه در نسخهٔ بلهٔ شما ظاهر نشد یا کار نکرد:`],
+      [`${EMO.phone} از «تایپ شماره» استفاده کنید؛ یا`],
+      [`${EMO.app} از «اتصال از اپ وُدّا» با یک لمس وصل شوید.`],
     ],
     "👇 منتظر مخاطب شما هستیم",
     { icon: EMO.phone },
@@ -230,13 +264,16 @@ export async function cbLinkApp(chatId) {
   const text = card(
     "اتصال از اپ وُدّا",
     [
-      [`${EMO.app} سریع‌ترین راه اتصال، از داخل خودِ اپ است:`],
-      [`${EMO.note} اپ وُدّا → پروفایل / تنظیمات → «اتصال به بله»`],
-      [`${EMO.ok} با یک لمس، اتصال بدون تایپ هیچ شماره‌ای انجام می‌شود.`],
+      [`${EMO.app} سریع‌ترین و مطمئن‌ترین راه اتصال، از داخل خودِ اپ است:`],
       "",
-      [`${EMO.link} لینک مستقیم ربات برای اشتراک‌گذاری: ble.ir/${CTX.cfg.botUser}`],
+      [`${EMO.note} مسیر: اپ وُدّا → پروفایل / تنظیمات → «اتصال به بله»`],
+      [`${EMO.ok} با یک لمس، لینک اختصاصی ساخته می‌شود و اتصال بدون تایپ هیچ شماره‌ای انجام می‌شود.`],
+      [`${EMO.security} لینک یک‌بارمصرف است و پس از استفاده منقضی می‌شود.`],
+      "",
+      [`${EMO.link} لینک مستقیم ربات برای اشتراک‌گذاری با دوستان:`],
+      [`ble.ir/${CTX.cfg.botUser}`],
     ],
-    "👇 اپ را باز کنید یا دکمهٔ زیر را بزنید",
+    "👇 اپ را باز کنید یا از دکمهٔ زیر وارد شوید",
     { icon: EMO.app },
   );
   return sendMessage(chatId, text, {
@@ -257,8 +294,13 @@ export async function handlePhone(chatId, phoneRaw) {
       chatId,
       card(
         "شماره نامعتبر",
-        [[`${EMO.warn} قالب شماره درست نیست؛ باید مثل ۰۹۱۲۳۴۵۶۷۸۹ باشد.`]],
-        "👇 دوباره شماره را بفرستید یا «منوی اصلی» را بزنید",
+        [
+          [`${EMO.warn} قالب شمارهٔ ارسالی درست نیست.`],
+          [`${EMO.note} قالب درست: ۰۹۱۲۳۴۵۶۷۸۹ — فقط عدد و بدون فاصله.`],
+          "",
+          [`${EMO.phone} دوباره شماره را بنویسید و ارسال کنید؛ یا از دکمهٔ «اشتراک مخاطب» یا «اتصال از اپ» استفاده کنید.`],
+        ],
+        "👇 منتظر شمارهٔ درست هستیم",
         { icon: EMO.phone },
       ),
     );
@@ -283,10 +325,15 @@ export async function handlePhone(chatId, phoneRaw) {
       card(
         "حسابی با این شماره پیدا نشد",
         [
-          [`${EMO.warn} با شمارهٔ ${faDigits(phone)} حساب فعالی در وُدّا نیست.`],
-          [`${EMO.note} ابتدا در اپ وُدّا با همین شماره ثبت‌نام کنید؛ سپس اینجا اتصال را انجام دهید.`],
+          [`${EMO.warn} با شمارهٔ ${faDigits(phone)} حساب فعالی در وُدّا ثبت نشده است.`],
+          "",
+          [`${EMO.note} دو حالت ممکن است:`],
+          [`${EMO.app} هنوز در اپ وُدّا ثبت‌نام نکرده‌اید — ابتدا ثبت‌نام کنید.`],
+          [`${EMO.phone} با شمارهٔ دیگری ثبت‌نام کرده‌اید — همان شماره را بفرستید.`],
+          "",
+          [`${EMO.link} بعد از ثبت‌نام، اتصال را همین‌جا تکرار کنید.`],
         ],
-        "👇 ثبت‌نام در اپ",
+        "👇 ثبت‌نام از اپ",
         { icon: EMO.link },
       ),
       { reply_markup: { inline_keyboard: pairButtons([btnUrl(`${EMO.app} ثبت‌نام در اپ وُدّا`, CTX.cfg.appUrl), btnMenu]) } },
@@ -298,15 +345,23 @@ export async function handlePhone(chatId, phoneRaw) {
 export async function sendLinkedWelcome(chatId, linkResp = {}) {
   const name = linkResp.name || "";
   const role = linkResp.role || "learner";
+  const r = roleLabel(role);
   const text = card(
     "اتصال انجام شد 🎉",
     [
-      [`${EMO.ok} ${name ? `${name} عزیز، ` : ""}حساب وُدّای شما به این چت متصل شد.`],
-      [`${EMO.stats} از این لحظه همهٔ گزارش‌های حساب — جلسات، پرداخت‌ها، تسویه‌ها و یادآورها — به‌صورت کارت همین‌جا ارسال می‌شود.`],
-      [`${EMO.security} کدهای ورود (OTP) هم از همین‌جا می‌آیند.`],
-      [`${EMO.settings} انتخاب گزارش‌ها: منوی «⚙️ تنظیمات»`],
+      [`${EMO.ok} ${name ? `${name} عزیز، ` : ""}حساب وُدّای شما با موفقیت به این چت متصل شد.`],
+      [`${EMO.account} نقش شما: ${r}`],
+      "",
+      [`${EMO.stats} از این لحظه این گزارش‌ها به‌صورت کارت به همین چت می‌آید:`],
+      [`${EMO.sessions} جلسات — ثبت، تأیید، یادآور ۲۴ و ۱ ساعت پیش از شروع`],
+      [`${EMO.wallet} مالی — پرداخت‌های موفق و تسویه‌حساب‌ها`],
+      [`${EMO.inbox} درخواست‌ها — با دکمه‌های پذیرش/رد مستقیم روی کارت`],
+      [`${EMO.security} امنیت — کد ورود (OTP) و هشدار ورود جدید`],
+      "",
+      [`${EMO.settings} کدام گزارش‌ها بیاید؟ از بخش «⚙️ تنظیمات» انتخاب کنید.`],
+      [`${EMO.mini} مینی‌اپ وُدّا هم اکنون برای شما فعال است.`],
     ],
-    "👇 منوی اصلی باز شد",
+    "👇 منوی اصلی باز شد؛ از کیبورد پایین چت استفاده کنید",
     { icon: EMO.link },
   );
   await sendMessage(chatId, text);
@@ -328,10 +383,13 @@ export async function handleDeepLinkToken(chatId, token) {
       const text = card(
         "لینک اتصال منقضی شد",
         [
-          [`${EMO.warn} این لینک یک‌بارمصرف اعتبار خود را از دست داده است.`],
-          [`${EMO.note} از اپ وُدّا یک لینک تازه بگیرید یا اتصال را همین‌جا با شماره انجام دهید.`],
+          [`${EMO.warn} این لینک یک‌بارمصرف اعتبار خود را از دست داده است (منقضی یا قبلاً استفاده‌شده).`],
+          "",
+          [`${EMO.note} دو راه دارید:`],
+          [`${EMO.app} از اپ وُدّا یک لینک تازه بگیرید (پروفایل → اتصال به بله).`],
+          [`${EMO.phone} همین‌جا با «تایپ شماره» یا «مخاطب» وصل شوید.`],
         ],
-        "",
+        "👇 ادامه از دکمه‌های زیر",
         { icon: EMO.link },
       );
       return sendMessage(chatId, text, { reply_markup: linkMenuKbd() });
@@ -356,10 +414,13 @@ export async function cbUnlink(chatId) {
   const text = card(
     "اتصال قطع شد",
     [
-      [`${EMO.cancel} اطلاع‌رسانی‌های وُدّا برای این چت متوقف شد.`],
-      [`${EMO.link} هر وقت خواستید دوباره وصل شوید، از منوی اصلی «اتصال حساب وُدّا» را بزنید.`],
+      [`${EMO.cancel} اطلاع‌رسانی وُدّا برای این چت متوقف شد.`],
+      [`${EMO.warn} از این لحظه یادآور جلسات، کد ورود و گزارش‌های مالی به این چت نمی‌آید.`],
+      "",
+      [`${EMO.security} توصیه می‌شود برای پیگیری حساب، دوباره متصل شوید.`],
+      [`${EMO.link} هر وقت خواستید: منوی اصلی → «🔗 اتصال حساب وُدّا»`],
     ],
-    "",
+    "👇 با کیبورد پایین چت ادامه دهید",
     { icon: EMO.settings },
   );
   return sendMessage(chatId, text, { reply_markup: mainReplyKeyboard(false) });
@@ -379,23 +440,33 @@ export async function renderMe(chatId, lookupResp = null) {
   const role = d?.role || lookupResp?.role || "";
   const name = d?.name || lookupResp?.name || "";
   const rows = [
-    [`${EMO.account} نام: ${name || "—"}`],
+    [`${EMO.account} گزارش خلاصهٔ حساب شما در وُدّا`],
+    "",
+    [`${EMO.note} نام: ${name || "—"}`],
     [`${EMO.services} نقش: ${roleLabel(role)}`],
+    "",
+    [`${EMO.stats} وضعیت فعلی:`],
   ];
   if (d?.wallet_balance != null) rows.push([`${EMO.wallet} موجودی کیف پول: ${faToman(d.wallet_balance)}`]);
   if (d?.unseen_requests) rows.push([`${EMO.inbox} درخواست‌های بی‌پاسخ: ${faDigits(d.unseen_requests)}`]);
   if (d?.unread_notifications) rows.push([`${EMO.notif} اعلان‌های نخوانده: ${faDigits(d.unread_notifications)}`]);
+  if (!d?.wallet_balance && !d?.unseen_requests && !d?.unread_notifications) {
+    rows.push([`${EMO.ok} همه‌چیز مرتب است؛ مورد فوری‌ای نیست.`]);
+  }
   const upcoming = Array.isArray(d?.upcoming) ? d.upcoming : [];
   rows.push("");
   if (upcoming.length) {
-    rows.push([`${EMO.sessions} جلسات پیش‌رو:`]);
-    for (const s of upcoming.slice(0, 3)) {
-      rows.push([`${EMO.today} ${s?.title || "جلسه"}`]);
-      rows.push([`${EMO.time} ${faDateTime(s?.scheduled_at)} — ${sessionStatus(s?.status)}`]);
-    }
+    rows.push([`${EMO.sessions} جلسات پیش‌رو (${faDigits(upcoming.length)} جلسه):`]);
+    upcoming.slice(0, 3).forEach((s, i) => {
+      rows.push([`${faDigits(i + 1)}) ${EMO.today} ${s?.title || "جلسه"}`]);
+      rows.push([`   ${EMO.time} ${faDateTime(s?.scheduled_at)} · ${sessionStatus(s?.status)}`]);
+    });
   } else {
     rows.push([`${EMO.sessions} جلسهٔ پیش‌روی ثبت‌شده ندارید.`]);
+    rows.push([`${EMO.note} برای رزرو، از اپ وُدّا استاد و خدمت انتخاب کنید.`]);
   }
+  rows.push("");
+  rows.push([`${EMO.stats} گزارش همهٔ رویدادها (تأیید، پرداخت، تسویه، یادآور) به‌صورت کارت به همین چت ارسال می‌شود.`]);
   const text = card("حساب من", rows, "👇 بخش موردنظر را انتخاب کنید", { icon: EMO.account });
   const items = [];
   if (role === "teacher") {
@@ -441,9 +512,14 @@ export async function cbTeachers(chatId) {
   }
   const list = itemsOf(resp).filter((t) => teacherId(t) !== null);
   if (!list.length) {
-    return sendMessage(chatId, card("اساتید وُدّا", [[`${EMO.warn} فعلاً استادی برای نمایش نیست.`]], "", { icon: EMO.teachers }), { reply_markup: subKbd([]) });
+    return sendMessage(chatId, card("اساتید وُدّا", [[`${EMO.warn} فعلاً استادی برای نمایش نیست.`], [`${EMO.note} به‌زودی برترین اساتید قرآن و مداحی معرفی می‌شوند.`]], "", { icon: EMO.teachers }), { reply_markup: subKbd([]) });
   }
-  const rows = [[`${EMO.teachers} برترین اساتید قرآن و مداحی وُدّا:`], [`${EMO.note} برای دیدن پروفایل کامل، استاد را انتخاب کنید:`], ""];
+  const rows = [
+    [`${EMO.teachers} برترین اساتید قرآن و مداحی وُدّا`],
+    [`${EMO.stats} نمایش ${faDigits(Math.min(8, list.length))} استاد برتر`],
+    "",
+    [`${EMO.note} برای دیدن پروفایل کامل (امتیاز، شهر، شرح و رزرو)، استاد را انتخاب کنید:`],
+  ];
   const items = list.slice(0, 8).map((t) => btnData(teacherName(t), `teacher:${teacherId(t)}`));
   const text = card("اساتید قرآن و مداحی", rows, "", { icon: EMO.teachers });
   return sendMessage(chatId, text, { reply_markup: subKbd(items, "اساتید") });
@@ -459,7 +535,10 @@ export async function cbTeacher(chatId, id) {
     return sendMessage(chatId, TXT.retry);
   }
   const d = t && typeof t === "object" && !Array.isArray(t) ? t : {};
-  const rows = [];
+  const rows = [
+    [`${EMO.teachers} پروفایل استاد`],
+    "",
+  ];
   const rate = d.rating ?? d.rate;
   if (rate !== undefined && rate !== null && rate !== "") rows.push([`${EMO.rate} امتیاز: ${stars(rate)}`]);
   const city = d.city || d.location;
@@ -467,16 +546,16 @@ export async function cbTeacher(chatId, id) {
   const bio = d.bio || d.short_bio || d.description;
   if (bio) {
     rows.push("");
-    rows.push([`${EMO.note} ${String(bio).slice(0, 350)}`]);
+    rows.push([`${EMO.note} معرفی:`]);
+    rows.push([`${String(bio).slice(0, 350)}`]);
   }
   rows.push("");
-  rows.push([`${EMO.sessions} رزرو جلسه با استاد از اپ وُدّا انجام می‌شود.`]);
+  rows.push([`${EMO.sessions} نحوهٔ رزرو: انتخاب خدمت و زمان در اپ وُدّا؛ پس از ثبت، وضعیت و یادآور جلسه به همین چت گزارش می‌شود.`]);
   const text = card(`${teacherName(d)}`, rows, "👇 گزینهٔ موردنظر", { icon: EMO.teachers });
   return sendMessage(chatId, text, {
     reply_markup: subKbd(
       [btnUrl(`${EMO.app} پروفایل کامل و رزرو`, `${CTX.cfg.appUrl}/app/teacher/${id}`)],
       "اساتید",
-      { after: [btnData(`${EMO.teachers} فهرست اساتید`, "teachers")] },
     ),
   });
 }
@@ -505,7 +584,9 @@ export async function cbCourses(chatId) {
     "دوره‌های آموزشی",
     [
       [`${EMO.courses} دوره‌های تخصصی قرآن و مداحی با اساتید برتر.`],
-      [`${EMO.note} یک دوره را برای دیدن جزئیات انتخاب کنید:`],
+      [`${EMO.stats} نمایش ${faDigits(Math.min(8, list.length))} دوره`],
+      "",
+      [`${EMO.note} یک دوره را برای دیدن جزئیات (شهریه، ظرفیت و شرح) انتخاب کنید:`],
     ],
     "",
     { icon: EMO.courses },
@@ -526,18 +607,19 @@ export async function cbCourse(chatId, id) {
   const rows = [];
   const desc = d.description || d.summary;
   if (desc) {
-    rows.push([`${EMO.note} ${String(desc).slice(0, 500)}`]);
+    rows.push([`${EMO.note} دربارهٔ دوره:`]);
+    rows.push([`${String(desc).slice(0, 500)}`]);
     rows.push("");
   }
+  rows.push([`${EMO.stats} مشخصات:`]);
   if (d.price != null && d.price !== "") rows.push([`${EMO.money} شهریه: ${faToman(d.price)}`]);
   if (d.capacity != null) rows.push([`${EMO.stats} ظرفیت: ${faDigits(d.capacity)} نفر`]);
-  rows.push([`${EMO.app} ثبت‌نام از اپ وُدّا انجام می‌شود.`]);
+  rows.push([`${EMO.app} ثبت‌نام از اپ وُدّا انجام می‌شود؛ پس از ثبت‌نام، جلسات دوره در بخش «جلسات من» دیده می‌شود.`]);
   const text = card(courseTitle(d), rows, "", { icon: EMO.courses });
   return sendMessage(chatId, text, {
     reply_markup: subKbd(
       [btnUrl(`${EMO.app} مشاهده و ثبت‌نام در اپ`, `${CTX.cfg.appUrl}/app/courses/${id}`)],
       "دوره‌ها",
-      { after: [btnData(`${EMO.courses} فهرست دوره‌ها`, "courses")] },
     ),
   });
 }
@@ -564,7 +646,12 @@ export async function cbResources(chatId) {
   const items = list.slice(0, 8).map((r) => btnData(resourceTitle(r), `resource:${r.id}`));
   const text = card(
     "منابع آموزشی",
-    [[`${EMO.resources} جزوات، صوت‌ها و محتوای آموزشی رایگان وُدّا.`], [`${EMO.note} یک منبع را برای مشاهده انتخاب کنید:`]],
+    [
+      [`${EMO.resources} جزوات، صوت‌ها و محتوای آموزشی رایگان وُدّا.`],
+      [`${EMO.stats} نمایش ${faDigits(Math.min(8, list.length))} منبع`],
+      "",
+      [`${EMO.note} یک منبع را برای مشاهده انتخاب کنید:`],
+    ],
     "",
     { icon: EMO.resources },
   );
@@ -584,10 +671,12 @@ export async function cbResource(chatId, id) {
   const rows = [];
   const desc = item.description || item.summary || item.text;
   if (desc) {
-    rows.push([`${EMO.note} ${String(desc).slice(0, 600)}`]);
+    rows.push([`${EMO.note} دربارهٔ این منبع:`]);
+    rows.push([`${String(desc).slice(0, 600)}`]);
     rows.push("");
   }
   if (item.category) rows.push([`${EMO.services} دسته: ${item.category}`]);
+  rows.push([`${EMO.web} برای مشاهدهٔ کامل، دکمهٔ زیر را باز کنید.`]);
   const text = card(resourceTitle(item), rows, "", { icon: EMO.resources });
   const url = item.url || item.link;
   const items = url ? [btnUrl(`${EMO.web} مشاهده منبع`, url)] : [];
@@ -602,8 +691,14 @@ export async function cbCeremonies(chatId) {
     "خدمات حضوری مراسم",
     [
       [`${EMO.ceremonies} وُدّا هماهنگی حضوری مراسم مذهبی را ممکن می‌کند؛ از مداح و قاری تا گروه تواشیح.`],
-      [`${EMO.inbox} اگر برای مراسمی هنر دارد، درخواست فراخوان ثبت کنید؛ پیشنهادها به‌صورت کارت همین‌جا به شما می‌رسد.`],
-      [`${EMO.teacher} اگر استاد هستید، فراخوان‌های جدید با دکمه‌های پذیرش/رد به همین چت می‌آید.`],
+      "",
+      [`${EMO.note} اگر برگزارکنندهٔ مراسم هستید:`],
+      [`${EMO.inbox} در هاب فراخوان، درخواست ثبت کنید؛ پیشنهادها به‌صورت کارت به شما می‌رسد.`],
+      "",
+      [`${EMO.teacher} اگر استاد هستید:`],
+      [`${EMO.inbox} فراخوان‌های جدید با دکمه‌های پذیرش/رد به همین چت می‌آید.`],
+      "",
+      [`${EMO.time} پاسخ سریع به فراخوان‌ها، شانس همکاری را بالا می‌برد.`],
     ],
     "👇 ثبت درخواست در هاب فراخوان",
     { icon: EMO.ceremonies },
@@ -653,15 +748,22 @@ export async function cbSessions(chatId) {
   const rows = [];
   if (!upcoming.length) {
     rows.push([`${EMO.warn} جلسهٔ پیش‌روی ثبت‌شده‌ای ندارید.`]);
-    rows.push([`${EMO.services} برای رزرو جدید، از اپ وُدّا استاد و خدمت انتخاب کنید.`]);
-  } else {
-    rows.push([`${EMO.sessions} ${faDigits(upcoming.length)} جلسهٔ پیش‌رو دارید:`]);
     rows.push("");
-    for (const s of upcoming.slice(0, 5)) {
-      rows.push([`${EMO.today} ${s?.title || "جلسه"} — ${sessionStatus(s?.status)}`]);
-      rows.push([`${EMO.time} ${faDateTime(s?.scheduled_at)}`]);
+    rows.push([`${EMO.note} دو راه رزرو:`]);
+    rows.push([`${EMO.app} در اپ وُدّا: استاد و خدمت را انتخاب و زمان پیشنهاد دهید.`]);
+    rows.push([`${EMO.courses} برای دوره‌های گروهی، از بخش دوره‌ها ثبت‌نام کنید.`]);
+    rows.push("");
+    rows.push([`${EMO.stats} بعد از رزرو، وضعیت و یادآور جلسه به‌صورت کارت به همین چت می‌آید.`]);
+  } else {
+    rows.push([`${EMO.stats} خلاصه: ${faDigits(upcoming.length)} جلسهٔ پیش‌رو دارید.`]);
+    rows.push("");
+    upcoming.slice(0, 5).forEach((s, i) => {
+      rows.push([`${faDigits(i + 1)}) ${EMO.today} ${s?.title || "جلسه"}`]);
+      rows.push([`   ${EMO.time} ${faDateTime(s?.scheduled_at)}`]);
+      rows.push([`   ${EMO.pending} وضعیت: ${sessionStatus(s?.status)}`]);
       rows.push("");
-    }
+    });
+    rows.push([`${EMO.note} برای جزئیات کامل (مبلغ، یادداشت و ورود به کلاس)، دکمهٔ «جزئیات» را بزنید.`]);
   }
   const items = upcoming.length
     ? upcoming.slice(0, 5).map((s) => btnData(`جزئیات: ${s?.title || `#${s.id}`}`, `session:${s.id}`))
@@ -679,15 +781,21 @@ export async function cbSessionDetail(chatId, id) {
   const s = list.find((x) => String(x?.id) === String(id));
   if (!s) return cbSessions(chatId);
   const rows = [
+    [`${EMO.note} گزارش کامل جلسه`],
+    "",
     [`${EMO.services} عنوان: ${s?.title || "جلسه"}`],
+    [`${EMO.id} کد جلسه: ${faDigits(id)}`],
     [`${EMO.time} زمان: ${faDateTime(s?.scheduled_at)}`],
     [`${EMO.pending} وضعیت: ${sessionStatus(s?.status)}`],
   ];
   if (s?.price != null) rows.push([`${EMO.money} مبلغ: ${faToman(s.price)}`]);
   if (s?.note) rows.push([`${EMO.note} یادداشت: ${String(s.note).slice(0, 120)}`]);
   rows.push("");
-  rows.push([`${EMO.vc} اتاق جلسه ۱۵ دقیقه پیش از شروع باز می‌شود.`]);
-  rows.push([`${EMO.support} اگر مشکل در برگزاری داشتید، از دکمهٔ زیر کمک بگیرید.`]);
+  rows.push([`${EMO.vc} راهنمای ورود:`]);
+  rows.push([`${EMO.time} اتاق جلسه ۱۵ دقیقه پیش از شروع باز می‌شود.`]);
+  rows.push([`${EMO.app} ورود از اپ وُدّا → جلسات → همین جلسه.`]);
+  rows.push("");
+  rows.push([`${EMO.support} اگر مشکل در برگزاری داشتید (خطا، صداهای نادرست و…)، دکمهٔ زیر کمک جلسهٔ فوری و تماس تصویری بله را برایتان آماده می‌کند.`]);
   const text = card(`جلسه #${faDigits(id)}`, rows, "👇 گزینه‌های جلسه", { icon: EMO.sessions });
   return sendMessage(chatId, text, {
     reply_markup: subKbd(
@@ -725,19 +833,27 @@ export async function cbInbox(chatId) {
   if (!pendingList.length) {
     const text = card(
       "درخواست‌های من",
-      [[`${EMO.ok} درخواست جلسهٔ بی‌پاسخی ندارید. همه چیز مرتب است!`]],
+      [
+        [`${EMO.ok} درخواست جلسهٔ بی‌پاسخی ندارید؛ همه‌چیز مرتب است!`],
+        "",
+        [`${EMO.stats} درخواست‌های جدید بلافاصله به‌صورت کارت با دکمه‌های پذیرش/رد به همین چت می‌آید.`],
+      ],
       "",
       { icon: EMO.inbox },
     );
     return sendMessage(chatId, text, { reply_markup: subKbd([]) });
   }
-  const rows = [[`${EMO.inbox} ${faDigits(pendingList.length)} درخواست در انتظار پاسخ شماست:`], ""];
-  for (const s of pendingList) {
-    rows.push([`${EMO.today} #${faDigits(s.id)} — ${s?.title || "جلسه"}`]);
-    rows.push([`${EMO.time} ${faDateTime(s?.scheduled_at)}`]);
+  const rows = [
+    [`${EMO.inbox} ${faDigits(pendingList.length)} درخواست در انتظار پاسخ شماست:`],
+    "",
+  ];
+  pendingList.forEach((s, i) => {
+    rows.push([`${faDigits(i + 1)}) ${EMO.today} #${faDigits(s.id)} — ${s?.title || "جلسه"}`]);
+    rows.push([`   ${EMO.time} ${faDateTime(s?.scheduled_at)}`]);
     rows.push("");
-  }
+  });
   rows.push([`${EMO.ok} پذیرش یا رد هر درخواست را از دکمه‌های زیر انجام دهید.`]);
+  rows.push([`${EMO.note} پاسخ هر درخواست بلافاصله به هنرجو اطلاع داده می‌شود.`]);
   const text = card("درخواست‌های من", rows, "⏳ پاسخ سریع، شانس برگزاری را بالا می‌برد", { icon: EMO.inbox });
   const items = [];
   for (const s of pendingList) {
@@ -789,9 +905,12 @@ export async function cbDecide(chatId, action, id) {
       ? card(
           "درخواست پذیرفته شد ✅",
           [
-            [`${EMO.ok} جلسهٔ #${faDigits(id)} تأیید شد.`],
+            [`${EMO.ok} جلسهٔ #${faDigits(id)} با موفقیت تأیید شد.`],
+            "",
+            [`${EMO.stats} اقدامات بعدی:`],
             [`${EMO.notif} هنرجو به‌صورت خودکار مطلع می‌شود.`],
-            [`${EMO.time} یادآور ۲۴ ساعت و ۱ ساعت پیش از جلسه به این چت می‌آید.`],
+            [`${EMO.time} یادآور ۲۴ ساعت و ۱ ساعت پیش از جلسه به همین چت می‌آید.`],
+            [`${EMO.vc} اتاق کلاس ۱۵ دقیقه پیش از شروع از اپ در دسترس است.`],
           ],
           "",
           { icon: EMO.sessions },
@@ -800,7 +919,8 @@ export async function cbDecide(chatId, action, id) {
           "درخواست رد شد",
           [
             [`${EMO.cancel} جلسهٔ #${faDigits(id)} رد شد.`],
-            [`${EMO.note} هنرجو می‌تواند زمان دیگری پیشنهاد دهد.`],
+            "",
+            [`${EMO.note} هنرجو می‌تواند زمان دیگری پیشنهاد دهد؛ درخواست بعدی مستقیم به همین چت می‌آید.`],
           ],
           "",
           { icon: EMO.inbox },
@@ -836,14 +956,16 @@ export async function cbTeacherSessions(chatId) {
   const rows = [];
   if (!upcoming.length) {
     rows.push([`${EMO.warn} جلسهٔ پیش‌روی در تقویم شما نیست.`]);
+    rows.push([`${EMO.note} درخواست‌های جدید به‌محض ثبت، به‌صورت کارت به همین چت می‌آید.`]);
   } else {
-    rows.push([`${EMO.sessions} برنامهٔ پیش‌روی شما:`]);
+    rows.push([`${EMO.stats} برنامهٔ پیش‌روی شما (${faDigits(upcoming.length)} جلسه):`]);
     rows.push("");
-    for (const s of upcoming) {
-      rows.push([`${EMO.today} ${s?.title || "جلسه"} — ${sessionStatus(s?.status)}`]);
-      rows.push([`${EMO.time} ${faDateTime(s?.scheduled_at)}`]);
+    upcoming.forEach((s, i) => {
+      rows.push([`${faDigits(i + 1)}) ${EMO.today} ${s?.title || "جلسه"}`]);
+      rows.push([`   ${EMO.time} ${faDateTime(s?.scheduled_at)}`]);
+      rows.push([`   ${EMO.pending} وضعیت: ${sessionStatus(s?.status)}`]);
       rows.push("");
-    }
+    });
   }
   const text = card("جلسات استاد", rows, "", { icon: EMO.teachers });
   return sendMessage(chatId, text, { reply_markup: subKbd([], "جلسات") });
@@ -877,22 +999,24 @@ export async function cbWallet(chatId) {
   try {
     const d = await api(`/bot/digest/${chatId}`, { secret: CTX.cfg.botSecret });
     if (d?.wallet_balance != null) {
-      rows.push([`${EMO.wallet} موجودی فعلی: ${faToman(d.wallet_balance)}`]);
+      rows.push([`${EMO.money} موجودی فعلی: ${faToman(d.wallet_balance)}`]);
       rows.push("");
     }
   } catch {}
   if (!txs.length) {
     rows.push([`${EMO.warn} تراکنشی برای نمایش نیست.`]);
+    rows.push([`${EMO.note} شارژ کیف پول از اپ وُدّا انجام می‌شود؛ رسید اینجا گزارش می‌شود.`]);
   } else {
-    rows.push([`${EMO.receipt} آخرین تراکنش‌ها:`]);
+    rows.push([`${EMO.receipt} ${faDigits(txs.length)} تراکنش اخیر:`]);
     rows.push("");
-    for (const t of txs) {
-      rows.push([`${EMO.money} ${faToman(t?.amount)}`]);
-      rows.push([`${EMO.note} ${txType(t?.type)} — ${faDate(t?.created_at)}`]);
+    txs.forEach((t, i) => {
+      rows.push([`${faDigits(i + 1)}) ${EMO.money} ${faToman(t?.amount)}`]);
+      rows.push([`   ${EMO.note} ${txType(t?.type)} · ${faDate(t?.created_at)}`]);
       rows.push("");
-    }
+    });
+    rows.push([`${EMO.note} نوع‌ها: 🟢 واریز · 🔴 برداشت · 🔵 پرداخت · ↩️ بازگشت · 🤝 تسویه`]);
   }
-  const text = card("کیف پول", rows, "👇 گزارش کامل در اپ", { icon: EMO.wallet });
+  const text = card("کیف پول", rows, "👇 گزارش کامل و رسیدها در اپ", { icon: EMO.wallet });
   return sendMessage(chatId, text, {
     reply_markup: subKbd([btnUrl(`${EMO.app} کیف پول کامل در اپ`, `${CTX.cfg.appUrl}/app/wallet`)], "کیف پول"),
   });
@@ -925,15 +1049,17 @@ export async function cbNotifs(chatId) {
   const unread = list.filter((n) => !n?.read).length;
   const rows = [];
   if (!list.length) {
-    rows.push([`${EMO.ok} اعلانی ندارید؛ همه چیز مرتب است.`]);
+    rows.push([`${EMO.ok} اعلانی ندارید؛ همه‌چیز مرتب است.`]);
+    rows.push([`${EMO.stats} همهٔ رویدادهای حساب (تأیید جلسه، پرداخت، یادآور و…) از همین بخش قابل پیگیری است.`]);
   } else {
-    rows.push([`${EMO.notif} ${faDigits(unread)} اعلان خوانده‌نشده از ${faDigits(list.length)} اعلان:`]);
+    rows.push([`${EMO.stats} خلاصه: ${faDigits(unread)} خوانده‌نشده از ${faDigits(list.length)} اعلان`]);
     rows.push("");
-    for (const n of list) {
-      rows.push([`${n?.read ? "🔸" : "🟠"} ${String(n?.title || "اعلان").slice(0, 60)}`]);
-      rows.push([`${EMO.time} ${faDate(n?.created_at)}`]);
-      rows.push("");
-    }
+    list.forEach((n, i) => {
+      rows.push([`${faDigits(i + 1)}) ${n?.read ? "🔸" : "🟠"} ${String(n?.title || "اعلان").slice(0, 60)}`]);
+      rows.push([`   ${EMO.time} ${faDate(n?.created_at)}`]);
+    });
+    rows.push("");
+    rows.push([`${EMO.note} برای مشاهدهٔ متن کامل، اعلان را از دکمه‌های زیر باز کنید.`]);
   }
   const items = list.map((n) => btnData(`${n?.read ? "📄" : "🟠"} ${String(n?.title || "").slice(0, 22)}`, `notif:${n.id}`));
   const text = card("اعلان‌ها", rows, list.length ? "👇 برای جزئیات، اعلان را انتخاب کنید" : "", { icon: EMO.notif });
@@ -964,7 +1090,8 @@ export async function cbNotifDetail(chatId, id) {
   const rows = [
     [`${EMO.note} ${String(n?.body || "").slice(0, 600)}`],
     "",
-    [`${EMO.time} ${faDateTime(n?.created_at)}`],
+    [`${EMO.time} زمان ارسال: ${faDateTime(n?.created_at)}`],
+    [`${EMO.stats} همهٔ رویدادهای مشابه، به‌صورت خودکار به همین چت اطلاع داده می‌شود.`],
   ];
   const text = card(String(n?.title || "اعلان"), rows, "", { icon: EMO.notif });
   return sendMessage(chatId, text, { reply_markup: subKbd([btnData(`${EMO.notif} همهٔ اعلان‌ها`, "notifs")], "اعلان‌ها") });
@@ -998,6 +1125,8 @@ export async function cbSettings(chatId) {
       "تنظیمات",
       [
         [`${EMO.settings} تنظیمات گزارش‌ها پس از اتصال حساب فعال می‌شود.`],
+        "",
+        [`${EMO.note} با اتصال حساب می‌توانید انتخاب کنید کدام گزارش‌ها به این چت بیاید: جلسات، مالی، فراخوان‌ها، پشتیبانی و امنیت.`],
       ],
       "",
       { icon: EMO.settings },
@@ -1005,14 +1134,24 @@ export async function cbSettings(chatId) {
     return sendMessage(chatId, text, { reply_markup: subKbd([btnData(`${EMO.link} اتصال حساب`, "link")], "تنظیمات") });
   }
   const prefs = (await loadPrefs(chatId)) || {};
-  const rows = [[`${EMO.settings} انتخاب کنید کدام گزارش‌ها به این چت بیایند:`], ""];
+  const rows = [
+    [`${EMO.settings} انتخاب کنید کدام گزارش‌ها به همین چت بیایند:`],
+    "",
+  ];
   for (const k of Object.keys(PREF_LABELS)) {
     const on = prefs[k] !== false; // پیش‌فرض روشن
     rows.push([`${on ? "🟢" : "⚪"} ${PREF_LABELS[k]}`]);
   }
   rows.push("");
-  rows.push([`${EMO.link} قطع اتصال: از دکمهٔ «اتصال حساب» بخش اتصال.`]);
-  const text = card("تنظیمات گزارش‌ها", rows, "👇 برای تغییر، هر بخش را بزنید", { icon: EMO.settings });
+  rows.push([`${EMO.note} توضیح بخش‌ها:`]);
+  rows.push([`${EMO.sessions} جلسات — تأیید، یادآورها و وضعیت جلسات`]);
+  rows.push([`${EMO.wallet} مالی — پرداخت‌های موفق و تسویه‌حساب‌ها`]);
+  rows.push([`${EMO.inbox} فراخوان‌ها — پیشنهادهای خدمات مراسم`]);
+  rows.push([`${EMO.support} پشتیبانی — پاسخ تیکت‌ها`]);
+  rows.push([`${EMO.security} امنیت — کد ورود و هشدار ورود جدید`]);
+  rows.push("");
+  rows.push([`${EMO.link} قطع کامل اتصال: از بخش «🔗 اتصال حساب».`]);
+  const text = card("تنظیمات گزارش‌ها", rows, "👇 برای تغییر هر بخش، روی آن بزنید", { icon: EMO.settings });
   const shortLabels = {
     sessions: "جلسات",
     financial: "مالی",
@@ -1044,10 +1183,16 @@ export async function cbSupport(chatId) {
   const lk = await lookup(chatId);
   const rows = [
     [`${EMO.support} تیم پشتیبانی وُدّا اینجاست.`],
-    [`${EMO.chat} سؤال یا مشکل خود را مستقیم در همین چت مطرح کنید؛ پاسخ به همین‌جا برمی‌گردد.`],
+    "",
+    [`${EMO.chat} گفتگوی مستقیم — سؤال یا مشکل خود را در همین چت مطرح کنید؛ پاسخ به همین‌جا برمی‌گردد.`],
   ];
-  if (lk?.linked) rows.push([`${EMO.note} برای پیگیری بهتر، تیکت ثبت کنید؛ همهٔ گفتگوها در اپ هم قابل پیگیری است.`]);
-  else rows.push([`${EMO.link} برای تیکت و پیگیری کامل، ابتدا حساب خود را متصل کنید.`]);
+  if (lk?.linked) {
+    rows.push([`${EMO.note} تیکت رسمی — پیگیری شماره‌دار؛ گفتگوی تیکت در اپ هم قابل مشاهده است.`]);
+    rows.push("");
+    rows.push([`${EMO.time} پاسخ‌گویی در ساعات کاری، معمولاً کمتر از ۲۴ ساعت.`]);
+  } else {
+    rows.push([`${EMO.link} برای تیکت و پیگیری کامل، ابتدا حساب خود را متصل کنید.`]);
+  }
   const text = card("پشتیبانی وُدّا", rows, "👇 گزینهٔ موردنظر", { icon: EMO.support });
   const items = lk?.linked
     ? [btnData(`${EMO.note} تیکت جدید`, "sup_new"), btnData(`${EMO.receipt} تیکت‌های من`, "sup_list")]
@@ -1059,7 +1204,13 @@ export async function cbSupportNew(chatId) {
   setPending(chatId, { type: "support", stage: "subject" });
   const text = card(
     "تیکت جدید",
-    [[`${EMO.note} موضوع تیکت را در یک خط بنویسید (مثلاً: مشکل پرداخت جلسه).`]],
+    [
+      [`${EMO.note} ثبت تیکت در دو گام انجام می‌شود:`],
+      [`${EMO.id} گام ۱ — موضوع کوتاه (مثلاً: مشکل پرداخت جلسه)`],
+      [`${EMO.chat} گام ۲ — شرح کامل مشکل یا سؤال`],
+      "",
+      [`${EMO.cancel} انصراف: دکمهٔ «🏠 منوی اصلی» پایین چت.`],
+    ],
     "👇 موضوع را بفرستید",
     { icon: EMO.support },
   );
@@ -1083,18 +1234,28 @@ export async function cbSupportList(chatId) {
   }
   const list = itemsOf(resp, "tickets").slice(0, 8);
   if (!list.length) {
-    const text = card("تیکت‌های من", [[`${EMO.ok} تیکت بازی‌ای ندارید.`]], "", { icon: EMO.support });
+    const text = card(
+      "تیکت‌های من",
+      [
+        [`${EMO.ok} تیکت بازی ندارید.`],
+        "",
+        [`${EMO.note} برای هر مشکل یا سؤال جدید، تیکت ثبت کنید؛ پیگیری شماره‌دار می‌شود و پاسخ به همین چت برمی‌گردد.`],
+      ],
+      "",
+      { icon: EMO.support },
+    );
     return sendMessage(chatId, text, { reply_markup: subKbd([btnData(`${EMO.note} تیکت جدید`, "sup_new")], "پشتیبانی") });
   }
-  const rows = [[`${EMO.receipt} تیکت‌های اخیر شما:`], ""];
+  const rows = [[`${EMO.receipt} ${faDigits(list.length)} تیکت اخیر شما:`], ""];
   const items = [];
-  for (const t of list) {
+  list.forEach((t, i) => {
     const st = t?.status === "open" || t?.status === "in_progress" ? "🟢 باز" : "✅ بسته";
-    rows.push([`${st} #${faDigits(t?.id)} — ${String(t?.subject || "").slice(0, 40)}`]);
-    rows.push([`${EMO.time} ${faDate(t?.created_at || t?.updated_at)}`]);
+    rows.push([`${faDigits(i + 1)}) ${st} #${faDigits(t?.id)} — ${String(t?.subject || "").slice(0, 40)}`]);
+    rows.push([`   ${EMO.time} ${faDate(t?.created_at || t?.updated_at)}`]);
     rows.push("");
     items.push(btnData(`💬 گفتگو #${faDigits(t?.id)}`, `sup_thread:${t.id}`));
-  }
+  });
+  rows.push([`${EMO.chat} برای دیدن گفتگو و پاسخ‌ها، تیکت را انتخاب کنید.`]);
   const text = card("تیکت‌های من", rows, "👇 برای گفتگو انتخاب کنید", { icon: EMO.support });
   return sendMessage(chatId, text, { reply_markup: subKbd(items, "تیکت‌ها") });
 }
@@ -1117,6 +1278,9 @@ export async function cbSupportThread(chatId, id) {
   const msgs = itemsOf(t?.messages ?? t, "messages").slice(-5);
   const rows = [
     [`${EMO.note} موضوع: ${String(t?.subject || t?.ticket?.subject || "").slice(0, 60)}`],
+    [`${EMO.id} کد تیکت: ${faDigits(id)}`],
+    "",
+    [`${EMO.chat} آخرین پیام‌های گفتگو:`],
     "",
   ];
   for (const m of msgs) {
@@ -1162,7 +1326,11 @@ export async function cbSupportClose(chatId, id) {
   }
   const text = card(
     "تیکت بسته شد ✅",
-    [[`${EMO.ok} تیکت #${faDigits(id)} بسته شد. اگر باز هم نیاز بود، تیکت جدید بزنید.`]],
+    [
+      [`${EMO.ok} تیکت #${faDigits(id)} با موفقیت بسته شد.`],
+      "",
+      [`${EMO.note} اگر موضوع دیگری داشتید، تیکت جدید ثبت کنید؛ هر تیکت پیگیری مستقل خودش را دارد.`],
+    ],
     "",
     { icon: EMO.support },
   );
@@ -1180,7 +1348,12 @@ export async function handleSupportText(chatId, p, text) {
     setPending(chatId, { type: "support", stage: "body", data: { subject: text.slice(0, 120) } });
     const t = card(
       "موضوع ثبت شد",
-      [[`${EMO.ok} حالا شرح کامل مشکل یا سؤال را بنویسید (می‌تواند چند خط باشد).`]],
+      [
+        [`${EMO.ok} موضوع تیکت ذخیره شد: ${text.slice(0, 60)}`],
+        "",
+        [`${EMO.chat} حالا گام ۲ — شرح کامل مشکل یا سؤال را بنویسید (می‌تواند چند خط باشد).`],
+        [`${EMO.note} هرچه دقیق‌تر بنویسید، پاسخ سریع‌تر و کامل‌تر می‌رسد.`],
+      ],
       "👇 شرح را بفرستید",
       { icon: EMO.note },
     );
@@ -1202,8 +1375,10 @@ export async function handleSupportText(chatId, p, text) {
       "تیکت ثبت شد ✅",
       [
         [`${EMO.ok} تیکت شما با موفقیت در سامانهٔ پشتیبانی وُدّا ثبت شد.`],
+        [`${EMO.note} موضوع: ${String(p?.data?.subject || "").slice(0, 60)}`],
+        "",
         [`${EMO.time} پاسخ پشتیبانی به همین چت و اپ ارسال می‌شود.`],
-        [`${EMO.receipt} پیگیری از «تیکت‌های من»`],
+        [`${EMO.receipt} پیگیری از بخش «🧾 تیکت‌های من»`],
       ],
       "",
       { icon: EMO.support },
@@ -1233,7 +1408,12 @@ export async function handleSupportReplyText(chatId, p, text) {
   }
   const t = card(
     "پاسخ ارسال شد ✅",
-    [[`${EMO.ok} پیام شما به پشتیبانی رسید؛ پاسخ به همین‌جا برمی‌گردد.`]],
+    [
+      [`${EMO.ok} پیام شما به پشتیبانی رسید.`],
+      [`${EMO.time} پاسخ پشتیبانی به همین چت اطلاع داده می‌شود.`],
+      "",
+      [`${EMO.note} می‌توانید گفتگوی همین تیکت را دنبال کنید یا بعداً از بخش «🧾 تیکت‌های من» بازش کنید.`],
+    ],
     "",
     { icon: EMO.chat },
   );
@@ -1262,10 +1442,13 @@ export async function cbVcAsk(chatId, sessionId) {
     const text = card(
       "همراهی در مشکل جلسه",
       [
-        [`${EMO.vc} برای حل مشکل جلسه، دو راه سریع دارید:`],
-        [`${EMO.refresh} ۱) اتاق جلسه را ببندید و دوباره باز کنید.`],
-        [`${EMO.support} ۲) تیکت پشتیبانی بزنید تا فوری پیگیری کنیم.`],
-        [`${EMO.vc} ۳) تماس تصویری بله بین شما و طرف مقابل — به‌زودی با یک دکمه فعال می‌شود.`],
+        [`${EMO.vc} برای حل مشکل جلسه، سه راه سریع دارید:`],
+        "",
+        [`${EMO.refresh} ۱) اتاق جلسه را ببندید و دوباره باز کنید — اغلب خطاها همین‌جا حل می‌شود.`],
+        [`${EMO.vc} ۲) تماس تصویری بله — با یک دکمه، مخاطب طرف مقابل برایتان ارسال می‌شود.`],
+        [`${EMO.support} ۳) تیکت پشتیبانی — فوری پیگیری می‌کنیم.`],
+        "",
+        [`${EMO.note} راهنمای قدم‌به‌قدم بعد از انتخاب، همین‌جا نمایش داده می‌شود.`],
       ],
       "",
       { icon: EMO.vc },
@@ -1293,14 +1476,17 @@ export async function runVcFlow(chatId, vcToken) {
   }
   const other = ctx?.other || {};
   const rows = [
-    [`${EMO.vc} جلسه: ${ctx?.session?.title || "جلسه وُدّا"}`],
+    [`${EMO.vc} جلسهٔ فوری از طریق تماس تصویری بله`],
+    "",
+    [`${EMO.sessions} جلسه: ${ctx?.session?.title || "جلسه وُدّا"}`],
     [`${EMO.time} زمان: ${faDateTime(ctx?.session?.scheduled_at)}`],
     "",
-    [`${EMO.vc} برای تماس تصویری بله:`],
-    [`${EMO.phone} کارت مخاطب «${other?.name || "طرف مقابل"}» برای شما ارسال می‌شود.`],
-    [`${EMO.chat} روی کارت بزنید تا چت او باز شود؛ از آنجا تماس تصویری بگیرید.`],
-    [`${EMO.refresh} اگر ترجیح می‌دهید، اتاق جلسهٔ وُدّا را دوباره امتحان کنید.`],
+    [`${EMO.note} راهنمای قدم‌به‌قدم:`],
+    [`${EMO.id} ۱) کارت مخاطب «${other?.name || "طرف مقابل"}» در پیام بعدی ارسال می‌شود.`],
+    [`${EMO.chat} ۲) روی کارت بزنید تا چت او در بله باز شود.`],
+    [`${EMO.vc} ۳) از دکمهٔ تماس تصویری بله، تماس را شروع کنید.`],
     "",
+    [`${EMO.refresh} اگر ترجیح می‌دهید، اتاق جلسهٔ وُدّا را دوباره امتحان کنید — گاهی خطا موقتی است.`],
     [`${EMO.note} هر دو طرف از این جریان مطلع شده‌اند.`],
   ];
   const text = card("جلسهٔ فوری از طریق بله", rows, "👇 گزینه‌های ادامه", { icon: EMO.vc });
@@ -1327,7 +1513,9 @@ export async function cbFeedback(chatId, sessionId) {
     "امتیاز به جلسه",
     [
       [`${EMO.rate} تجربهٔ جلسهٔ #${faDigits(sessionId)} چطور بود؟`],
-      [`${EMO.note} امتیاز شما مستقیم در پروفایل استاد ثبت می‌شود و به بهترشدن کیفیت کمک می‌کند.`],
+      "",
+      [`${EMO.note} امتیاز شما مستقیم در پروفایل استاد ثبت می‌شود و به بهترشدن کیفیت آموزش و انتخاب استاد برای هنرجویان دیگر کمک می‌کند.`],
+      [`${EMO.ok} امتیاز ثبت‌شده قابل ویرایش نیست؛ با دقت انتخاب کنید.`],
     ],
     "👇 تعداد ستاره را انتخاب کنید",
     { icon: EMO.rate },
@@ -1370,7 +1558,9 @@ export async function cbRate(chatId, sessionId, n) {
     "امتیاز ثبت شد 🌟",
     [
       [`${EMO.ok} ${"⭐".repeat(Math.min(5, Number(n)))} برای جلسهٔ #${faDigits(sessionId)} ثبت شد.`],
-      [`${EMO.about} از همراهی شما سپاسگزاریم؛ امتیازتان به استاد و جامعهٔ وُدّا کمک می‌کند.`],
+      "",
+      [`${EMO.about} از همراهی شما سپاسگزاریم؛ امتیازتان به استاد انگیزه می‌دهد و به جامعهٔ وُدّا در انتخاب بهتر کمک می‌کند.`],
+      [`${EMO.sessions} جلسهٔ بعدی؟ از بخش «📅 جلسات من» یا رزرو جدید در اپ ادامه دهید.`],
     ],
     "",
     { icon: EMO.rate },
@@ -1395,27 +1585,35 @@ export async function cbMini(chatId) {
       "مینی‌اپ وُدّا",
       [
         [`${EMO.mini} مینی‌اپ نسخهٔ سبک وُدّا در دل بله است؛ جلسات، کیف پول و اعلان‌ها بدون خروج از پیام‌رسان.`],
+        "",
         [`${EMO.time} فعال‌سازی نهایی در حال انجام است؛ تا آن زمان از اپ اصلی استفاده کنید.`],
+        [`${EMO.note} خبر فعال‌سازی به همین چت اطلاع داده می‌شود.`],
       ],
       "",
       { icon: EMO.mini },
     );
-    return sendMessage(chatId, text, { reply_markup: subKbd([btnUrl(`${EMO.app} اپ کامل وُدّا`, CTX.cfg.appUrl)], "منو") });
+    return sendMessage(chatId, text, { reply_markup: subKbd([btnUrl(`${EMO.app} اپ کامل وُدّا`, CTX.cfg.appUrl)], null) });
   }
   const url = resp?.url || CTX.cfg.miniUrl;
   if (!url) return sendMessage(chatId, TXT.soon);
   const text = card(
     "مینی‌اپ وُدّا 🚀",
     [
-      [`${EMO.mini} نسخهٔ سبک وُدّا در دل بله.`],
-      [`${EMO.sessions} جلسات  ${EMO.wallet} کیف پول  ${EMO.notif} اعلان‌ها`],
-      [`${EMO.security} ورود خودکار با حساب متصل‌شدهٔ شما.`],
+      [`${EMO.mini} نسخهٔ سبک وُدّا در دل بله — بدون خروج از پیام‌رسان.`],
+      "",
+      [`${EMO.stats} چه چیزهایی در مینی‌اپ هست:`],
+      [`${EMO.sessions} جلسات — فهرست و وضعیت`],
+      [`${EMO.wallet} کیف پول — موجودی و تراکنش‌ها`],
+      [`${EMO.notif} اعلان‌ها — همهٔ رویدادها`],
+      "",
+      [`${EMO.security} ورود خودکار با حساب متصل‌شدهٔ شما — بدون رمز و بدون کد.`],
+      [`${EMO.app} امکانات کامل (رزرو، پرداخت، پروفایل) در اپ اصلی در دسترس است.`],
     ],
-    "👇 برای باز شدن، دکمه را بزنید",
+    "👇 برای باز شدن، دکمهٔ زیر را بزنید",
     { icon: EMO.mini },
   );
   return sendMessage(chatId, text, {
-    reply_markup: subKbd([btnUrl(`${EMO.mini} بازکردن مینی‌اپ`, url)], "منو"),
+    reply_markup: subKbd([btnUrl(`${EMO.mini} بازکردن مینی‌اپ`, url)], null),
   });
 }
 
@@ -1426,34 +1624,42 @@ export async function cbHelp(chatId) {
   const text = card(
     "راهنمای ربات وُدّا",
     [
-      [`${EMO.link} اتصال حساب: سه راه — لینک از اپ، تایپ شماره، مخاطب`],
-      [`${EMO.sessions} جلسات من: فهرست، جزئیات و مشکل برگزاری`],
-      [`${EMO.inbox} درخواست‌ها (استاد): پذیرش/رد با یک لمس`],
-      [`${EMO.wallet} کیف پول: موجودی و آخرین تراکنش‌ها`],
-      [`${EMO.notif} اعلان‌ها: خواندن و پیگیری`],
-      [`${EMO.rate} امتیازدهی پس از جلسه با ستاره`],
-      [`${EMO.support} پشتیبانی: تیکت و گفتگو داخل چت`],
-      [`${EMO.settings} تنظیمات: انتخاب گزارش‌های دلخواه`],
-      [`${EMO.mini} مینی‌اپ: نسخهٔ سبک وُدّا در بله`],
+      [`${EMO.link} اتصال حساب — سه راه: لینک از اپ (پیشنهادی)، تایپ شماره، مخاطب`],
+      [`${EMO.services} خدمات — اساتید، دوره‌ها، منابع و مراسم؛ بدون اتصال هم فعال است`],
+      [`${EMO.sessions} جلسات من — فهرست، جزئیات، ورود به کلاس و کمک جلسهٔ فوری`],
+      [`${EMO.inbox} درخواست‌ها (استاد) — پذیرش/رد با یک لمس روی کارت`],
+      [`${EMO.wallet} کیف پول — موجودی، آخرین تراکنش‌ها و تسویه‌ها`],
+      [`${EMO.notif} اعلان‌ها — خواندن و پیگیری همهٔ رویدادها`],
+      [`${EMO.rate} امتیازدهی — بعد از هر جلسه با ستاره (۱ تا ۵)`],
+      [`${EMO.support} پشتیبانی — تیکت و گفتگوی کامل داخل چت`],
+      [`${EMO.settings} تنظیمات — انتخاب گزارش‌های دلخواه`],
+      [`${EMO.mini} مینی‌اپ — وُدّای سبک در دل بله`],
       "",
-      [`${EMO.note} دستورها: /start · /menu · /me · /settings · /help · /unlink`],
+      [`${EMO.help} دستورهای فعال:`],
+      [`${EMO.menu} /start · /menu · /me · /help · /about · /settings · /support · /unlink`],
+      "",
+      [`${EMO.note} هر دکمه‌ای که بزنید، پاسخ فوری می‌گیرید؛ هیچ مسیر بن‌بست ندارد.`],
     ],
-    "👇 شروع سریع",
+    "👇 شروع سریع از دکمه‌های زیر",
     { icon: EMO.help },
   );
-  return sendMessage(chatId, text, { reply_markup: subKbd([btnData(`${EMO.menu} منوی اصلی`, "menu"), btnData(`${EMO.about} دربارهٔ وُدّا`, "about")], "راهنما") });
+  return sendMessage(chatId, text, { reply_markup: subKbd([btnData(`${EMO.about} دربارهٔ وُدّا`, "about"), btnData(`${EMO.mini} مینی‌اپ`, "mini")], "راهنما") });
 }
 
 export async function cbAbout(chatId) {
   const text = card(
     "دربارهٔ وُدّا",
     [
-      [`${EMO.about} ${BRAND} پلتفرم آموزش قرآن و مداحی است.`],
-      [`${EMO.teachers} اتصال هنرجویان به اساتید برتر سراسر ایران`],
-      [`${EMO.sessions} رزرو جلسات آنلاین و حضوری`],
-      [`${EMO.ceremonies} فراخوان خدمات حضوری مراسم`],
+      [`${EMO.about} ${BRAND} پلتفرم آموزش قرآن و مداحی است؛ پلی میان هنرجویان و برترین اساتید سراسر ایران.`],
+      "",
+      [`${EMO.stats} خدمات اصلی:`],
+      [`${EMO.teachers} اتصال هنرجویان به اساتید برتر قرآن و مداحی`],
+      [`${EMO.sessions} رزرو جلسات آنلاین با کلاس تصویری داخلی`],
+      [`${EMO.ceremonies} فراخوان خدمات حضوری مراسم مذهبی`],
       [`${EMO.courses} دوره‌های تخصصی و منابع آموزشی`],
-      [`${EMO.wallet} کیف پول و تسویهٔ شفاف`],
+      [`${EMO.wallet} کیف پول و تسویهٔ شفاف با کارمزد مشخص`],
+      "",
+      [`${EMO.note} این ربات، همراه همیشه‌در دسترس وُدّاست: گزارش همهٔ رویدادهای حساب، یادآور جلسات و پشتیبانی درون‌چت.`],
       "",
       [`${EMO.web} وب‌سایت: ${CTX.cfg.siteUrl}`],
       [`${EMO.app} اپلیکیشن: ${CTX.cfg.appUrl}`],

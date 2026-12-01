@@ -18,7 +18,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from "
 import { dirname } from "node:path";
 
 import { configClients, bale, sendMessage, sendMessageStrict, log, logErr, sleep, hasToken, hasSecret } from "./api.mjs";
-import { card, EMO, SEP, BOT_USER } from "./ui.mjs";
+import { card, EMO, BOT_USER } from "./ui.mjs";
 import { CTX } from "./flows.mjs";
 import { handleUpdate } from "./router.mjs";
 import { makeEventsTick } from "./events.mjs";

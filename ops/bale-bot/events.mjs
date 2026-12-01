@@ -9,7 +9,7 @@
 // ============================================================
 
 import { api, sendMessage, log, logErr } from "./api.mjs";
-import { EMO, card, pairButtons, btnUrl, btnMenu, SEP } from "./ui.mjs";
+import { EMO, card, pairButtons, btnUrl, btnMenu, btnHelp, dedupeButtons } from "./ui.mjs";
 import { CTX } from "./flows.mjs";
 
 // ---------- آیکون هر نوع رویداد (وقتی data نیست) ----------
@@ -65,9 +65,11 @@ export function renderEvent(ev) {
     const text = card(String(d.t || KIND_META[kind]?.title || "اعلان وُدّا"), rows, d.f || "", {
       icon: (d.i && EMO[d.i]) || KIND_META[kind]?.icon || EMO.notif,
     });
-    const items = buttonsOf(d.b);
-    const kbItems = items.length ? items : [btnMenu, { text: "💡 راهنما", callback_data: "help" }];
-    return { text, markup: { inline_keyboard: pairButtons(kbItems) } };
+    // دکمه‌های بک‌اند + جفت‌سازی بدون هیچ دکمهٔ تکراری
+    const items = dedupeButtons(buttonsOf(d.b));
+    if (items.length % 2 === 1) items.push(btnMenu);
+    if (!items.length) items.push(btnMenu, btnHelp);
+    return { text, markup: { inline_keyboard: pairButtons(items) } };
   }
   // fallback عمومی
   const meta = KIND_META[kind] || { icon: EMO.notif, title: "اعلان وُدّا" };
@@ -75,7 +77,7 @@ export function renderEvent(ev) {
   const text = card(meta.title, body ? [body] : ["—"], "", { icon: meta.icon });
   return {
     text,
-    markup: { inline_keyboard: pairButtons([btnMenu, { text: "💡 راهنما", callback_data: "help" }]) },
+    markup: { inline_keyboard: pairButtons([btnMenu, btnHelp]) },
   };
 }
 

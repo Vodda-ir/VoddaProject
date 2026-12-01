@@ -12,7 +12,7 @@ import {
   HIJRI_MONTHS,
   faDigits,
 } from "./calendar.mjs";
-import { EMO, SEP, card, tehranParts } from "./ui.mjs";
+import { EMO, card, tehranParts } from "./ui.mjs";
 
 const TEHRAN_OFFSET = 3.5 * 3600 * 1000;
 const pad2 = (n) => String(n).padStart(2, "0");
