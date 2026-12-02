@@ -638,6 +638,39 @@ export function UniversalVisualStyles() {
       .vodda-dispatch-radar {
         animation: vodda-radar 2.1s ease-out infinite;
       }
+      /* ─── تلاوت انتظار فراخوان — اکولایزر پخش آیه و هالهٔ دایرهٔ تلاوت ───
+       * نوارهای اکولایزر فقط هنگام پخش زنده نمایش داده می‌شوند؛ با قطع صدا
+       * کارت به حالت آرام می‌رود و دکمهٔ پخش جایگزین می‌شود. */
+      .vodda-recite-eq {
+        display: inline-flex;
+        align-items: flex-end;
+        gap: 2.5px;
+        height: 15px;
+        flex: 0 0 auto;
+      }
+      .vodda-recite-eq i {
+        display: block;
+        width: 3px;
+        border-radius: 2px;
+        background: currentColor;
+        transform-origin: bottom;
+        animation: vodda-recite-bar 1.05s ease-in-out infinite;
+      }
+      .vodda-recite-eq i:nth-child(1) { height: 8px; animation-delay: 0s; }
+      .vodda-recite-eq i:nth-child(2) { height: 14px; animation-delay: 0.22s; }
+      .vodda-recite-eq i:nth-child(3) { height: 10px; animation-delay: 0.44s; }
+      .vodda-recite-eq i:nth-child(4) { height: 12px; animation-delay: 0.66s; }
+      @keyframes vodda-recite-bar {
+        0%, 100% { transform: scaleY(0.3); opacity: 0.75; }
+        50% { transform: scaleY(1); opacity: 1; }
+      }
+      .vodda-recite-orb {
+        animation: vodda-recite-breath 2.6s ease-in-out infinite;
+      }
+      @keyframes vodda-recite-breath {
+        0%, 100% { box-shadow: 0 6px 16px rgba(139, 104, 31, 0.30); }
+        50% { box-shadow: 0 8px 22px rgba(139, 104, 31, 0.44); }
+      }
       /* ─── ۱.الف.۳ — حاشیهٔ نئونی کارت استاد (فقط TeacherCard) ───
        * ضخامت 1.5px؛ سایهٔ بیرونی 12px با آلفا ۲۵٪ روشن / ۶۰٪ دارک‌مود؛
        * inset 8px؛ hover تا ۱۶px؛ بدون درجه → متغیر خاکستری ملایم (پیش‌فرض). */
@@ -891,7 +924,9 @@ export function UniversalVisualStyles() {
         .vodda-nav-cta-orb::before,
         .vodda-call-alert,
         .vodda-call-alert-bell,
-        .vodda-call-alert-halo {
+        .vodda-call-alert-halo,
+        .vodda-recite-eq i,
+        .vodda-recite-orb {
           animation: none !important;
           transition: none !important;
         }

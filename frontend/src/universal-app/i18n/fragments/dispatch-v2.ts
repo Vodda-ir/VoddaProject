@@ -28,6 +28,15 @@ f["لغو توسط استاد: در هر لحظه بازگشت کامل وجه �
 f["رزرو در انتظار پرداخت: تا ۴۵ دقیقه فرصت پرداخت؛ صرف‌نظر = لغو فوری بدون هرگونه مبلغ."] = "Awaiting-payment booking: 45 minutes to complete payment; abandoning = instant cancellation with no charge at all.";
 f["اختلاف و غیبت: از طریق رسیدگی ادمین و پاداش غیبت."] = "Disputes and no-shows: handled through admin review and absence compensation.";
 
+/* ───────────  تلاوت انتظار فراخوان — صدای انتظار با قطعِ اختیاری  ─────────── */
+f["تلاوت قرآن در انتظار پاسخ اساتید"] = "Quran recitation while awaiting teachers";
+f["تا اعلام آمادگی نخستین استاد، آیه‌هایی از قرآن کریم پخش می‌شود"] = "Verses of the Holy Quran play until the first teacher accepts";
+f["صدا قطع است؛ هر وقت بخواهید تلاوت را دوباره پخش کنید"] = "Sound is off; play the recitation again whenever you like";
+f["قطع صدا"] = "Mute";
+f["پخش تلاوت"] = "Play recitation";
+f["قطع صدای تلاوت"] = "Stop the recitation";
+f["پخش تلاوت قرآن"] = "Play the Quran recitation";
+
 /* ───────────  ریل عمودی ویزارد  ─────────── */
 f["مراحل ثبت فراخوان"] = "Dispatch call steps";
 

@@ -51,6 +51,7 @@ import {
   getCatalog,
   getCurrentDispatchCall,
 } from "./api";
+import { WaitingRecitation } from "./WaitingRecitation";
 import type { DispatchCandidate, DispatchCallView, OfficialService } from "./types";
 
 function fa(n: number, lang: "fa" | "en"): string {
@@ -735,6 +736,9 @@ export function LearnerDispatchScreen({ config }: { config: UniversalAppConfig }
             {L("درخواست شما بین همه اساتید این موضوع پخش شد. استادانی که زودتر اعلام آمادگی کنند، همین‌جا زنده نمایش داده می‌شوند.")}
           </p>
         </div>
+
+        {/* صدای انتظار فراخوان — تلاوت قرآن تا رسیدن نخستین پاسخ؛ با قطعِ اختیاری */}
+        <WaitingRecitation />
 
         {call.note ? (
           <Card style={{ padding: 14, borderRadius: 18, display: "flex", gap: 9, alignItems: "flex-start" }}>
