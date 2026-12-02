@@ -90,7 +90,10 @@ server {
         proxy_pass http://vodda_frontend;
     }
 
-    location ~* \.(?:avif|css|eot|gif|ico|jpe?g|js|json|map|png|svg|ttf|webmanifest|webp|woff2?)$ {
+    # پسوندهای استاتیک — شامل فایل‌های صوتی/تصویری (mp3/wav/...)؛ بدون این‌ها
+    # آدرس‌های media به جای فایل واقعی، پوستهٔ HTML اپ را برمی‌گردانند
+    # (باگ واقعی: زنگ اعلان chime و صدای انتظار تلاوت هرگز از app.vodda.ir لود نمی‌شدند).
+    location ~* \.(?:avif|css|eot|gif|ico|jpe?g|js|json|map|m4a|mp3|mp4|ogg|png|svg|ttf|wav|webm|webmanifest|webp|woff2?)$ {
         proxy_pass http://vodda_frontend;
     }
 

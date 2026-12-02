@@ -308,6 +308,61 @@ do_rollback() {
 step "[4/6] Restarting containers (backend + frontend)"
 compose_up || { fail "compose up failed"; do_rollback; exit 1; }
 
+# ── ۴.۵) همگام‌سازی کانف nginx (افزودن پسوندهای media به لیست استاتیک) ──
+# باگ واقعی: مچر پسوندهای بلاک app.vodda.ir فقط تصویر/فونت/اسکریپت را می‌شناسد
+# و mp3/wav به بلاک `location /` می‌افتد که آدرس را به /app/... بازنویسی می‌کند؛
+# نتیجه: به‌جای فایل صوتی، پوستهٔ HTML اپ برمی‌گشت (زنگ اعلان و صدای انتظار تلاوت
+# عملاً هیچ‌وقت از app.vodda.ir لود نمی‌شدند). پچ هدفمند + nginx -t + reload با
+# بازگردانی امن در صورت شکست تست — هرگز استقرار را نمی‌شکند.
+step "[4.5/6] nginx conf sync (media extensions)"
+NGINX_CONF="/etc/nginx/sites-available/vodda.conf"
+if [ -f "$NGINX_CONF" ]; then
+  cp -a "$NGINX_CONF" "${NGINX_CONF}.bak-$(date +%Y%m%d-%H%M%S)"
+  PATCHED=$(python3 - "$NGINX_CONF" <<'PY'
+import sys
+
+path = sys.argv[1]
+old_ext = "js|json|map|png|svg"                    # شکل فعلی مچر (قبل از پچ)
+new_ext = "js|json|map|m4a|mp3|mp4|ogg|png|svg"
+old_wav = "ttf|webmanifest"
+new_wav = "ttf|wav|webmanifest"
+
+text = open(path, encoding="utf-8").read()
+changed = False
+out_lines = []
+for line in text.splitlines(keepends=True):
+    # فقط خط‌های «location ~*» دست می‌خورند تا هیچ بلوک دیگری تحت تأثیر نباشد
+    if "location ~*" in line and "mp3" not in line:
+        if old_ext in line:
+            line = line.replace(old_ext, new_ext)
+            changed = True
+        if old_wav in line:
+            line = line.replace(old_wav, new_wav)
+            changed = True
+    out_lines.append(line)
+if changed:
+    open(path, "w", encoding="utf-8").write("".join(out_lines))
+print("patched" if changed else "already-up-to-date")
+PY
+)
+  if [ "$PATCHED" = "patched" ]; then
+    if nginx -t >/tmp/nginx-test.log 2>&1; then
+      systemctl reload nginx && info "nginx reloaded — media files on app domain now proxied to frontend"
+    else
+      warn "nginx -t failed — restoring backup"; cat /tmp/nginx-test.log
+      LATEST_BAK=$(ls -1t "${NGINX_CONF}.bak-"* 2>/dev/null | head -1)
+      if [ -n "$LATEST_BAK" ]; then
+        cp -a "$LATEST_BAK" "$NGINX_CONF"
+        nginx -t >/dev/null 2>&1 && systemctl reload nginx || true
+      fi
+    fi
+  else
+    info "nginx conf already up to date — no reload needed"
+  fi
+else
+  info "no nginx conf at $NGINX_CONF — skip"
+fi
+
 # ── ۵) health check با rollback خودکار ──────────────────────
 step "[5/6] Health check (auto-rollback armed)"
 if [ "$INJECT_FAILURE" = "1" ]; then
