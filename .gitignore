@@ -76,3 +76,10 @@ scripts/overflow-scan.sh
 deploy-logs/
 scripts/e2e-dispatch.sh
 .secrets/
+
+# ران‌تایم و بیلد محلی — هرگز commit نشوند
+deploy.json
+data/
+backend/tmp/
+monafaseh/.next/
+monafaseh/db/
