@@ -381,6 +381,70 @@ else
   info "no nginx conf at $NGINX_CONF — skip"
 fi
 
+# ── ۴.۵۵) دموی موقت: بلاک /import در کانف اصلی (app.vodda.ir/import) ──
+# دیپلوی عادی قالب nginx را نصب نمی‌کند (فقط در init)، پس بلاک دمو با پچ هدفمند
+# و افزودنی به کانف موجود سرور اضافه می‌شود — الگوی همان پچ ۴.۵: بکاپ + پچ +
+# nginx -t + reload و بازگردانی امن در صورت شکست تست. هرگز استقرار را نمی‌شکند.
+# حذف کامل دمو: revert کامیت دمو + این گام به‌طور خودکار دیگر بلاکی اضافه نمی‌کند.
+step "[4.55/6] nginx conf sync (transport demo /import block)"
+if [ -f "$NGINX_CONF" ]; then
+  if grep -q "location \^~ /import/" "$NGINX_CONF"; then
+    info "nginx conf already has /import block — no reload needed"
+  else
+    cp -a "$NGINX_CONF" "${NGINX_CONF}.bak-$(date +%Y%m%d-%H%M%S)"
+    PATCHED=$(python3 - "$NGINX_CONF" <<'PY'
+import re, sys
+
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+
+# لنگر: بلاک uploads داخل سرور-بلاک app (تنها جایی که به vodda_frontend پروکسی می‌شود)
+pattern = re.compile(
+    r"(    location \^~ /uploads/ \{\n\s*proxy_pass http://vodda_frontend;\n    \}\n)"
+)
+m = pattern.search(text)
+if not m:
+    print("anchor-not-found")
+    sys.exit(0)
+
+block = """
+    # ── دموی موقت: اپ «سامانه رهگیری واردات خودرو» زیر مسیر /import ──
+    # حذف کامل دمو: این دو بلاک + سرویس transport در docker-compose.deploy.yml را بردارید.
+    # نکتهٔ ایمنی: با ^~ فقط مسیر /import/ را می‌گیرد و از رگولارهای استاتیک پیشی می‌گیرد؛
+    # /api/ و /app/ و بقیهٔ مسیرهای اپ ودا کاملاً دست‌نخورده می‌مانند.
+    location = /import {
+        return 308 /import/;
+    }
+
+    location ^~ /import/ {
+        # اسلش پایانی یعنی پیشوند /import/ پیش از رسیدن به کانتینر strip می‌شود؛
+        # هدرها (Host، X-Forwarded-*) از سطح server ارث می‌رسند.
+        proxy_pass http://127.0.0.1:3425/;
+    }
+"""
+open(path, "w", encoding="utf-8").write(text[: m.end(1)] + block + text[m.end(1):])
+print("patched")
+PY
+)
+    if [ "$PATCHED" = "patched" ]; then
+      if nginx -t >/tmp/nginx-import-test.log 2>&1; then
+        systemctl reload nginx && info "nginx reloaded — /import demo now live on app domain"
+      else
+        warn "nginx -t failed — restoring backup"; cat /tmp/nginx-import-test.log
+        LATEST_BAK=$(ls -1t "${NGINX_CONF}.bak-"* 2>/dev/null | head -1)
+        if [ -n "$LATEST_BAK" ]; then
+          cp -a "$LATEST_BAK" "$NGINX_CONF"
+          nginx -t >/dev/null 2>&1 && systemctl reload nginx || true
+        fi
+      fi
+    else
+      warn "nginx /import anchor not found — skipping demo block (core routing untouched)"
+    fi
+  fi
+else
+  info "no nginx conf at $NGINX_CONF — skip"
+fi
+
 # ── ۴.۶) دموی موقت: کانف nginx اپ رهگیری واردات خودرو (demo.vodda.ir) ──
 # فایل مستقل transport.conf — حذف کامل دمو = حذف همین فایل + سرویس compose.
 step "[4.6/6] transport demo nginx conf (demo.vodda.ir)"
