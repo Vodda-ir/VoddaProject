@@ -102,7 +102,10 @@ for img in $(docker images --format '{{.Repository}}:{{.Tag}}' \
 done
 rm -f "$BASE_DIR/vodda-docker-bundle.tar.gz" "$BASE_DIR/vodda-docker-bundle.tar.gz.uploading" >/dev/null 2>&1 || true
 free_mb=$(df -Pm / | awk 'NR==2{print $4}')
-if [ "$free_mb" -lt 2048 ]; then
+# آستانهٔ تشدید: بیلد فرانت‌اند (Next standalone) پیک چند گیگابایت می‌خواهد؛
+# زیر ۴.۵ گیگ کش بیلد کامل پاک می‌شود (بیلد سردتر ولی مطمئن) تا وسط بیلد
+# «no space left on device» نگیریم (واقعهٔ ۱۴۰۴/۰۹/۱۹).
+if [ "$free_mb" -lt 4608 ]; then
   warn "disk low after light prune (${free_mb}MB) — escalating to full build-cache prune (cold build, slower)"
   docker builder prune --all -f >/dev/null 2>&1 || true
   free_mb=$(df -Pm / | awk 'NR==2{print $4}')
