@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { withBase } from '../constants/assets';
 
 interface MaterialIconProps {
   name: string;
@@ -41,7 +42,7 @@ export function SafeImage({ src, alt, className = '', fallbackIcon = 'directions
 
   return (
     <img
-      src={src}
+      src={withBase(src)}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

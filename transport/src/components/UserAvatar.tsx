@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { withBase } from '../constants/assets';
 import { useLanguage } from '../context/LanguageContext';
 
 interface UserAvatarProps {
@@ -49,7 +50,7 @@ export function UserAvatar({ src, name, size = 'md', className = '' }: UserAvata
 
   return (
     <img
-      src={src}
+      src={withBase(src)}
       alt={name}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
