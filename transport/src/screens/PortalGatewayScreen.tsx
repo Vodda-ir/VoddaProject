@@ -1,10 +1,11 @@
 import React from 'react';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { MaterialIcon, SafeImage } from '../components/MaterialIcon';
 import { LEXUS_LX600_IMAGE, PORSCHE_CAYENNE_IMAGE } from '../constants/assets';
 import { useApp } from '../context/AppContext';
 
 export function PortalGatewayScreen() {
-  const { navigate, t, isRtl } = useApp();
+  const { navigate, t, isRtl, theme, toggleTheme } = useApp();
 
   return (
     <div className="min-h-screen w-full bg-canvas flex flex-col justify-center px-page-margin md:px-gutter-xl py-gutter-xl">
@@ -143,7 +144,23 @@ export function PortalGatewayScreen() {
           </section>
         </main>
 
-        <footer className="text-center">
+        <footer className="flex flex-col items-center gap-gutter-sm text-center">
+          <div className="flex items-center gap-gutter-sm">
+            <LanguageSwitcher compact />
+            <span aria-hidden="true" className="w-px h-5 bg-line" />
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? t.common.switchToLight : t.common.switchToDark}
+              title={theme === 'dark' ? t.common.lightMode : t.common.darkMode}
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface-card border border-line text-brand hover:border-accent transition-colors cursor-pointer"
+            >
+              <MaterialIcon
+                name={theme === 'dark' ? 'light_mode' : 'dark_mode'}
+                className="text-title-md"
+              />
+            </button>
+          </div>
           <p className="font-label text-label-sm text-ink-muted">{t.portalGateway.footerNote}</p>
         </footer>
       </div>

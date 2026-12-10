@@ -54,9 +54,6 @@ const fa = {
     systemUser: 'کاربر سامانه',
     switchLanguage: 'تغییر زبان',
     selectLanguage: 'زبان سامانه',
-    utilityDockAria: 'نوار ابزار دسترسی سریع',
-    collapseDock: 'جمع‌کردن نوار شناور',
-    expandDock: 'بازکردن نوار دسترسی سریع',
   },
   stages: {
     1: 'ثبت و تأیید سفارش',
@@ -1004,9 +1001,6 @@ const en: TranslationDict = {
     systemUser: 'System User',
     switchLanguage: 'Switch Language',
     selectLanguage: 'Language',
-    utilityDockAria: 'Quick utility bar',
-    collapseDock: 'Collapse quick bar',
-    expandDock: 'Open quick bar',
   },
   stages: {
     1: 'Order Registration & Approval',
@@ -1949,9 +1943,6 @@ const ar: TranslationDict = {
     systemUser: 'مستخدم النظام',
     switchLanguage: 'تغيير اللغة',
     selectLanguage: 'لغة النظام',
-    utilityDockAria: 'شريط الوصول السريع',
-    collapseDock: 'طي الشريط العائم',
-    expandDock: 'فتح شريط الوصول السريع',
   },
   stages: {
     1: 'تسجيل واعتماد الطلب',

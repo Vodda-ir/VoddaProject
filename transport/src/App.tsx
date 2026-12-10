@@ -7,7 +7,6 @@ import React from 'react';
 import { BottomNav } from './components/BottomNav';
 import { ConfirmModal } from './components/ConfirmModal';
 import { DesktopSidebar } from './components/DesktopSidebar';
-import { FloatingUtilityDock } from './components/FloatingUtilityDock';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { MaterialIcon } from './components/MaterialIcon';
 import { MobileDrawer } from './components/MobileDrawer';
@@ -106,7 +105,6 @@ function AppContent() {
         </div>
       </div>
 
-      <FloatingUtilityDock />
       <BottomNav />
       <MobileDrawer />
       <ConfirmModal />
