@@ -1,9 +1,12 @@
-# transport/Dockerfile — سامانه رهگیری واردات خودرو (دمو موقت روی demo.vodda.ir)
+# transport/Dockerfile — سامانه رهگیری واردات خودرو (دموی موقت)
 # بیلد روی خود سرور توسط ops/deploy/server-build-deploy.sh انجام می‌شود.
 # Base: node:24-slim (glibc) — node:sqlite داخلی Node و اجرای TS با type-stripping
+# VITE_BASE: پیشوند مسیر سرو اپ (فعلاً /import/ زیر app.vodda.ir)؛ برای دامنهٔ اختصاصی «/» بدهید.
 
 FROM node:24-slim AS builder
 WORKDIR /app
+ARG VITE_BASE=/import/
+ENV VITE_BASE=${VITE_BASE}
 COPY package.json package-lock.json ./
 RUN (npm ci --legacy-peer-deps --no-audit --no-fund || npm install --legacy-peer-deps --no-audit --no-fund)
 COPY . .

@@ -181,8 +181,8 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # ── دموی موقت: سامانه رهگیری واردات خودرو (transport) روی demo.vodda.ir ──
-  # حذف دمو: این بلاک + ops/nginx/transport.conf را بردارید؛ داده‌ها در ./data/transport
+  # ── دموی موقت: سامانه رهگیری واردات خودرو (transport) زیر مسیر /import روی app.vodda.ir ──
+  # حذف دمو: این بلاک + بلاک location /import در ops/nginx/vodda.conf.template را بردارید؛ داده‌ها در ./data/transport
   transport:
     platform: ${DOCKER_PLATFORM:-linux/amd64}
     image: vodda-transport:prod

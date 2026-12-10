@@ -1,3 +1,9 @@
+// Base path support: روی مسیر (مثل /import) همهٔ تماس‌های API باید پیشوند مسیر داشته باشند.
+// روی دامنهٔ اختصاصی BASE_URL «/» است و پیشوند خالی می‌ماند.
+const RAW_BASE: string = import.meta.env.BASE_URL ?? '/';
+const API_BASE = RAW_BASE === '/' ? '' : RAW_BASE.replace(/\/+$/, '');
+const withBase = (path: string): string => (path.startsWith('/') ? `${API_BASE}${path}` : path);
+
 let memoryAuthToken: string | null = null;
 
 export function setMemoryAuthToken(token: string | null): void {
@@ -29,7 +35,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     headers.set('Authorization', `Bearer ${memoryAuthToken}`);
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(withBase(path), {
     ...options,
     credentials: 'include',
     headers,
@@ -61,7 +67,7 @@ export async function downloadAuthenticatedBlob(path: string, fallbackFilename: 
     headers.set('Authorization', `Bearer ${memoryAuthToken}`);
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(withBase(path), {
     credentials: 'include',
     headers,
   });

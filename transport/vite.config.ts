@@ -6,6 +6,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Base path: با VITE_BASE=/import/ اپ زیر مسیر (مثل app.vodda.ir/import) سرو می‌شود؛
+    // پیش‌فرض «/» برای دامنهٔ اختصاصی. assetها و BASE_URL در کد با همین مقدار هماهنگ می‌شوند.
+    base: process.env.VITE_BASE || '/',
     plugins: [
       react(),
       tailwindcss(),
