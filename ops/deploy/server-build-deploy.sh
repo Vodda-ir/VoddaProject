@@ -28,6 +28,7 @@ FE_PORT="${FRONTEND_PORT:-3421}"
 BE_PORT="${BACKEND_PORT:-3420}"
 
 REF="" ; SERVICES="all" ; INJECT_FAILURE=0
+TRANSPORT_READY=0   # دموی موقت اپ رهگیری واردات خودرو — ۱ یعنی ایمیجش ساخته شده
 for arg in "$@"; do
   case "$arg" in
     --ref=*)          REF="${arg#--ref=}" ;;
@@ -58,7 +59,7 @@ if [ ! -d "$REPO_DIR/.git" ]; then
 fi
 git -C "$REPO_DIR" fetch --all --prune --quiet || { fail "git fetch failed"; echo "DEPLOY_FAILED"; exit 1; }
 git -C "$REPO_DIR" checkout --force --quiet "$REF" || { fail "checkout $REF failed"; echo "DEPLOY_FAILED"; exit 1; }
-git -C "$REPO_DIR" clean -fdq frontend backend
+git -C "$REPO_DIR" clean -fdq frontend backend transport
 SHORT_SHA="$(git -C "$REPO_DIR" rev-parse --short HEAD)"
 info "commit $SHORT_SHA — $(git -C "$REPO_DIR" log -1 --format='%s' | head -c 90)"
 
@@ -96,7 +97,7 @@ docker image prune -f >/dev/null 2>&1 || true
 # rmi بدون ‎-f‎: اگر تگ دیگری (مثل :prod/:rollback-last) روی همان ایمیج باشد فقط
 # همان تگ برداشته می‌شود و اگر کانتینری در حال استفاده باشد خطا می‌دهد و رد می‌شود — ایمن
 for img in $(docker images --format '{{.Repository}}:{{.Tag}}' \
-             | grep -E '^vodda-(frontend|backend|monafaseh|monafaseh-migrator|bashar|bashar-migrator):[0-9a-f]{7,40}$' || true); do
+             | grep -E '^vodda-(frontend|backend|monafaseh|monafaseh-migrator|bashar|bashar-migrator|transport):[0-9a-f]{7,40}$' || true); do
   docker rmi "$img" >/dev/null 2>&1 || true
 done
 rm -f "$BASE_DIR/vodda-docker-bundle.tar.gz" "$BASE_DIR/vodda-docker-bundle.tar.gz.uploading" >/dev/null 2>&1 || true
@@ -255,7 +256,21 @@ fi
 
 step "[3/6] Building images (services=$SERVICES, sha=$SHORT_SHA)"
 case "$SERVICES" in
-  all)      build_one backend backend && build_one frontend frontend || { fail "build failed"; echo "DEPLOY_FAILED"; log_result failed; exit 1; } ;;
+  all)
+    build_one backend backend || { fail "build failed"; echo "DEPLOY_FAILED"; log_result failed; exit 1; }
+    build_one frontend frontend || { fail "build failed"; echo "DEPLOY_FAILED"; log_result failed; exit 1; }
+    # ── دموی موقت: اپ رهگیری واردات خودرو (transport) — بهترین‌تلاش ──
+    # شکست بیلد دمو هرگز دیپلوی هستهٔ ودا را نمی‌شکند؛ فقط سرویس دمو skip می‌شود.
+    # Base با الگوی mirror.gcr.io پیش‌کشیده می‌شود (محدودیت Docker Hub از ایران)
+    docker image inspect node:24-slim >/dev/null 2>&1 || \
+      { docker pull --platform linux/amd64 mirror.gcr.io/library/node:24-slim >/dev/null 2>&1 \
+          && docker tag mirror.gcr.io/library/node:24-slim node:24-slim >/dev/null 2>&1; } || true
+    if build_one transport transport; then
+      TRANSPORT_READY=1
+      info "transport demo image ready — will deploy on demo.vodda.ir"
+    else
+      warn "transport demo build failed — skipping demo service (core deploy continues)"
+    fi ;;
   frontend) build_one frontend frontend || { fail "build failed"; echo "DEPLOY_FAILED"; log_result failed; exit 1; } ;;
   backend)  build_one backend  backend  || { fail "build failed"; echo "DEPLOY_FAILED"; log_result failed; exit 1; } ;;
   *) fail "bad --services=$SERVICES"; exit 2 ;;
@@ -263,8 +278,11 @@ esac
 
 # ── ۴) compose up ───────────────────────────────────────────
 compose_up() {
+  local services="backend frontend"
+  # دموی موقت: سرویس transport فقط وقتی بالا می‌آید که ایمیجش با موفقیت ساخته شده باشد
+  [ "${TRANSPORT_READY:-0}" = "1" ] && services="$services transport"
   (cd "$BASE_DIR" && docker compose -f docker-compose.deploy.yml --env-file .env.production \
-    up -d --pull never --wait backend frontend)
+    up -d --pull never --wait $services)
 }
 
 # ── health helpers (سازگار با ایمیج‌های قدیمی‌تر) ─────────────
@@ -363,6 +381,31 @@ else
   info "no nginx conf at $NGINX_CONF — skip"
 fi
 
+# ── ۴.۶) دموی موقت: کانف nginx اپ رهگیری واردات خودرو (demo.vodda.ir) ──
+# فایل مستقل transport.conf — حذف کامل دمو = حذف همین فایل + سرویس compose.
+step "[4.6/6] transport demo nginx conf (demo.vodda.ir)"
+if [ "${TRANSPORT_READY:-0}" = "1" ] && [ -f "$REPO_DIR/ops/nginx/transport.conf" ]; then
+  TRANSPORT_CONF="/etc/nginx/sites-available/transport.conf"
+  if [ -f "$TRANSPORT_CONF" ]; then cp -a "$TRANSPORT_CONF" "${TRANSPORT_CONF}.bak-$(date +%Y%m%d-%H%M%S)"; fi
+  install -m 0644 "$REPO_DIR/ops/nginx/transport.conf" "$TRANSPORT_CONF"
+  ln -sfn "$TRANSPORT_CONF" /etc/nginx/sites-enabled/transport.conf
+  if nginx -t >/tmp/nginx-transport-test.log 2>&1; then
+    systemctl reload nginx && info "transport demo conf installed (demo.vodda.ir → 127.0.0.1:3425)"
+    sleep 2
+    if curl -fsS -m 10 -H 'Host: demo.vodda.ir' http://127.0.0.1/api/health >/dev/null 2>&1; then
+      info "transport origin health ✓ (Host: demo.vodda.ir → /api/health)"
+    else
+      warn "transport origin health not green yet (container warming up) — check docker logs vodda-transport"
+    fi
+  else
+    warn "nginx -t failed for transport conf — removing it (core routing untouched)"; cat /tmp/nginx-transport-test.log
+    rm -f /etc/nginx/sites-enabled/transport.conf
+    nginx -t >/dev/null 2>&1 && systemctl reload nginx || true
+  fi
+else
+  info "transport demo image not built — nginx conf skipped"
+fi
+
 # ── ۵) health check با rollback خودکار ──────────────────────
 step "[5/6] Health check (auto-rollback armed)"
 if [ "$INJECT_FAILURE" = "1" ]; then
@@ -402,7 +445,7 @@ step "[6.5/6] Cleaning stale sha tags and dangling cache to keep server disk hea
 docker builder prune -f >/dev/null 2>&1 || true
 docker image prune -f >/dev/null 2>&1 || true
 for img in $(docker images --format '{{.Repository}}:{{.Tag}}' \
-             | grep -E '^vodda-(frontend|backend|monafaseh|monafaseh-migrator|bashar|bashar-migrator):[0-9a-f]{7,40}$' || true); do
+             | grep -E '^vodda-(frontend|backend|monafaseh|monafaseh-migrator|bashar|bashar-migrator|transport):[0-9a-f]{7,40}$' || true); do
   docker rmi "$img" >/dev/null 2>&1 || true
 done
 

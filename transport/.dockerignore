@@ -1,0 +1,10 @@
+node_modules
+dist
+data
+.zcode-site
+.git
+.env
+.env.*
+dev.log
+demo-*.png
+design

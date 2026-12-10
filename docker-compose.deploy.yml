@@ -181,6 +181,37 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # ── دموی موقت: سامانه رهگیری واردات خودرو (transport) روی demo.vodda.ir ──
+  # حذف دمو: این بلاک + ops/nginx/transport.conf را بردارید؛ داده‌ها در ./data/transport
+  transport:
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
+    image: vodda-transport:prod
+    pull_policy: never
+    environment:
+      NODE_ENV: production
+      PORT: 3425
+      HOSTNAME: 0.0.0.0
+      DATA_DIR: /app/data
+      # ورود ادمین دمو: TRANSPORT_ADMIN_CODE در .env.production قابل بازنویسی است
+      ADMIN_ACCESS_CODE: ${TRANSPORT_ADMIN_CODE:-vodda-demo-2026}
+    ports:
+      - "127.0.0.1:${TRANSPORT_PORT:-3425}:3425"
+    volumes:
+      - ./data/transport:/app/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "node -e \"fetch('http://127.0.0.1:' + process.env.PORT + '/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))\""
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - vodda-network
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   monafaseh_db:
     name: monafaseh_monafaseh-db
