@@ -57,6 +57,10 @@ if [ ! -d "$REPO_DIR/.git" ]; then
   git clone --filter=blob:none "$url" "$tmp" || { fail "clone failed"; echo "DEPLOY_FAILED"; exit 1; }
   rm -rf "$REPO_DIR" && mv "$tmp" "$REPO_DIR"
 fi
+# اگر توکن تازه از وورک‌فلو رسیده، ریموت را قبل از fetch به‌روز کن (توکن قدیمی منقضی می‌شود)
+if [ -n "$REPO_GIT_URL" ]; then
+  git -C "$REPO_DIR" remote set-url origin "$REPO_GIT_URL" 2>/dev/null || true
+fi
 git -C "$REPO_DIR" fetch --all --prune --quiet || { fail "git fetch failed"; echo "DEPLOY_FAILED"; exit 1; }
 git -C "$REPO_DIR" checkout --force --quiet "$REF" || { fail "checkout $REF failed"; echo "DEPLOY_FAILED"; exit 1; }
 git -C "$REPO_DIR" clean -fdq frontend backend transport

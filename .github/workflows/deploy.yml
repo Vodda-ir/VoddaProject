@@ -59,6 +59,7 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PASSWORD: ${{ secrets.SSH_PASSWORD }}
           WSSSH_PATH: ${{ secrets.WSSSH_PATH }}
+          GH_DEPLOY_TOKEN: ${{ secrets.GH_DEPLOY_TOKEN }}
         run: |
           python3 - <<'PY'
           import json, os
@@ -74,6 +75,10 @@ jobs:
                   "monafaseh": "monafeseh.ir",
               },
           }
+          # توکن تازهٔ گیت‌هاب برای git fetch سمت سرور (هرگز در لاگ چاپ نمی‌شود)
+          git_token = os.environ.get("GH_DEPLOY_TOKEN", "").strip()
+          if git_token:
+              cfg["repo"] = {"gitUrl": f"https://{git_token}@github.com/Vodda-ir/VoddaProject.git"}
           # تونل SSH-over-WebSocket برای عبور از محدودیت Iran Access روی پورت ۲۲
           if os.environ.get("WSSSH_PATH", "").strip():
               cfg["ssh_proxy"] = {
