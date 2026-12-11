@@ -11,6 +11,7 @@ export function OrderTrackingScreen() {
   const {
     orders,
     selectedOrderId,
+    chassisScope,
     navigate,
     goBack,
     downloadOrderDocument,
@@ -118,15 +119,28 @@ export function OrderTrackingScreen() {
               <span aria-hidden="true">·</span>
               <span className="bidi-ltr">{order.id}</span>
               <span aria-hidden="true">·</span>
-              <span className="bidi-ltr">VIN: {order.vin}</span>
+              {order.customerName ? (
+                <span className="bidi-ltr">VIN: {order.vin}</span>
+              ) : (
+                <span className="text-brand font-semibold">
+                  {t.tracking.chassisBadge(formatNumber(order.chassisCode ?? chassisScope?.chassisCode ?? ''))}
+                </span>
+              )}
             </div>
-            <div className="pt-gutter-xs flex items-center gap-gutter-sm text-success font-label text-label-sm">
-              <UserAvatar src={order.customerAvatarUrl} name={order.customerName} size="sm" />
-              <div className="flex items-center gap-1.5 min-w-0">
-                <MaterialIcon name="verified" className="text-title-md shrink-0" />
-                <span className="truncate">{t.tracking.verifiedBuyer(order.customerName)}</span>
+            {order.customerName ? (
+              <div className="pt-gutter-xs flex items-center gap-gutter-sm text-success font-label text-label-sm">
+                <UserAvatar src={order.customerAvatarUrl} name={order.customerName} size="sm" />
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <MaterialIcon name="verified" className="text-title-md shrink-0" />
+                  <span className="truncate">{t.tracking.verifiedBuyer(order.customerName)}</span>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="pt-gutter-xs flex items-center gap-gutter-sm text-success font-label text-label-sm">
+                <MaterialIcon name="verified" className="text-title-md shrink-0" />
+                <span>{t.tracking.verifiedChassis}</span>
+              </div>
+            )}
           </div>
           <SafeImage
             src={order.imageUrl}

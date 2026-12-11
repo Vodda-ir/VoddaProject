@@ -14,6 +14,7 @@ export function CustomerDashboardScreen() {
     navigate,
     trackOrderByQuery,
     currentUserName,
+    chassisScope,
     t,
     isRtl,
     formatNumber,
@@ -79,7 +80,13 @@ export function CustomerDashboardScreen() {
 
         {/* Greeting Banner */}
         <section className="relative z-10 px-page-margin lg:px-0 pt-gutter-sm pb-gutter-lg flex items-center gap-gutter-md">
-          <UserAvatar src={authUser?.avatarUrl} name={currentUserName} size="lg" />
+          {chassisScope ? (
+            <span className="w-12 h-12 rounded-full bg-surface-card border border-accent card-elevated inline-flex items-center justify-center text-brand shrink-0">
+              <MaterialIcon name="directions_car" className="text-title-lg" />
+            </span>
+          ) : (
+            <UserAvatar src={authUser?.avatarUrl} name={currentUserName} size="lg" />
+          )}
           <div className="flex flex-col min-w-0">
             <h1 className="font-headline text-display-lg-mobile lg:text-display-lg text-ink mb-gutter-xs text-balance">
               {t.dashboard.greeting(currentUserName)}

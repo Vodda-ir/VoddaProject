@@ -8,18 +8,20 @@ import {
   ROLE_LABELS,
   STAGE_SHORT_LABELS,
   STAGE_TITLES,
+  toEnglishDigits,
   toPersianDigits,
 } from '../src/shared/persian.ts';
 import type { AuthUser, CustomsStatus, UserRole } from '../src/types.ts';
 import {
   db,
+  extractChassisCode,
   filterOrdersByPersianDateRange,
+  findOrderByChassisCode,
   getAdminStats,
   getOrderById,
   getReportSummary,
   getSettings,
   listAuditActivities,
-  listDemoCustomerAccounts,
   listNotifications,
   listOrders,
   listShipments,
@@ -75,6 +77,12 @@ interface AuthUserRow {
 interface AuthedRequest extends Request {
   authUser?: AuthUserRow;
   authToken?: string;
+  chassisOrder?: {
+    id: string;
+    vehicleModel: string;
+    chassisCode: string;
+    customerEmail: string;
+  } | null;
 }
 
 const SESSION_COOKIE_NAME = 'import_session';
@@ -123,12 +131,12 @@ function toPublicAuthUser(row: AuthUserRow): AuthUser {
   };
 }
 
-function createSession(userId: string): string {
+function createSession(userId: string, scopeOrderId: string | null = null): string {
   const token = generateSessionToken();
   const expiresAt = Date.now() + 1000 * 60 * 60 * 24 * 7; // 7 days
   db.prepare(
-    'INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)'
-  ).run(token, userId, expiresAt, new Date().toISOString());
+    'INSERT INTO sessions (token, user_id, scope_order_id, expires_at, created_at) VALUES (?, ?, ?, ?, ?)'
+  ).run(token, userId, scopeOrderId, expiresAt, new Date().toISOString());
   return token;
 }
 
@@ -201,12 +209,12 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
 
   const row = db
     .prepare(
-      `SELECT u.id, u.name, u.email, u.phone, u.role, u.role_label, u.password_hash, u.bale_connected, u.avatar_url, s.expires_at
+      `SELECT u.id, u.name, u.email, u.phone, u.role, u.role_label, u.password_hash, u.bale_connected, u.avatar_url, s.expires_at, s.scope_order_id
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = ?`
     )
-    .get(token) as (AuthUserRow & { expires_at: number }) | undefined;
+    .get(token) as (AuthUserRow & { expires_at: number; scope_order_id: string | null }) | undefined;
 
   if (!row || row.expires_at < Date.now()) {
     if (row) {
@@ -218,6 +226,23 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
 
   req.authUser = row;
   req.authToken = token;
+  if (row.scope_order_id) {
+    const scoped = db
+      .prepare('SELECT id, vehicle_model, vin, chassis_code, customer_email FROM orders WHERE id = ?')
+      .get(row.scope_order_id) as
+      | { id: string; vehicle_model: string; vin: string; chassis_code: string | null; customer_email: string }
+      | undefined;
+    req.chassisOrder = scoped
+      ? {
+          id: scoped.id,
+          vehicleModel: scoped.vehicle_model,
+          chassisCode: scoped.chassis_code ?? extractChassisCode(scoped.vin),
+          customerEmail: scoped.customer_email,
+        }
+      : null;
+  } else {
+    req.chassisOrder = null;
+  }
   next();
 }
 
@@ -234,6 +259,13 @@ function requireRoles(...roles: UserRole[]) {
 
 function isStaffUser(user: AuthUserRow): boolean {
   return ADMIN_ROLES_SET.has(user.role);
+}
+
+/** در نشستِ ۶-رقم-شاسی، هویت فردی مالک حذف می‌شود — سامانه فقط شاسی را می‌شناسد */
+function maskOrderIdentity<T extends { customerName: string; customerEmail: string; customerAvatarUrl?: string }>(
+  order: T,
+): T {
+  return { ...order, customerName: '', customerEmail: '', customerAvatarUrl: undefined };
 }
 
 const authRateLimiter = createRateLimiter({
@@ -263,35 +295,62 @@ export function createApiRouter(): express.Router {
     });
   });
 
-  // Non-secret list of customer test accounts for quick testing on login screen
-  router.get('/auth/demo-accounts', (_req, res) => {
-    res.json({ accounts: listDemoCustomerAccounts() });
-  });
+  // ورود مشتری فقط با ۶ رقم شمارهٔ شاسی — هیچ اسم، ایمیل یا رمزی لازم نیست
+  router.post('/auth/chassis', authRateLimiter, (req, res) => {
+    const raw = typeof req.body?.chassis === 'string' ? req.body.chassis : '';
+    const digits = toEnglishDigits(raw).replace(/\D+/g, '');
 
-  // Preview demo customer sign-in (customer role only — never grants staff/admin privileges)
-  router.post('/auth/demo-customer', (req, res) => {
-    const requestedEmail =
-      typeof req.body?.email === 'string' && req.body.email.trim()
-        ? req.body.email.trim().toLowerCase()
-        : 'ali@example.com';
-
-    const user = db
-      .prepare(
-        `SELECT id, name, email, phone, role, role_label, password_hash, bale_connected, avatar_url
-         FROM users WHERE lower(email) = ? AND role = 'customer'`
-      )
-      .get(requestedEmail) as AuthUserRow | undefined;
-
-    if (!user) {
-      res.status(404).json({ error: 'کاربر نمونه یافت نشد.' });
+    if (digits.length !== 6) {
+      res.status(400).json({ error: 'دقیقاً ۶ رقم شمارهٔ شاسی خودرو را وارد کنید.' });
       return;
     }
 
-    const token = createSession(user.id);
+    const order = findOrderByChassisCode(digits);
+    if (!order) {
+      res.status(404).json({
+        error:
+          'ماشینی با این ۶ رقم شاسی در سامانه ثبت نشده است — این خودرو هنوز به دست ما نرسیده یا در دبی بارگیری نشده است.',
+      });
+      return;
+    }
+
+    // نشست روی حساب مشتریِ همان سفارش سوار می‌شود، اما فقط به همین خودرو اسکوپ می‌شود
+    let user = db
+      .prepare(
+        `SELECT id, name, email, phone, role, role_label, password_hash, bale_connected, avatar_url
+         FROM users WHERE lower(email) = lower(?) AND role = 'customer' LIMIT 1`
+      )
+      .get(order.customerEmail) as AuthUserRow | undefined;
+
+    if (!user) {
+      const id = `chassis-${digits}-${newId('usr').slice(0, 8)}`;
+      db.prepare(
+        `INSERT INTO users (id, name, subtitle, email, phone, role, role_label, password_hash, invite_token_hash, bale_connected, orders_count, avatar_url, created_at)
+         VALUES (?, ?, '', ?, '', 'customer', 'مشتری', NULL, NULL, 1, 1, NULL, ?)`
+      ).run(id, order.vehicleModel, order.customerEmail.toLowerCase(), getCurrentPersianDate());
+      user = db
+        .prepare(
+          'SELECT id, name, email, phone, role, role_label, password_hash, bale_connected, avatar_url FROM users WHERE id = ?'
+        )
+        .get(id) as unknown as AuthUserRow;
+    }
+
+    const token = createSession(user.id, order.id);
     setSessionCookie(res, token);
     res.json({
       token,
-      user: toPublicAuthUser(user),
+      user: {
+        ...toPublicAuthUser(user),
+        name: order.vehicleModel,
+        email: '',
+        phone: '',
+        avatarUrl: undefined,
+      },
+      chassisScope: {
+        orderId: order.id,
+        chassisCode: digits,
+        vehicleModel: order.vehicleModel,
+      },
     });
   });
 
@@ -306,6 +365,15 @@ export function createApiRouter(): express.Router {
 
     if (!email || !password) {
       res.status(400).json({ error: 'ایمیل و رمز عبور الزامی است.' });
+      return;
+    }
+
+    // ورود مشتریان فقط با ۶ رقم شمارهٔ شاسی است — رمز عبور فقط برای تیم عملیات
+    if (portal === 'customer') {
+      res.status(403).json({
+        error:
+          'ورود مشتریان فقط با ۶ رقم شمارهٔ شاسی انجام می‌شود. لطفاً از صفحهٔ ورود مشتری، شش رقم شاسی خودرو را وارد کنید.',
+      });
       return;
     }
 
@@ -339,13 +407,6 @@ export function createApiRouter(): express.Router {
         return;
       }
       res.status(401).json({ error: 'ایمیل یا رمز عبور نادرست است.' });
-      return;
-    }
-
-    if (portal === 'customer' && isStaffUser(user)) {
-      res.status(403).json({
-        error: 'این حساب متعلق به تیم مدیریت و عملیات است. لطفاً از صفحه ورود پنل مدیریت وارد شوید.',
-      });
       return;
     }
 
@@ -555,6 +616,24 @@ export function createApiRouter(): express.Router {
   });
 
   router.get('/auth/me', requireAuth, (req: AuthedRequest, res) => {
+    const scoped = req.chassisOrder ?? null;
+    if (scoped) {
+      res.json({
+        user: {
+          ...toPublicAuthUser(req.authUser!),
+          name: scoped.vehicleModel,
+          email: '',
+          phone: '',
+          avatarUrl: undefined,
+        },
+        chassisScope: {
+          orderId: scoped.id,
+          chassisCode: scoped.chassisCode,
+          vehicleModel: scoped.vehicleModel,
+        },
+      });
+      return;
+    }
     res.json({
       user: toPublicAuthUser(req.authUser!),
     });
@@ -589,11 +668,17 @@ export function createApiRouter(): express.Router {
 
   router.get('/orders', requireAuth, (req: AuthedRequest, res) => {
     const u = req.authUser!;
-    const allOrders = isStaffUser(u) ? listOrders() : listOrders(u.email);
+    const scope = req.chassisOrder ?? null;
+    const allOrders = isStaffUser(u)
+      ? listOrders()
+      : scope
+        ? listOrders(u.email).filter((o) => o.id === scope.id)
+        : listOrders(u.email);
+    const visible = scope ? allOrders.map(maskOrderIdentity) : allOrders;
     const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
     const stageParam = typeof req.query.stage === 'string' ? req.query.stage : 'all';
 
-    const filtered = allOrders.filter((o) => {
+    const filtered = visible.filter((o) => {
       if (stageParam !== 'all') {
         const st = Number(stageParam);
         if (!Number.isNaN(st) && o.currentStage !== st) return false;
@@ -614,13 +699,18 @@ export function createApiRouter(): express.Router {
 
   router.get('/orders/lookup', requireAuth, (req: AuthedRequest, res) => {
     const u = req.authUser!;
+    const scope = req.chassisOrder ?? null;
     const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
-    const scope = isStaffUser(u) ? listOrders() : listOrders(u.email);
+    const base = isStaffUser(u)
+      ? listOrders()
+      : scope
+        ? listOrders(u.email).filter((o) => o.id === scope.id)
+        : listOrders(u.email);
     if (!q) {
-      res.json({ order: scope[0] ?? null });
+      res.json({ order: base[0] ? (scope ? maskOrderIdentity(base[0]) : base[0]) : null });
       return;
     }
-    const found = scope.find(
+    const found = base.find(
       (o) =>
         o.id.toLowerCase() === q ||
         o.vin.toLowerCase() === q ||
@@ -632,26 +722,32 @@ export function createApiRouter(): express.Router {
       res.status(404).json({ error: 'سفارشی با این کد یا شماره شاسی یافت نشد.' });
       return;
     }
-    res.json({ order: found });
+    res.json({ order: scope ? maskOrderIdentity(found) : found });
   });
 
   router.get('/orders/:id', requireAuth, (req: AuthedRequest, res) => {
     const u = req.authUser!;
+    const scope = req.chassisOrder ?? null;
     const order = getOrderById(String(req.params.id));
     if (!order) {
       res.status(404).json({ error: 'سفارش یافت نشد.' });
       return;
     }
-    if (!isStaffUser(u) && order.customerEmail.toLowerCase() !== u.email.toLowerCase()) {
+    if (!isStaffUser(u) && scope && order.id !== scope.id) {
       res.status(403).json({ error: 'شما مجاز به مشاهده این سفارش نیستید.' });
       return;
     }
-    res.json({ order });
+    if (!isStaffUser(u) && !scope && order.customerEmail.toLowerCase() !== u.email.toLowerCase()) {
+      res.status(403).json({ error: 'شما مجاز به مشاهده این سفارش نیستید.' });
+      return;
+    }
+    res.json({ order: scope ? maskOrderIdentity(order) : order });
   });
 
   // Real authenticated file download endpoint with ownership check & path confinement
   router.get('/orders/:id/documents/:docId/download', requireAuth, (req: AuthedRequest, res) => {
     const u = req.authUser!;
+    const scope = req.chassisOrder ?? null;
     const orderId = String(req.params.id);
     const docId = String(req.params.docId);
 
@@ -660,7 +756,11 @@ export function createApiRouter(): express.Router {
       res.status(404).json({ error: 'سفارش یافت نشد.' });
       return;
     }
-    if (!isStaffUser(u) && order.customerEmail.toLowerCase() !== u.email.toLowerCase()) {
+    if (!isStaffUser(u) && scope && order.id !== scope.id) {
+      res.status(403).json({ error: 'شما مجاز به دریافت مدارک این سفارش نیستید.' });
+      return;
+    }
+    if (!isStaffUser(u) && !scope && order.customerEmail.toLowerCase() !== u.email.toLowerCase()) {
       res.status(403).json({ error: 'شما مجاز به دریافت مدارک این سفارش نیستید.' });
       return;
     }
@@ -704,9 +804,10 @@ export function createApiRouter(): express.Router {
       `عنوان مدرک: ${docRow.title}`,
       `نوع فایل: ${docRow.type}`,
       `کد سفارش: ${order.id}`,
-      `نام مشتری: ${order.customerName}`,
+      scope ? `خریدار تأییدشده: ${scope.chassisCode} (۶ رقم شاسی)` : `نام مشتری: ${order.customerName}`,
       `خودرو: ${order.vehicleModel} (${order.vehicleColor})`,
       `شماره شاسی (VIN): ${order.vin}`,
+      `کد ۶ رقمی شاسی: ${order.chassisCode ?? extractChassisCode(order.vin)}`,
       `شماره بارنامه: ${order.billOfLading}`,
       `کد رهگیری گمرکی: ${order.customsCode}`,
       `مرحله فعلی: ${toPersianDigits(order.currentStage)} از ۶ — ${STAGE_TITLES[order.currentStage]}`,
@@ -721,8 +822,12 @@ export function createApiRouter(): express.Router {
 
   router.get('/notifications', requireAuth, (req: AuthedRequest, res) => {
     const u = req.authUser!;
+    const scope = req.chassisOrder ?? null;
     const notifications = isStaffUser(u) ? listNotifications() : listNotifications(u.email);
-    res.json({ notifications });
+    const visible = scope
+      ? notifications.filter((n) => !n.orderId || n.orderId === scope.id)
+      : notifications;
+    res.json({ notifications: visible });
   });
 
   router.patch('/notifications/:id/read', requireAuth, (req: AuthedRequest, res) => {
@@ -977,13 +1082,14 @@ export function createApiRouter(): express.Router {
 
     withTransaction(() => {
       db.prepare(
-        `INSERT INTO orders (id, vehicle_model, vehicle_color, vin, customer_name, customer_email, origin, destination, current_stage, customs_status, customs_code, bill_of_lading, invoice_amount, created_at, updated_at, day_of_azar, image_url, vehicle_specs_json)
-         VALUES (?, ?, ?, ?, ?, ?, 'دبی', 'ثبت سفارش', 1, 'yellow', ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO orders (id, vehicle_model, vehicle_color, vin, chassis_code, customer_name, customer_email, origin, destination, current_stage, customs_status, customs_code, bill_of_lading, invoice_amount, created_at, updated_at, day_of_azar, image_url, vehicle_specs_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'دبی', 'ثبت سفارش', 1, 'yellow', ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         orderId,
         vehicleModel,
         vehicleColor,
         vin,
+        extractChassisCode(vin),
         customerName,
         customerEmail,
         customsCode,

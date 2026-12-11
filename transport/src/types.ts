@@ -89,6 +89,7 @@ export interface VehicleOrder {
   vehicleModel: string;
   vehicleColor: string;
   vin: string;
+  chassisCode?: string; // ۶ رقم آخر شمارهٔ شاسی — کلید ورود و رهگیری مشتری
   customerName: string;
   customerEmail: string;
   customerAvatarUrl?: string;

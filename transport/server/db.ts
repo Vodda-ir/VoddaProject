@@ -71,6 +71,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    scope_order_id TEXT,
     expires_at INTEGER NOT NULL,
     created_at TEXT NOT NULL
   );
@@ -80,6 +81,7 @@ db.exec(`
     vehicle_model TEXT NOT NULL,
     vehicle_color TEXT NOT NULL,
     vin TEXT NOT NULL,
+    chassis_code TEXT,
     customer_name TEXT NOT NULL,
     customer_email TEXT NOT NULL,
     origin TEXT NOT NULL,
@@ -211,6 +213,40 @@ function migrateSchemaColumns(): void {
   const orderColNames = new Set(orderCols.map((c) => c.name));
   if (!orderColNames.has('vehicle_specs_json')) {
     db.exec(`ALTER TABLE orders ADD COLUMN vehicle_specs_json TEXT;`);
+  }
+  if (!orderColNames.has('chassis_code')) {
+    db.exec(`ALTER TABLE orders ADD COLUMN chassis_code TEXT;`);
+  }
+
+  const sessionCols = db.prepare(`PRAGMA table_info(sessions)`).all() as unknown as { name: string }[];
+  const sessionColNames = new Set(sessionCols.map((c) => c.name));
+  if (!sessionColNames.has('scope_order_id')) {
+    db.exec(`ALTER TABLE sessions ADD COLUMN scope_order_id TEXT;`);
+  }
+}
+
+/**
+ * کد ۶ رقمی شاسی: شش رقمِ آخرِ توالی ارقام داخل شمارهٔ شاسی (VIN).
+ * اگر خودرو کمتر از ۶ رقم در VIN داشته باشد، ۶ کاراکتر آخرِ الفبایی‌عددی ملاک است.
+ */
+export function extractChassisCode(vin: string): string {
+  const digitsOnly = vin.replace(/\D+/g, '');
+  if (digitsOnly.length >= 6) {
+    return digitsOnly.slice(-6);
+  }
+  return vin
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toUpperCase()
+    .slice(-6);
+}
+
+export function backfillChassisCodes(): void {
+  const rows = db
+    .prepare('SELECT id, vin FROM orders WHERE chassis_code IS NULL')
+    .all() as unknown as Array<{ id: string; vin: string }>;
+  const update = db.prepare('UPDATE orders SET chassis_code = ? WHERE id = ?');
+  for (const row of rows) {
+    update.run(extractChassisCode(row.vin), row.id);
   }
 }
 
@@ -697,12 +733,14 @@ export function seedInitialData(forceReset = false): void {
 }
 
 seedInitialData(false);
+backfillChassisCodes();
 
 interface OrderRow {
   id: string;
   vehicle_model: string;
   vehicle_color: string;
   vin: string;
+  chassis_code: string | null;
   customer_name: string;
   customer_email: string;
   origin: string;
@@ -755,6 +793,7 @@ function hydrateOrder(row: OrderRow): VehicleOrder {
     vehicleModel: row.vehicle_model,
     vehicleColor: row.vehicle_color,
     vin: row.vin,
+    chassisCode: row.chassis_code ?? extractChassisCode(row.vin),
     customerName: row.customer_name,
     customerEmail: row.customer_email,
     customerAvatarUrl: customerRow?.avatar_url ?? undefined,
@@ -799,6 +838,13 @@ export function listOrders(filterEmail?: string): VehicleOrder[] {
 
 export function getOrderById(orderId: string): VehicleOrder | null {
   const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as unknown as OrderRow | undefined;
+  return row ? hydrateOrder(row) : null;
+}
+
+export function findOrderByChassisCode(code: string): VehicleOrder | null {
+  const row = db
+    .prepare('SELECT * FROM orders WHERE chassis_code = ? ORDER BY rowid DESC LIMIT 1')
+    .get(code) as unknown as OrderRow | undefined;
   return row ? hydrateOrder(row) : null;
 }
 

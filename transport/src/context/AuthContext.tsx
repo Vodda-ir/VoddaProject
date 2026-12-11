@@ -14,12 +14,11 @@ export interface AuthStatus {
   hasEnvAdminCode: boolean;
 }
 
-export interface DemoCustomerAccount {
-  id: string;
-  name: string;
-  email: string;
-  avatarUrl?: string;
-  ordersCount: number;
+/** نشستِ ورود با ۶ رقم شاسی — مشتری فقط همین خودرو را می‌بیند */
+export interface ChassisScope {
+  orderId: string;
+  chassisCode: string;
+  vehicleModel: string;
 }
 
 interface AuthContextValue {
@@ -30,12 +29,12 @@ interface AuthContextValue {
   currentUserName: string;
   currentUserEmail: string;
   currentUserPhone: string;
+  chassisScope: ChassisScope | null;
   baleConnected: boolean;
   setBaleConnected: React.Dispatch<React.SetStateAction<boolean>>;
   isAuthenticated: boolean;
   isInitializing: boolean;
   authStatus: AuthStatus;
-  demoAccounts: DemoCustomerAccount[];
   pendingAdminScreen: ScreenId | null;
   setPendingAdminScreen: React.Dispatch<React.SetStateAction<ScreenId | null>>;
   theme: 'light' | 'dark';
@@ -46,13 +45,7 @@ interface AuthContextValue {
     password: string,
     portal?: 'customer' | 'admin'
   ) => Promise<void>;
-  loginDemoCustomer: (email?: string) => Promise<void>;
-  registerCustomer: (payload: {
-    name: string;
-    email: string;
-    phone: string;
-    password: string;
-  }) => Promise<void>;
+  loginByChassis: (chassis: string) => Promise<{ ok: boolean; error?: string }>;
   acceptInvite: (
     payload: {
       email: string;
@@ -80,13 +73,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   } = useNavigationState();
 
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [chassisScope, setChassisScope] = useState<ChassisScope | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const [authStatus, setAuthStatus] = useState<AuthStatus>({
     adminClaimed: false,
     hasEnvAdminCode: false,
   });
-  const [demoAccounts, setDemoAccounts] = useState<DemoCustomerAccount[]>([]);
   const [pendingAdminScreen, setPendingAdminScreen] = useState<ScreenId | null>(null);
   const [baleConnected, setBaleConnected] = useState<boolean>(true);
   const onWorkspaceHydrateRef = React.useRef<((isAdmin: boolean) => Promise<void>) | null>(null);
@@ -116,23 +109,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshAuthStatus = useCallback(async () => {
     try {
-      const [status, accountsRes] = await Promise.all([
-        apiFetch<AuthStatus>('/api/auth/status'),
-        apiFetch<{ accounts: DemoCustomerAccount[] }>('/api/auth/demo-accounts').catch(() => ({
-          accounts: [],
-        })),
-      ]);
+      const status = await apiFetch<AuthStatus>('/api/auth/status');
       setAuthStatus(status);
-      setDemoAccounts(accountsRes.accounts);
     } catch {
       // Ignore transient status error
     }
   }, []);
 
   const applyAuthenticatedUser = useCallback(
-    async (token: string | null, user: AuthUser) => {
+    async (token: string | null, user: AuthUser, scope: ChassisScope | null = null) => {
       if (token) setMemoryAuthToken(token);
       setAuthUser(user);
+      setChassisScope(scope);
       setBaleConnected(user.baleConnected);
       setIsAuthenticated(true);
       const isAdmin = user.role !== 'customer';
@@ -153,9 +141,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // 1) Try existing HttpOnly session cookie
         try {
-          const me = await apiFetch<{ user: AuthUser }>('/api/auth/me');
+          const me = await apiFetch<{ user: AuthUser; chassisScope?: ChassisScope | null }>('/api/auth/me');
           if (!active) return;
-          await applyAuthenticatedUser(null, me.user);
+          await applyAuthenticatedUser(null, me.user, me.chassisScope ?? null);
           const isAdmin = me.user.role !== 'customer';
 
           if (isAdmin) {
@@ -211,19 +199,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [applyAuthenticatedUser, initialRoute.screen, refreshAuthStatus, setCurrentScreen]);
 
-  const loginDemoCustomer = async (email?: string) => {
+  /** ورود مشتری فقط با ۶ رقم شمارهٔ شاسی */
+  const loginByChassis = async (chassis: string): Promise<{ ok: boolean; error?: string }> => {
     try {
-      const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/demo-customer', {
+      const res = await apiFetch<{
+        token: string;
+        user: AuthUser;
+        chassisScope?: ChassisScope | null;
+      }>('/api/auth/chassis', {
         method: 'POST',
-        body: JSON.stringify(email ? { email } : {}),
+        body: JSON.stringify({ chassis }),
       });
-      await applyAuthenticatedUser(res.token, res.user);
+      await applyAuthenticatedUser(res.token, res.user, res.chassisScope ?? null);
       setPendingAdminScreen(null);
       setCurrentScreen('dashboard');
       window.location.hash = '#/dashboard';
       showToast(t.toasts.welcome(res.user.name));
+      return { ok: true };
     } catch (err) {
-      showToast(err instanceof Error ? err.message : t.toasts.loginError, 'danger');
+      return { ok: false, error: err instanceof Error ? err.message : t.toasts.loginError };
     }
   };
 
@@ -253,26 +247,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         window.location.hash = '#/admin/login';
       }
       showToast(err instanceof Error ? err.message : t.toasts.loginError, 'danger');
-    }
-  };
-
-  const registerCustomer = async (payload: {
-    name: string;
-    email: string;
-    phone: string;
-    password: string;
-  }) => {
-    try {
-      const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/register', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-      await applyAuthenticatedUser(res.token, res.user);
-      setCurrentScreen('dashboard');
-      window.location.hash = '#/dashboard';
-      showToast(t.toasts.registerSuccess(res.user.name));
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : t.toasts.registerError, 'danger');
     }
   };
 
@@ -363,6 +337,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setMemoryAuthToken(null);
     }
     setAuthUser(null);
+    setChassisScope(null);
     setIsAuthenticated(false);
     setPendingAdminScreen(null);
     const target: ScreenId = wasAdmin ? 'admin-login' : 'login';
@@ -383,20 +358,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         currentUserName: authUser?.name ?? t.common.systemUser,
         currentUserEmail: authUser?.email ?? '',
         currentUserPhone: authUser?.phone ?? '',
+        chassisScope,
         baleConnected,
         setBaleConnected,
         isAuthenticated,
         isInitializing,
         authStatus,
-        demoAccounts,
         pendingAdminScreen,
         setPendingAdminScreen,
         theme,
         toggleTheme,
         refreshAuthStatus,
         loginWithCredentials,
-        loginDemoCustomer,
-        registerCustomer,
+        loginByChassis,
         acceptInvite,
         requestPasswordReset,
         claimOrLoginAdmin,
