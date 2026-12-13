@@ -26,6 +26,7 @@ import { CategoryScreen } from "./features/categories/CategoryScreen";
 import { LearnerSessionsScreen } from "./features/sessions/LearnerSessionsScreen";
 import { SessionDetailScreen } from "./features/session-detail/SessionDetailScreen";
 import { TeacherDashboardScreen } from "./features/teacher/TeacherDashboardScreen";
+import { TeacherRegisterScreen } from "./features/teacher/TeacherRegisterScreen";
 import { TeacherDispatchScreen } from "./features/teacher/TeacherDispatchScreen";
 import { TeacherProfileScreen } from "./features/teacher/TeacherProfileScreen";
 import { PlacementTestScreen } from "./features/learning/PlacementTestScreen";
@@ -102,6 +103,7 @@ const routeTitleKeys: Record<AppRouteName, string> = {
   resources: "resources_title",
   course: "course_title",
   "teacher-home": "nav_teacher_home",
+  "teacher-register": "profile_become_teacher",
   "teacher-requests": "session_accept",
   "teacher-sessions": "nav_sessions",
   "teacher-services": "booking_choose_service",
@@ -244,6 +246,8 @@ function UniversalAppShellContent({
     <CourseDetailScreen courseId={route.params.id ?? ""} config={config} />
   ) : route.name === "teacher-home" ? (
     <TeacherDashboardScreen config={config} />
+  ) : route.name === "teacher-register" ? (
+    <TeacherRegisterScreen config={config} />
   ) : route.name === "teacher-requests" ? (
     <TeacherSessionsScreen mode="requests" config={config} />
   ) : route.name === "teacher-sessions" ? (

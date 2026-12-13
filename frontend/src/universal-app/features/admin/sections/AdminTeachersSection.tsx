@@ -59,6 +59,15 @@ const TIER_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "grade3", label: "استانی — تیک قرمز (درجه ۳)" },
 ];
 
+/* پیشنهادهای آمادهٔ دلیل رد — سازنده و مشخص برای متقاضی */
+const REJECT_PRESETS = [
+  "متن معرفی خیلی کوتاه است؛ لطفاً سوابق، روش تدریس و تجربهٔ خود را کامل‌تر بنویسید (حداقل چند خط).",
+  "تصویر پروفایل مناسب نیست؛ لطفاً یک تصویر واقعی و شفاف از خودتان تنظیم کنید.",
+  "تعرفهٔ ثبت‌شده از محدودهٔ معمول پلتفرم خارج است؛ لطفاً بازنگری کنید.",
+  "عنوان مدرسی و حوزهٔ فعالیت هم‌خوان نیستند؛ لطفاً اصلاح کنید.",
+  "برای این حوزه در حال حاضر ظرفیت تأیید نداریم؛ پس از تکمیل سوابق دوباره اقدام کنید.",
+];
+
 export function AdminTeachersSection() {
   const runtime = usePlatform();
   const { L } = useAppearance();
@@ -74,6 +83,9 @@ export function AdminTeachersSection() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [selected, setSelected] = useState<AdminTeacherRow | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  /* رد با دلیل — شیت جدا تا پیش‌نویس دلیل هنگام بستن شیت مشخصات گم نشود */
+  const [rejectTarget, setRejectTarget] = useState<AdminTeacherRow | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), 350);
@@ -126,19 +138,28 @@ export function AdminTeachersSection() {
     void fetchCounts();
   }, [fetchCounts]);
 
-  async function review(row: AdminTeacherRow, approve: boolean) {
+  async function review(row: AdminTeacherRow, approve: boolean, reason = "") {
     if (busyId !== null || row.status !== "pending") return;
-    const action = approve ? L("تأیید") : L("رد");
-    if (!(await confirmDialog(`پروفایل «${row.name}» ${action} شود؟`, { danger: !approve, confirmLabel: action }))) return;
+    if (approve) {
+      const action = L("تأیید");
+      if (!(await confirmDialog(`پروفایل «${row.name}» ${action} شود؟`, { confirmLabel: action }))) return;
+    } else {
+      if (!reason.trim()) {
+        setRejectTarget(row);
+        setRejectReason("");
+        return;
+      }
+      setRejectTarget(null);
+    }
     setBusyId(row.id);
     setError(null);
     try {
-      await reviewAdminTeacher(runtime, row.id, approve);
+      await reviewAdminTeacher(runtime, row.id, approve, reason);
       setRows((previous) => previous.filter((item) => item.id !== row.id));
       setTotal((current) => Math.max(0, current - 1));
       void fetchCounts();
     } catch (cause) {
-      setError(messageOf(cause, L(`${action} استاد انجام نشد.`)));
+      setError(messageOf(cause, L(approve ? "تأیید استاد انجام نشد." : "رد استاد انجام نشد.")));
     } finally {
       setBusyId(null);
     }
@@ -287,7 +308,7 @@ export function AdminTeachersSection() {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => void review(row, false)}
+                      onClick={() => { setRejectTarget(row); setRejectReason(""); }}
                       className="vodda-tappable"
                       style={{ flex: "1 1 100px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 12px", borderRadius: 12, border: `1px solid ${colors.sand200}`, background: colors.surface, color: colors.danger, fontSize: 12.5, fontWeight: 800, fontFamily: typography.fontFamily, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.7 : 1 }}
                     >
@@ -334,6 +355,45 @@ export function AdminTeachersSection() {
             <AdminKeyValue label={L("تعرفه ۳۰ دقیقه")}>{faToman(selected.price30)}</AdminKeyValue>
             <AdminKeyValue label={L("تعرفه ۶۰ دقیقه")}>{faToman(selected.price60)}</AdminKeyValue>
             <AdminKeyValue label={L("تاریخ عضویت")}>{faDate(selected.createdAt)}</AdminKeyValue>
+
+            {/* ── سوابق حرفه‌ای متقاضی (بند ۵) — برای قضاوت کامل ادمین ── */}
+            {(selected.bio || selected.education || (selected.certificates && selected.certificates.length > 0) || (selected.experienceYears ?? 0) > 0 || (selected.languages && selected.languages.length > 0) || selected.teachingStyle || selected.introVideoURL) ? (
+              <div style={{ marginTop: 10, padding: 13, border: `1px solid ${colors.sand150}`, borderRadius: 15, background: colors.surfaceSoft, display: "grid", gap: 8 }}>
+                <strong style={{ fontSize: 12.5, fontWeight: 900, color: colors.ink }}>{L("سوابق حرفه‌ای")}</strong>
+                {selected.bio ? (
+                  <p style={{ margin: 0, fontSize: 11.5, lineHeight: 2, color: colors.inkSecondary }}>
+                    <strong style={{ color: colors.inkMuted }}>{L("معرفی: ")}</strong>{selected.bio}
+                  </p>
+                ) : null}
+                {selected.education ? <AdminKeyValue label={L("تحصیلات")}>{selected.education}</AdminKeyValue> : null}
+                {(selected.experienceYears ?? 0) > 0 ? <AdminKeyValue label={L("سابقهٔ تدریس")}>{`${faNumber(selected.experienceYears ?? 0)} ${L("سال")}`}</AdminKeyValue> : null}
+                {selected.certificates && selected.certificates.length > 0 ? (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                    {selected.certificates.map((item, index) => (
+                      <span key={`${item}-${index}`} style={{ padding: "4px 9px", borderRadius: 999, background: colors.olive50, border: `1px solid ${colors.olive100}`, color: colors.olive700, fontSize: 10.5, fontWeight: 800 }}>{item}</span>
+                    ))}
+                  </div>
+                ) : null}
+                {selected.languages && selected.languages.length > 0 ? <AdminKeyValue label={L("زبان‌ها")}>{selected.languages.join("، ")}</AdminKeyValue> : null}
+                {selected.teachingStyle ? (
+                  <p style={{ margin: 0, fontSize: 11.5, lineHeight: 2, color: colors.inkSecondary }}>
+                    <strong style={{ color: colors.inkMuted }}>{L("سبک تدریس: ")}</strong>{selected.teachingStyle}
+                  </p>
+                ) : null}
+                {selected.introVideoURL ? (
+                  <a href={selected.introVideoURL} target="_blank" rel="noreferrer" style={{ fontSize: 11.5, fontWeight: 800, color: colors.olive700, textDecoration: "underline" }}>
+                    {L("مشاهده ویدیوی معرفی ↗")}
+                  </a>
+                ) : null}
+              </div>
+            ) : null}
+
+            {selected.status === "rejected" && selected.rejectReason ? (
+              <div style={{ marginTop: 10, padding: 13, borderRadius: 14, background: "rgba(166,81,81,.07)", border: "1px solid rgba(166,81,81,.25)" }}>
+                <strong style={{ display: "block", marginBottom: 3, fontSize: 12, color: colors.danger }}>{L("آخرین دلیل رد")}</strong>
+                <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.9, color: colors.inkSecondary }}>{selected.rejectReason}</p>
+              </div>
+            ) : null}
 
             {(selected.status === "approved" || selected.status === "rejected") ? (
               <div style={{ marginTop: 12, padding: 13, border: `1px solid ${colors.sand150}`, borderRadius: 15, background: colors.surfaceWarm, display: "grid", gap: 13 }}>
@@ -393,7 +453,7 @@ export function AdminTeachersSection() {
                 <button
                   type="button"
                   disabled={busyId === selected.id}
-                  onClick={() => void review(selected, false)}
+                  onClick={() => { setRejectTarget(selected); setRejectReason(""); }}
                   className="vodda-tappable"
                   style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "11px 12px", borderRadius: 12, border: `1px solid ${colors.sand200}`, background: colors.surface, color: colors.danger, fontSize: 12.5, fontWeight: 800, fontFamily: typography.fontFamily, cursor: busyId === selected.id ? "wait" : "pointer" }}
                 >
@@ -412,6 +472,72 @@ export function AdminTeachersSection() {
                 </button>
               </div>
             ) : null}
+          </div>
+        ) : null}
+      </Sheet>
+
+      {/* ── شیت رد با دلیل — دلیل برای استاد نمایش داده می‌شود و در ارسال بعدی به کمکش می‌آید ── */}
+      <Sheet
+        open={rejectTarget !== null}
+        onClose={() => setRejectTarget(null)}
+        title={rejectTarget ? `${L("رد پروفایل «")}${rejectTarget.name}»` : L("رد پروفایل")}
+      >
+        {rejectTarget ? (
+          <div style={{ display: "grid", gap: 12, paddingBottom: 10 }}>
+            <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.9, color: colors.inkMuted }}>
+              {L("دلیل ثبت‌شده برای متقاضی نمایش داده می‌شود؛ مشخص و سازنده بنویسید.")}
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {REJECT_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setRejectReason(preset)}
+                  className="vodda-tappable"
+                  style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "6px 11px", borderRadius: 999, border: `1px solid ${colors.sand200}`, background: colors.surface, color: colors.inkSecondary, fontFamily: typography.fontFamily, fontSize: 10.5, fontWeight: 700, cursor: "pointer", textAlign: "start" }}
+                >
+                  <Icon name="plus" size={11} /> {preset.length > 32 ? `${preset.slice(0, 32)}…` : preset}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={rejectReason}
+              onChange={(event) => setRejectReason(event.target.value.slice(0, 500))}
+              placeholder={L("مثلاً: متن معرفی خیلی کوتاه است؛ لطفاً سوابق تدریس خود را کامل‌تر بنویسید…")}
+              rows={4}
+              className="vodda-textarea"
+              style={{ width: "100%", boxSizing: "border-box", resize: "vertical", padding: 12, borderRadius: 13, border: `1px solid ${colors.sand200}`, fontFamily: typography.fontFamily, fontSize: 12.5, lineHeight: 1.9, background: colors.surface, color: colors.ink }}
+            />
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 10.5, color: colors.inkFaint }}>{`${faNumber(rejectReason.length)} / ${faNumber(500)} ${L("کاراکتر")}`}</span>
+              {!rejectReason.trim() ? <span style={{ fontSize: 10.5, fontWeight: 800, color: colors.danger }}>{L("ثبت دلیل رد الزامی است")}</span> : null}
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => setRejectTarget(null)}
+                className="vodda-tappable"
+                style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "11px 12px", borderRadius: 12, border: `1px solid ${colors.sand200}`, background: colors.surface, color: colors.ink, fontSize: 12.5, fontWeight: 800, fontFamily: typography.fontFamily, cursor: "pointer" }}
+              >
+                {L("انصراف")}
+              </button>
+              <button
+                type="button"
+                disabled={busyId === rejectTarget.id || !rejectReason.trim()}
+                onClick={() => {
+                  const target = rejectTarget;
+                  const reason = rejectReason.trim();
+                  if (!target || !reason) return;
+                  setRejectTarget(null);
+                  void review(target, false, reason);
+                }}
+                className="vodda-tappable"
+                style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "11px 12px", borderRadius: 12, border: 0, background: "linear-gradient(145deg, #c96a6a, #a65151)", color: "#fff", fontSize: 12.5, fontWeight: 800, fontFamily: typography.fontFamily, cursor: busyId === rejectTarget.id ? "wait" : "pointer", opacity: !rejectReason.trim() ? 0.5 : 1 }}
+              >
+                <Icon name="x" size={15} />
+                {L("ثبت رد با این دلیل")}
+              </button>
+            </div>
           </div>
         ) : null}
       </Sheet>

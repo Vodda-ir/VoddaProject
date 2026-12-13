@@ -43,6 +43,16 @@ type TeacherRow = {
   status?: Exclude<TeacherStatus, ''>;
   verified?: boolean;
   available?: boolean;
+  /** آخرین دلیل رد ثبت‌شدهٔ مدیر */
+  reject_reason?: string;
+  // ── بند ۵ — سوابق حرفه‌ای متقاضی ──
+  education?: string;
+  certificates?: string[];
+  experience_years?: number;
+  languages?: string[];
+  teaching_style?: string;
+  intro_video_url?: string;
+  bio?: string;
   user?: {
     id?: number;
     name?: string;
@@ -79,6 +89,15 @@ const STATUS_BADGE: Record<string, { label: string; tone: string }> = {
   rejected: { label: 'ردشده', tone: 'rose' },
 };
 
+/* پیشنهادهای آمادهٔ دلیل رد — کلیک، متن را در باکس می‌ریزد و ادمین می‌تواند ویرایش کند */
+const REJECT_PRESETS = [
+  'متن معرفی خیلی کوتاه است؛ لطفاً سوابق، روش تدریس و تجربهٔ خود را کامل‌تر بنویسید (حداقل چند خط).',
+  'تصویر پروفایل مناسب نیست؛ لطفاً یک تصویر واقعی و شفاف از خودتان تنظیم کنید.',
+  'تعرفهٔ ثبت‌شده از محدودهٔ معمول پلتفرم خارج است؛ لطفاً بازنگری کنید.',
+  'عنوان مدرسی و حوزهٔ فعالیت هم‌خوان نیستند؛ لطفاً اصلاح کنید.',
+  'برای این حوزه در حال حاضر ظرفیت تأیید نداریم؛ پس از تکمیل سوابق دوباره اقدام کنید.',
+];
+
 const PAGE_SIZE = 30;
 
 function faRating(value?: number): string {
@@ -103,6 +122,9 @@ export default function AdminTeachers() {
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
   const [selected, setSelected] = useState<TeacherRow | null>(null);
+  /* رد با دلیل — مودال جدا از drawer تا متن دلیل پیش‌نویس‌شده هنگام بستن drawer گم نشود */
+  const [rejectTarget, setRejectTarget] = useState<TeacherRow | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
   const token = getToken();
 
   const fetchCounts = useCallback(async () => {
@@ -160,10 +182,18 @@ export default function AdminTeachers() {
     void fetchCounts();
   }, [fetchTeachers, fetchCounts]);
 
-  async function review(teacher: TeacherRow, approve: boolean) {
+  async function review(teacher: TeacherRow, approve: boolean, reason = '') {
     if (!token || busyId !== null || teacher.status !== 'pending') return;
-    const action = approve ? 'تأیید' : 'رد';
-    if (!(await confirmDialog(`پروفایل «${teacher.user?.name || 'استاد'}» ${action} شود؟`))) return;
+    if (approve) {
+      if (!(await confirmDialog(`پروفایل «${teacher.user?.name || 'استاد'}» تأیید شود؟`))) return;
+    } else {
+      if (!reason.trim()) {
+        setRejectTarget(teacher);
+        setRejectReason('');
+        return;
+      }
+      setRejectTarget(null);
+    }
 
     setBusyId(teacher.id);
     setError('');
@@ -171,13 +201,13 @@ export default function AdminTeachers() {
       const response = await fetch(`/api/backend/admin/teachers/${teacher.id}/review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ approve }),
+        body: JSON.stringify({ approve, reason }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || `${action} استاد انجام نشد.`);
+      if (!response.ok) throw new Error(body.error || `${approve ? 'تأیید' : 'رد'} استاد انجام نشد.`);
       await Promise.all([fetchTeachers(), fetchCounts()]);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : `${action} استاد انجام نشد.`);
+      setError(cause instanceof Error ? cause.message : `${approve ? 'تأیید' : 'رد'} استاد انجام نشد.`);
     } finally {
       setBusyId(null);
     }
@@ -369,7 +399,7 @@ export default function AdminTeachers() {
                   )}
                   {normalized === 'pending' && (
                     <>
-                      <PanelButton tone="danger" icon="x" disabled={busy} onClick={() => void review(teacher, false)}>رد</PanelButton>
+                      <PanelButton tone="danger" icon="x" disabled={busy} onClick={() => { setRejectTarget(teacher); setRejectReason(''); }}>رد</PanelButton>
                       <PanelButton tone="success" icon="check" disabled={busy} onClick={() => void review(teacher, true)}>
                         {busy ? '…' : 'تأیید'}
                       </PanelButton>
@@ -419,6 +449,45 @@ export default function AdminTeachers() {
             <KeyValueRow label="جلسات برگزارشده">{toFaDigits(Number(selected.sessions) || 0)}</KeyValueRow>
             <KeyValueRow label="تعرفه ۳۰ دقیقه">{formatFaNumber(Number(selected.price30 || 0))} تومان</KeyValueRow>
             <KeyValueRow label="تعرفه ۶۰ دقیقه">{formatFaNumber(Number(selected.price60 || 0))} تومان</KeyValueRow>
+
+            {/* ── سوابق حرفه‌ای متقاضی (بند ۵) — برای قضاوت کامل ادمین ── */}
+            {(selected.bio || selected.education || (selected.certificates && selected.certificates.length > 0) || Number(selected.experience_years) > 0 || (selected.languages && selected.languages.length > 0) || selected.teaching_style || selected.intro_video_url) && (
+              <section style={{ marginTop: 14, padding: 14, border: '1px solid var(--sand-150)', borderRadius: 15, background: 'var(--sand-50)', display: 'grid', gap: 9 }}>
+                <strong style={{ fontSize: 12.5 }}>سوابق حرفه‌ای</strong>
+                {selected.bio && (
+                  <div style={{ fontSize: 11.5, lineHeight: 2, color: 'var(--ink-2s)' }}>
+                    <span style={{ fontWeight: 800, color: 'var(--ink-3)' }}>معرفی: </span>{selected.bio}
+                  </div>
+                )}
+                {selected.education && <KeyValueRow label="تحصیلات">{selected.education}</KeyValueRow>}
+                {Number(selected.experience_years) > 0 && <KeyValueRow label="سابقهٔ تدریس">{toFaDigits(Number(selected.experience_years))} سال</KeyValueRow>}
+                {selected.certificates && selected.certificates.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    {selected.certificates.map((item, index) => (
+                      <span key={`${item}-${index}`} style={{ padding: '4px 9px', borderRadius: 999, background: 'var(--olive-100)', color: 'var(--olive-700)', fontSize: 10.5, fontWeight: 700 }}>{item}</span>
+                    ))}
+                  </div>
+                )}
+                {selected.languages && selected.languages.length > 0 && <KeyValueRow label="زبان‌ها">{selected.languages.join('، ')}</KeyValueRow>}
+                {selected.teaching_style && (
+                  <div style={{ fontSize: 11.5, lineHeight: 2, color: 'var(--ink-2s)' }}>
+                    <span style={{ fontWeight: 800, color: 'var(--ink-3)' }}>سبک تدریس: </span>{selected.teaching_style}
+                  </div>
+                )}
+                {selected.intro_video_url && (
+                  <a href={selected.intro_video_url} target="_blank" rel="noreferrer" style={{ fontSize: 11.5, color: 'var(--olive-700)', fontWeight: 700, textDecoration: 'underline' }}>
+                    مشاهده ویدیوی معرفی ↗
+                  </a>
+                )}
+              </section>
+            )}
+
+            {selected.status === 'rejected' && selected.reject_reason && (
+              <section style={{ marginTop: 12, padding: '12px 14px', borderRadius: 14, background: 'rgba(196,74,74,.07)', border: '1px solid rgba(196,74,74,.25)' }}>
+                <strong style={{ display: 'block', marginBottom: 3, fontSize: 12, color: 'var(--rose, #c44a4a)' }}>آخرین دلیل رد</strong>
+                <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.9, color: 'var(--ink-2s)' }}>{selected.reject_reason}</p>
+              </section>
+            )}
 
             {(selected.status === 'approved' || selected.status === 'rejected') && (
               <section style={{ marginTop: 16, padding: 14, border: '1px solid var(--sand-150)', borderRadius: 15, background: 'var(--surface-warm)' }}>
@@ -532,7 +601,7 @@ export default function AdminTeachers() {
 
             {selected.status === 'pending' && (
               <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-                <PanelButton tone="danger" icon="x" disabled={busyId === selected.id} onClick={() => void review(selected, false)}>رد پروفایل</PanelButton>
+                <PanelButton tone="danger" icon="x" disabled={busyId === selected.id} onClick={() => { setRejectTarget(selected); setRejectReason(''); }}>رد پروفایل</PanelButton>
                 <PanelButton tone="success" icon="check" disabled={busyId === selected.id} onClick={() => void review(selected, true)}>
                   {busyId === selected.id ? 'در حال ثبت…' : 'تأیید پروفایل'}
                 </PanelButton>
@@ -547,6 +616,80 @@ export default function AdminTeachers() {
           </>
         )}
       </Drawer>
+
+      {/* ── مودال رد با دلیل — دلیل برای استاد نمایش داده می‌شود و در درخواست بعدی به کمکش می‌آید ── */}
+      {rejectTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="ثبت دلیل رد"
+          style={{
+            position: 'fixed', inset: 0, zIndex: 90, display: 'grid', placeItems: 'center',
+            background: 'rgba(32,39,25,.45)', padding: 16,
+          }}
+          onClick={(event) => { if (event.target === event.currentTarget) setRejectTarget(null); }}
+        >
+          <div style={{ width: 'min(520px, 100%)', maxHeight: '85vh', overflowY: 'auto', background: '#fff', borderRadius: 20, padding: 22, boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+              <span style={{ width: 38, height: 38, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'rgba(196,74,74,.12)', color: 'var(--rose, #c44a4a)' }}><Icon name="info" size={19} /></span>
+              <div>
+                <strong style={{ fontSize: 14 }}>رد پروفایل «{rejectTarget.user?.name || 'استاد'}»</strong>
+                <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 2 }}>دلیل ثبت‌شده برای استاد نمایش داده می‌شود؛ مشخص و سازنده بنویسید.</div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+              {REJECT_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setRejectReason(preset)}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 999,
+                    border: '1px solid var(--sand-200)', background: '#fff', color: 'var(--ink-2s)',
+                    fontFamily: 'inherit', fontSize: 10.5, fontWeight: 600, cursor: 'pointer', textAlign: 'right',
+                  }}
+                >
+                  <Icon name="plus" size={11} /> {preset.length > 34 ? `${preset.slice(0, 34)}…` : preset}
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              value={rejectReason}
+              onChange={(event) => setRejectReason(event.target.value.slice(0, 500))}
+              placeholder="مثلاً: متن معرفی خیلی کوتاه است؛ لطفاً سوابق تدریس خود را کامل‌تر بنویسید…"
+              rows={4}
+              style={{
+                width: '100%', padding: '11px 13px', borderRadius: 13, border: '1px solid var(--sand-200)',
+                fontFamily: 'inherit', fontSize: 12.5, lineHeight: 1.9, resize: 'vertical', background: '#fff', color: 'var(--ink)',
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, marginBottom: 16 }}>
+              <span style={{ fontSize: 10.5, color: 'var(--ink-4)' }}>{toFaDigits(rejectReason.length)} / {toFaDigits(500)} کاراکتر</span>
+              {!rejectReason.trim() && <span style={{ fontSize: 10.5, color: 'var(--rose, #c44a4a)', fontWeight: 700 }}>ثبت دلیل رد الزامی است</span>}
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <PanelButton onClick={() => setRejectTarget(null)}>انصراف</PanelButton>
+              <PanelButton
+                tone="danger"
+                icon="x"
+                disabled={busyId === rejectTarget.id || !rejectReason.trim()}
+                onClick={() => {
+                  const target = rejectTarget;
+                  const reason = rejectReason.trim();
+                  if (!target || !reason) return;
+                  setRejectTarget(null);
+                  void review(target, false, reason);
+                }}
+              >
+                {busyId === rejectTarget.id ? 'در حال ثبت…' : 'ثبت رد با این دلیل'}
+              </PanelButton>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

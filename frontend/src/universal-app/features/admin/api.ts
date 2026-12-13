@@ -62,6 +62,16 @@ export type AdminTeacherRow = {
   price60: number;
   active: boolean;
   createdAt: string;
+  /** آخرین دلیل رد ثبت‌شدهٔ مدیر — فقط برای پروفایل‌های ردشده */
+  rejectReason?: string;
+  // ── بند ۵ — سوابق حرفه‌ای متقاضی ──
+  bio?: string;
+  education?: string;
+  certificates?: string[];
+  experienceYears?: number;
+  languages?: string[];
+  teachingStyle?: string;
+  introVideoURL?: string;
 };
 
 export type AdminUserRow = {
@@ -281,6 +291,14 @@ function parseAdminTeacher(row: Record<string, unknown>): AdminTeacherRow | null
   if (id <= 0) return null;
   const user = dataOf(row.user);
   const name = asString(user.name) || asString(row.name);
+  const certificates = asArray(row.certificates)
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const languages = asArray(row.languages)
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter(Boolean);
   return {
     id,
     userId: asNumber(row.user_id) || asNumber(user.id),
@@ -300,6 +318,14 @@ function parseAdminTeacher(row: Record<string, unknown>): AdminTeacherRow | null
     price60: asNumber(row.price60),
     active: user.active !== false,
     createdAt: asString(row.created_at),
+    rejectReason: asString(row.reject_reason) || undefined,
+    bio: asString(row.bio) || undefined,
+    education: asString(row.education) || undefined,
+    certificates: certificates.length > 0 ? certificates : undefined,
+    experienceYears: asNumber(row.experience_years) || undefined,
+    languages: languages.length > 0 ? languages : undefined,
+    teachingStyle: asString(row.teaching_style) || undefined,
+    introVideoURL: asString(row.intro_video_url) || undefined,
   };
 }
 
@@ -318,11 +344,11 @@ export async function fetchAdminTeachers(
   return listFrom(response, parseAdminTeacher);
 }
 
-/** تأیید یا رد استاد — فقط ادمین؛ خطا پیام فارسی دارد. */
-export async function reviewAdminTeacher(runtime: PlatformRuntime, id: number, approve: boolean): Promise<void> {
+/** تأیید یا رد استاد — رد با دلیل سازندهٔ الزامی که برای استاد نمایش داده می‌شود. */
+export async function reviewAdminTeacher(runtime: PlatformRuntime, id: number, approve: boolean, reason = ""): Promise<void> {
   await runtime.request<ApiEnvelope>(`/admin/teachers/${id}/review`, {
     method: "POST",
-    body: JSON.stringify({ approve }),
+    body: JSON.stringify({ approve, reason }),
   });
 }
 

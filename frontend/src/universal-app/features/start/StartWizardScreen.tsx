@@ -35,8 +35,8 @@ import {
   type CatalogTopic,
 } from "@/lib/category";
 
-/** فرم ثبت‌نام استاد — مسیر موجود ثبت‌نام تدریس (پنل وب، بیرون از پوستهٔ اپ). */
-const TEACHER_REGISTER_PATH = "/panel/teacher/register";
+/** فرم ثبت‌نام استاد — مسیر درون‌اپ؛ صفحهٔ رسمی ثبت‌نام استاد (اپ یونیورسال). */
+const TEACHER_REGISTER_PATH = "/t/register";
 
 type WizardGoal = "learn" | "teach";
 
@@ -498,7 +498,7 @@ export function StartWizardScreen({ config }: StartWizardScreenProps) {
   function finish() {
     if (!goal || !selectedCategory || topicId === null) return;
     if (goal === "teach") {
-      if (typeof window !== "undefined") window.location.assign(TEACHER_REGISTER_PATH);
+      navigateApp(TEACHER_REGISTER_PATH, config);
       return;
     }
     navigateApp(
@@ -617,7 +617,7 @@ export function StartWizardScreen({ config }: StartWizardScreenProps) {
           ) : null}
           {selectedTopic && goal === "teach" ? (
             <span style={{ ...typography.caption, color: colors.inkMuted, ...oneLineClamp }}>
-              {L("فرم ثبت‌نام استاد در پنل وب باز می‌شود.")}
+              {L("فرم چهار مرحله‌ای ثبت‌نام استاد همین‌جا باز می‌شود.")}
             </span>
           ) : null}
           <Button fullWidth disabled={!canFinish} onClick={finish}>

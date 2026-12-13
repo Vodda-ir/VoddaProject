@@ -66,6 +66,9 @@ export default function TeacherDashboard() {
   const [busyId, setBusyId] = useState<number | null>(null);
   /* ۱.الف.۶ — امتیاز/سطح استاد (best-effort) */
   const [score, setScore] = useState<TeacherScoreSnapshot | null>(null);
+  /* مسیر استادی — شمارندهٔ زمان‌های کاری برای چک‌لیست + وضعیت ارسال مجدد */
+  const [workTimesCount, setWorkTimesCount] = useState(0);
+  const [resubmitting, setResubmitting] = useState(false);
   const token = getToken();
 
   const load = useCallback(async () => {
@@ -83,6 +86,13 @@ export default function TeacherDashboard() {
       setTeacher(teacherResponse.data);
       setPending(pendingResponse.data || []);
       setUpcoming(upcomingResponse.data || []);
+      // چک‌لیست مسیر استادی — شکست بی‌صدا است چون فقط پیشنهاد راهنماست.
+      try {
+        const workTimesResponse = await api.teacherWorkTimesMine(token);
+        setWorkTimesCount((workTimesResponse.data || []).length);
+      } catch {
+        setWorkTimesCount(0);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'اطلاعات داشبورد استاد دریافت نشد.');
     } finally {
@@ -133,7 +143,22 @@ export default function TeacherDashboard() {
   );
 
   const profileStatus = teacher?.status || 'pending';
-  const servicesCount = teacher?.services?.length || 0;
+  const servicesCount = teacher?.services?.filter((service) => service.active !== false).length || 0;
+
+  /** استادِ ردشده پس از اصلاح، دوباره وارد صف بررسی می‌شود. */
+  async function resubmitProfile() {
+    if (!token || resubmitting) return;
+    setResubmitting(true);
+    setError('');
+    try {
+      await api.teacherResubmit(token);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'ارسال دوباره انجام نشد.');
+    } finally {
+      setResubmitting(false);
+    }
+  }
 
   return (
     <main className="ops-page">
@@ -185,6 +210,99 @@ export default function TeacherDashboard() {
           </Link>
         )}
       </section>
+
+      {/* ── مسیر استادی — نقشهٔ راه برای پروفایل‌های در انتظار یا ردشده ── */}
+      {profileStatus !== 'approved' && (
+        <section style={{
+          marginBottom: 18,
+          padding: '20px 22px',
+          border: `1px solid ${profileStatus === 'rejected' ? 'rgba(196,74,74,.35)' : 'var(--sand-150)'}`,
+          borderRadius: 20,
+          background: profileStatus === 'rejected' ? 'linear-gradient(120deg,#fff,#fdf1f1)' : 'linear-gradient(120deg,#fff,var(--sand-50))',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+            <span style={{ width: 38, height: 38, borderRadius: 12, display: 'grid', placeItems: 'center', background: profileStatus === 'rejected' ? 'rgba(196,74,74,.12)' : 'var(--olive-100)', color: profileStatus === 'rejected' ? 'var(--rose, #c44a4a)' : 'var(--olive-600)' }}>
+              <Icon name={profileStatus === 'rejected' ? 'info' : 'trending'} size={19} />
+            </span>
+            <div>
+              <strong style={{ fontSize: 14 }}>مسیر استادی شما</strong>
+              <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 2 }}>
+                {profileStatus === 'rejected'
+                  ? 'با اصلاح موارد ذکرشده، درخواست خود را دوباره ارسال کنید'
+                  : 'پروفایل شما در صف بررسی است؛ تکمیل موارد زیر بررسی را سریع‌تر و تأیید را محتمل‌تر می‌کند'}
+              </div>
+            </div>
+          </div>
+
+          {profileStatus === 'rejected' && teacher?.reject_reason && (
+            <div role="status" style={{ marginTop: 10, padding: '12px 15px', borderRadius: 14, background: 'rgba(196,74,74,.08)', border: '1px solid rgba(196,74,74,.25)', fontSize: 12.5, lineHeight: 1.9, color: 'var(--ink-2s)' }}>
+              <strong style={{ display: 'block', marginBottom: 3, color: 'var(--rose, #c44a4a)', fontSize: 12.5 }}>دلیل رد توسط مدیریت</strong>
+              {teacher.reject_reason}
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gap: 8, marginTop: 14 }}>
+            {[
+              {
+                label: 'پروفایل حداقلی: معرفی (۲۰ کاراکتر) و تعرفه',
+                done: Boolean(teacher?.bio && teacher.bio.trim().length >= 20 && teacher?.price30 && teacher.price30 > 0),
+                href: '/panel/teacher/profile',
+              },
+              {
+                label: 'ثبت حداقل یک خدمت فعال',
+                done: servicesCount > 0,
+                href: '/panel/teacher/services',
+              },
+              {
+                label: 'ثبت حداقل یک زمان کاری',
+                done: workTimesCount > 0,
+                href: '/panel/teacher/worktimes',
+              },
+            ].map((item) => (
+              <Link
+                key={item.label}
+                href={item.href}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px',
+                  borderRadius: 13, border: '1px solid var(--sand-150)', background: '#fff',
+                  textDecoration: 'none', transition: 'border-color .15s ease',
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: '0 0 22px',
+                    background: item.done ? 'var(--olive-600)' : 'var(--sand-100)', color: item.done ? '#fff' : 'var(--ink-4)',
+                  }}
+                >
+                  <Icon name={item.done ? 'check' : 'clock'} size={13} />
+                </span>
+                <span style={{ fontSize: 12.5, fontWeight: item.done ? 600 : 700, color: item.done ? 'var(--ink-3)' : 'var(--ink-2s)', textDecoration: item.done ? 'line-through' : 'none' }}>
+                  {item.label}
+                </span>
+                {!item.done && <span style={{ marginInlineStart: 'auto', fontSize: 10.5, color: 'var(--olive-700)', fontWeight: 700 }}>تکمیل</span>}
+              </Link>
+            ))}
+          </div>
+
+          {profileStatus === 'rejected' && (
+            <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
+              <Link href="/panel/teacher/profile" className="ops-button" data-tone="primary">
+                <Icon name="edit" size={15} /> اصلاح پروفایل
+              </Link>
+              <button
+                type="button"
+                onClick={() => void resubmitProfile()}
+                disabled={resubmitting}
+                className="ops-button"
+                style={{ opacity: resubmitting ? 0.6 : 1 }}
+              >
+                <Icon name="refresh" size={15} /> {resubmitting ? 'در حال ارسال…' : 'ارسال دوباره برای بررسی'}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="ops-metric-grid">
         <PanelMetric icon="wallet" label="موجودی قابل برداشت" value={loading ? '—' : `${formatFaNumber(wallet)} ت`} hint="موجودی فعلی حساب" />

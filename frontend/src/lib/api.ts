@@ -58,6 +58,15 @@ export type Teacher = {
   /** ردیف نشان‌های درجه ۱: "international" | "free" | "instant" */
   tier1_badges?: string[];
   status?: 'pending' | 'approved' | 'rejected';
+  /** آخرین دلیل رد ثبت‌شدهٔ مدیر — فقط برای پروفایل‌های ردشده ارسال می‌شود. */
+  reject_reason?: string;
+  // ── بند ۵ — پروفایل استاد نسخهٔ دو ──
+  education?: string;
+  certificates?: string[];
+  experience_years?: number;
+  languages?: string[];
+  intro_video_url?: string;
+  teaching_style?: string;
   rating: number;
   reviews: number;
   sessions: number;
@@ -182,6 +191,13 @@ export type BecomeTeacherInput = {
   level?: string;
   skills?: string[];
   female?: boolean;
+  // ── بند ۵ — سوابق حرفه‌ای (اختیاری اما برای بررسی ادمین ارزشمند) ──
+  education?: string;
+  certificates?: string[];
+  experience_years?: number;
+  languages?: string[];
+  intro_video_url?: string;
+  teaching_style?: string;
 };
 
 export type LearnerAnalyticsPoint = {
@@ -461,6 +477,9 @@ export const api = {
 
   teacherMe: (token: string) =>
     request<{ data: Teacher }>('/teacher/me', { headers: auth(token) }),
+  /** استادِ ردشده پس از اصلاح پروفایل، دوباره وارد صف بررسی می‌شود. */
+  teacherResubmit: (token: string) =>
+    request<{ data: Teacher }>('/teacher/me/resubmit', { method: 'POST', headers: auth(token) }),
   updateTeacherMe: (token: string, body: Partial<BecomeTeacherInput> & { available?: boolean }) =>
     request<{ data: Teacher }>('/teacher/me', {
       method: 'PUT',

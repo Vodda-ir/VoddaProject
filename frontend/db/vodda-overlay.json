@@ -338,6 +338,13 @@
       "streakDays": 0,
       "updatedAt": "2026-11-25T17:41:46.894Z",
       "seededFrom": "teacher_stats"
+    },
+    "49": {
+      "points": 0,
+      "highestLevel": 0,
+      "streakDays": 0,
+      "updatedAt": "2026-12-14T21:59:39.526Z",
+      "seededFrom": "teacher_stats"
     }
   },
   "teacher_score_events": [

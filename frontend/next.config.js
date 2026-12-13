@@ -54,7 +54,8 @@ const nextConfig = {
       ['/panel/teacher/reviews', '/app/t/reviews'],
       ['/panel/teacher/profile', '/app/t/profile'],
       ['/panel/teacher/dispatch', '/app/t/dispatch'],
-      ['/panel/teacher/register', '/app/profile'],
+      // ثبت‌نام استاد — مقصد جدید: فرم رسمی درون‌اپ (اپ یونیورسال).
+      ['/panel/teacher/register', '/app/t/register'],
       ['/panel/admin', '/app/a'],
       ['/panel/admin/:path*', '/app/a'],
       ['/panel/:path*', '/app'],

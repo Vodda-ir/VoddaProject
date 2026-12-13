@@ -11,6 +11,7 @@ import {
   Card,
   digitsOnly,
   ErrorState,
+  gradients,
   Icon,
   Input,
   LoadingState,
@@ -56,6 +57,8 @@ type TeacherProfile = {
   price60: number;
   available: boolean;
   status: string;
+  /** آخرین دلیل رد ثبت‌شدهٔ مدیر — فقط برای پروفایل‌های ردشده */
+  rejectReason: string;
   verified: boolean;
   tier: string;
   rating: number;
@@ -138,6 +141,7 @@ function parseTeacher(value: unknown): TeacherProfile | null {
     price60: asNumber(record.price60),
     available: record.available === true,
     status: asString(record.status) || "pending",
+    rejectReason: asString(record.reject_reason),
     verified: record.verified === true,
     tier: asString(record.tier),
     rating: asNumber(record.rating),
@@ -214,6 +218,8 @@ export function TeacherProfileScreen({ config }: { config: UniversalAppConfig })
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [availabilitySaving, setAvailabilitySaving] = useState(false);
+  /* ارسال دوبارهٔ پروفایل ردشده — مسیر رسمی بازگشت به صف بررسی */
+  const [resubmitting, setResubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -338,6 +344,29 @@ export function TeacherProfileScreen({ config }: { config: UniversalAppConfig })
       setNotice(messageOf(saveError));
     } finally {
       setSaving(false);
+    }
+  }
+
+  /** استادِ ردشده پس از اصلاح، دوباره وارد صف بررسی می‌شود. */
+  async function resubmitProfile() {
+    if (!teacher || resubmitting) return;
+    setResubmitting(true);
+    setNotice(null);
+    try {
+      const response = await runtime.request<ApiEnvelope<unknown>>("/teacher/me/resubmit", {
+        method: "POST",
+      });
+      const updated = parseTeacher(response.data);
+      if (updated) {
+        setTeacher(updated);
+        setForm(toForm(updated));
+      }
+      setNotice("پروفایل شما دوباره برای بررسی ارسال شد و نتیجه از طریق اعلان‌ها اعلام می‌شود.");
+      showToast(L("ارسال دوباره انجام شد"));
+    } catch (resubmitError) {
+      setNotice(messageOf(resubmitError));
+    } finally {
+      setResubmitting(false);
     }
   }
 
@@ -487,6 +516,84 @@ export function TeacherProfileScreen({ config }: { config: UniversalAppConfig })
           </button>
         </div>
       </Card>
+
+      {/* ── بنر وضعیت بررسی + دلیل رد و ارسال دوباره ── */}
+      {teacher.status === "rejected" ? (
+        <div
+          role="status"
+          style={{
+            padding: 16,
+            borderRadius: 20,
+            border: "1px solid rgba(166,81,81,.3)",
+            background: "linear-gradient(150deg,#fff 0%, #fdf1f1 75%)",
+            display: "grid",
+            gap: 10,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+            <span style={{ width: 36, height: 36, borderRadius: 12, display: "grid", placeItems: "center", background: "rgba(166,81,81,.12)", color: colors.danger, flex: "0 0 36px" }}>
+              <Icon name="info" size={18} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <strong style={{ fontSize: 13, fontWeight: 800, display: "block", color: colors.ink }}>{L("پروفایل شما تأیید نشد")}</strong>
+              <span style={{ fontSize: 11.5, color: colors.inkSecondary, lineHeight: 1.9, display: "block", marginTop: 3 }}>
+                {teacher.rejectReason
+                  ? `${L("دلیل ثبت‌شده: ")}${teacher.rejectReason}`
+                  : L("دلیل ثبت‌شده‌ای موجود نیست؛ از پشتیبانی پیگیری کنید.")}
+              </span>
+            </div>
+          </div>
+          <span style={{ fontSize: 11.5, color: colors.inkMuted, lineHeight: 1.9 }}>
+            {L("اطلاعات حرفه‌ای را با دکمهٔ «اطلاعات حرفه‌ای» اصلاح و ذخیره کنید، سپس دوباره برای بررسی ارسال نمایید.")}
+          </span>
+          <button
+            type="button"
+            onClick={() => void resubmitProfile()}
+            disabled={resubmitting}
+            className="vodda-tappable"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 7,
+              minHeight: 48,
+              padding: "12px 18px",
+              borderRadius: radii.pill,
+              border: 0,
+              background: colors.olive600,
+              color: colors.onOlive,
+              fontSize: 13.5,
+              fontWeight: 800,
+              fontFamily: typography.fontFamily,
+              cursor: resubmitting ? "wait" : "pointer",
+              opacity: resubmitting ? 0.6 : 1,
+            }}
+          >
+            <Icon name="refresh" size={16} />
+            {resubmitting ? L("در حال ارسال…") : L("ارسال دوباره برای بررسی")}
+          </button>
+        </div>
+      ) : teacher.status === "pending" ? (
+        <div
+          role="status"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            padding: "12px 15px",
+            borderRadius: 16,
+            border: `1px solid ${colors.goldSoft}`,
+            background: gradients.cream,
+          }}
+        >
+          <span style={{ width: 34, height: 34, borderRadius: 11, display: "grid", placeItems: "center", background: "rgba(191,149,64,.14)", color: "#8b681f", flex: "0 0 34px" }}>
+            <Icon name="clock" size={17} />
+          </span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: colors.ink, lineHeight: 1.8 }}>
+            {L("پروفایل استادی شما در صف بررسی مدیریت است؛ نتیجه از طریق اعلان‌ها اعلام می‌شود.")}
+          </span>
+        </div>
+      ) : null}
 
       {notice ? (
         <div

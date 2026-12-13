@@ -14,6 +14,7 @@ import { digitsOnly, formatFaNumber, toFaDigits } from '@/lib/persian';
 const FIELD_OPTIONS = ['آموزش قرآن کریم', 'مشاوره صوتی'];
 const TAG_OPTIONS = ['مدرس قرآن', 'قاری', 'مربی تلاوت', 'استاد تجوید', 'مربی حفظ', 'مشاور'];
 const LEVEL_OPTIONS = ['مبتدی', 'متوسط', 'پیشرفته'];
+const LANGUAGE_OPTIONS = ['فارسی', 'عربی', 'انگلیسی'];
 
 /* الگوی یکپارچهٔ «دربارهٔ استاد» — همین ساختار در پروفایل عمومی به‌صورت
    بخش‌بندی‌شده (پاراگراف، چیپ مهارت و نشان طلایی) رندر می‌شود. */
@@ -36,6 +37,7 @@ export default function TeacherProfilePage() {
   const [form, setForm] = useState<TeacherForm | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [resubmitting, setResubmitting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const token = getToken();
@@ -84,6 +86,13 @@ export default function TeacherProfilePage() {
       if (form.price30.trim()) payload.price30 = Number(form.price30);
       if (form.price60.trim()) payload.price60 = Number(form.price60);
       if (form.available !== null) payload.available = form.available;
+      // ── بند ۵ — سوابق حرفه‌ای ──
+      if (form.education.trim()) payload.education = form.education.trim();
+      if (form.certificates.length > 0) payload.certificates = form.certificates;
+      if (form.experienceYears.trim()) payload.experience_years = Number(form.experienceYears);
+      if (form.languages.length > 0) payload.languages = form.languages;
+      if (form.teachingStyle.trim()) payload.teaching_style = form.teachingStyle.trim();
+      if (form.introVideoURL.trim()) payload.intro_video_url = form.introVideoURL.trim();
 
       const response = await api.updateTeacherMe(token, payload);
       setTeacher(response.data);
@@ -98,6 +107,22 @@ export default function TeacherProfilePage() {
 
   const statusKey = teacher?.status === 'approved' ? 'active' : teacher?.status === 'rejected' ? 'rejected' : 'pending';
 
+  /** استادِ ردشده پس از اصلاح، دوباره وارد صف بررسی می‌شود. */
+  async function resubmitProfile() {
+    if (!token || resubmitting) return;
+    setResubmitting(true);
+    setError('');
+    try {
+      await api.teacherResubmit(token);
+      setNotice('پروفایل شما دوباره برای بررسی ارسال شد و نتیجه از طریق اعلان‌ها اعلام می‌شود.');
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'ارسال دوباره انجام نشد.');
+    } finally {
+      setResubmitting(false);
+    }
+  }
+
   return (
     <main className="ops-page">
       <PanelPageHeader
@@ -109,6 +134,27 @@ export default function TeacherProfilePage() {
 
       {notice && <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px', borderRadius: 14, background: 'var(--olive-100)', color: 'var(--olive-700)', fontWeight: 700, fontSize: 12.5 }}><Icon name="checkCircle" size={17} />{notice}</div>}
       {error && <div className="ops-error" role="alert"><span>{error}</span></div>}
+
+      {/* ── بنر دلیل رد + ارسال دوباره — فقط برای پروفایل‌های ردشده ── */}
+      {teacher?.status === 'rejected' && (
+        <section role="status" style={{ padding: '16px 18px', borderRadius: 16, border: '1px solid rgba(196,74,74,.3)', background: 'linear-gradient(120deg,#fff,#fdf1f1)', display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <span style={{ width: 34, height: 34, borderRadius: 11, display: 'grid', placeItems: 'center', background: 'rgba(196,74,74,.12)', color: 'var(--rose, #c44a4a)' }}><Icon name="info" size={17} /></span>
+            <div>
+              <strong style={{ fontSize: 13 }}>پروفایل شما تأیید نشد — دلیل ثبت‌شده:</strong>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-2s)', lineHeight: 1.9, marginTop: 3 }}>{teacher.reject_reason || 'دلیل ثبت‌شده‌ای برای این رد موجود نیست؛ از پشتیبانی پیگیری کنید.'}</div>
+            </div>
+          </div>
+          <div style={{ fontSize: 11.5, color: 'var(--ink-3)', lineHeight: 1.9 }}>
+            اطلاعات حرفه‌ای را اصلاح کنید، ذخیره بزنید و سپس با دکمهٔ زیر پروفایل را دوباره وارد صف بررسی کنید.
+          </div>
+          <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
+            <PanelButton tone="primary" icon="refresh" disabled={resubmitting} onClick={() => void resubmitProfile()}>
+              {resubmitting ? 'در حال ارسال…' : 'ارسال دوباره برای بررسی'}
+            </PanelButton>
+          </div>
+        </section>
+      )}
 
       {loading || !form || !teacher ? (
         <section className="ops-data-surface"><div style={{ padding: 42, textAlign: 'center', color: 'var(--ink-3)', fontSize: 12 }}>در حال بارگذاری پروفایل…</div></section>
@@ -172,6 +218,48 @@ export default function TeacherProfilePage() {
 
             <Field label="مهارت‌ها" hint="مهارت‌ها را با ویرگول جدا کنید (حداکثر ۲۰ مورد)">
               <input value={form.skills} placeholder="مثلاً: تجوید، روخوانی، حفظ جزء ۳۰" onChange={(event) => patch({ skills: event.target.value })} style={inputStyle} />
+            </Field>
+
+            {/* ── بند ۵ — سوابق حرفه‌ای ── */}
+            <Field label="تحصیلات" hint="اختیاری — حداکثر ۲۵۵ کاراکتر">
+              <input value={form.education} maxLength={255} placeholder="مثلاً: دانش‌آموختهٔ علوم قرآنی" onChange={(event) => patch({ education: event.target.value })} style={inputStyle} />
+            </Field>
+
+            <CertificateEditor
+              items={form.certificates}
+              onChange={(items) => patch({ certificates: items })}
+            />
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 14 }}>
+              <Field label="سابقهٔ تدریس (سال)" hint="اختیاری — بین ۰ تا ۷۰">
+                <input type="text" inputMode="numeric" value={toFaDigits(form.experienceYears)} placeholder="مثلاً ۵" onChange={(event) => patch({ experienceYears: digitsOnly(event.target.value) })} style={inputStyle} />
+              </Field>
+              <Field label="زبان‌های تدریس" hint="حداکثر ۸ زبان">
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+                  {LANGUAGE_OPTIONS.map((option) => {
+                    const selected = form.languages.includes(option);
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => patch({ languages: selected ? form.languages.filter((lang) => lang !== option) : [...form.languages, option] })}
+                        style={{ padding: '7px 13px', borderRadius: 999, border: '1px solid', cursor: 'pointer', fontFamily: 'inherit', fontSize: 11.5, fontWeight: 700, background: selected ? 'var(--olive-600)' : '#fff', color: selected ? '#fff' : 'var(--ink-2s)', borderColor: selected ? 'var(--olive-600)' : 'var(--sand-200)' }}
+                      >
+                        {option}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Field>
+            </div>
+
+            <Field label="سبک تدریس" hint="اختیاری — حداکثر ۵۰۰ کاراکتر">
+              <textarea value={form.teachingStyle} rows={3} maxLength={500} placeholder="چگونه کلاس برگزار می‌کنید؟" onChange={(event) => patch({ teachingStyle: event.target.value })} style={{ ...inputStyle, resize: 'vertical' }} />
+            </Field>
+
+            <Field label="لینک ویدیوی معرفی" hint="اختیاری — آدرس معتبر https">
+              <input type="url" dir="ltr" value={form.introVideoURL} placeholder="https://aparat.com/v/…" onChange={(event) => patch({ introVideoURL: event.target.value })} style={{ ...inputStyle, textAlign: 'left' }} />
             </Field>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 14 }}>
@@ -242,6 +330,13 @@ type TeacherForm = {
   price30: string;
   price60: string;
   available: boolean | null;
+  // ── بند ۵ — سوابق حرفه‌ای ──
+  education: string;
+  certificates: string[];
+  experienceYears: string;
+  languages: string[];
+  teachingStyle: string;
+  introVideoURL: string;
 };
 
 function toForm(teacher: Teacher): TeacherForm {
@@ -255,6 +350,12 @@ function toForm(teacher: Teacher): TeacherForm {
     price30: teacher.price30 > 0 ? String(teacher.price30) : '',
     price60: teacher.price60 > 0 ? String(teacher.price60) : '',
     available: null,
+    education: teacher.education || '',
+    certificates: teacher.certificates || [],
+    experienceYears: teacher.experience_years ? String(teacher.experience_years) : '',
+    languages: teacher.languages || [],
+    teachingStyle: teacher.teaching_style || '',
+    introVideoURL: teacher.intro_video_url || '',
   };
 }
 
@@ -267,6 +368,16 @@ function validate(form: TeacherForm): string | null {
   const skills = form.skills.split(/[،,]/).map((item) => item.trim()).filter(Boolean);
   if (skills.length > 20) return 'حداکثر ۲۰ مهارت قابل ثبت است.';
   if (skills.some((skill) => skill.length > 50)) return 'هر مهارت حداکثر ۵۰ کاراکتر است.';
+  // ── بند ۵ — سوابق حرفه‌ای ──
+  if (form.education.trim().length > 255) return 'تحصیلات حداکثر ۲۵۵ کاراکتر است.';
+  if (form.certificates.length > 20) return 'حداکثر ۲۰ گواهی قابل ثبت است.';
+  if (form.certificates.some((item) => item.length > 100)) return 'هر گواهی حداکثر ۱۰۰ کاراکتر است.';
+  const years = Number(form.experienceYears);
+  if (form.experienceYears.trim() && (!Number.isInteger(years) || years < 0 || years > 70)) return 'سابقهٔ تدریس باید عددی بین ۰ تا ۷۰ باشد.';
+  if (form.languages.length > 8) return 'حداکثر ۸ زبان قابل ثبت است.';
+  if (form.teachingStyle.trim().length > 500) return 'سبک تدریس حداکثر ۵۰۰ کاراکتر است.';
+  const video = form.introVideoURL.trim();
+  if (video && (!video.startsWith('https://') || video.length > 255)) return 'لینک ویدیوی معرفی باید آدرس معتبر https باشد.';
   for (const [label, raw] of [['تعرفه ۳۰ دقیقه', form.price30], ['تعرفه ۶۰ دقیقه', form.price60]] as const) {
     if (!raw.trim()) continue;
     const value = Number(raw);
@@ -281,6 +392,57 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-3)' }}>{label}{hint && <span style={{ fontWeight: 500, fontSize: 10, color: 'var(--ink-3)', opacity: .75, marginRight: 6 }}>{hint}</span>}</span>
       {children}
     </label>
+  );
+}
+
+/* ویرایشگر فهرستی گواهی‌ها — افزودن با Enter یا دکمه، حذف با کلیک روی × */
+function CertificateEditor({ items, onChange }: { items: string[]; onChange: (items: string[]) => void }) {
+  const [draft, setDraft] = useState('');
+
+  function add() {
+    const value = draft.trim();
+    if (!value || value.length > 100 || items.includes(value) || items.length >= 20) return;
+    onChange([...items, value]);
+    setDraft('');
+  }
+
+  return (
+    <Field label="گواهی‌ها و افتخارات" hint="گواهی‌ها را یکی‌یکی اضافه کنید (حداکثر ۲۰ مورد)">
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input
+          value={draft}
+          maxLength={100}
+          placeholder="مثلاً: گواهی روخوانی دورهٔ اخیر"
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); add(); } }}
+          style={{ ...inputStyle, flex: 1 }}
+        />
+        <button
+          type="button"
+          onClick={add}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 16px', borderRadius: 11, border: '1px solid var(--olive-600)', background: 'var(--olive-100)', color: 'var(--olive-700)', fontFamily: 'inherit', fontSize: 12, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}
+        >
+          <Icon name="plus" size={14} /> افزودن
+        </button>
+      </div>
+      {items.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+          {items.map((item, index) => (
+            <span key={`${item}-${index}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 999, background: 'var(--sand-100)', fontSize: 11.5, fontWeight: 600, color: 'var(--ink-2s)' }}>
+              {item}
+              <button
+                type="button"
+                aria-label={`حذف ${item}`}
+                onClick={() => onChange(items.filter((_, position) => position !== index))}
+                style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', color: 'var(--ink-4)', display: 'inline-flex' }}
+              >
+                <Icon name="x" size={13} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </Field>
   );
 }
 

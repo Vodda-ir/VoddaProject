@@ -10,6 +10,7 @@ import {
   Button,
   Card,
   ErrorState,
+  gradients,
   Icon,
   LoadingState,
   colors,
@@ -177,7 +178,22 @@ export function LearnerProfileScreen({ config }: LearnerProfileScreenProps) {
           </span>
           <Icon name="refresh" size={20} style={{ color: colors.olive600 }} />
         </button>
-      ) : null}
+      ) : (
+        /* ثبت‌نام استاد — مسیر رسمی onboarding استاد برای کاربران بدون پروفایل تدریس */
+        <button type="button" onClick={() => navigateApp("/t/register", config)} className="vodda-tappable vodda-enter vodda-enter-delay-1"
+          style={{ width: "100%", display: "flex", alignItems: "center", gap: 13, padding: 16, textAlign: "right", border: `1px solid ${colors.goldSoft}`, borderRadius: 24, color: colors.ink, background: gradients.cream, fontFamily: typography.fontFamily, cursor: "pointer" }}>
+          <span style={{ width: 46, height: 46, display: "grid", placeItems: "center", flex: "0 0 46px", borderRadius: 14, color: colors.onOlive, background: colors.olive600 }}>
+            <Icon name="award" size={22} />
+          </span>
+          <span style={{ minWidth: 0, flex: 1 }}>
+            <strong style={{ ...typography.body, display: "block", fontWeight: 800 }}>{t("profile_become_teacher")}</strong>
+            <span style={{ ...typography.caption, display: "block", marginTop: 3, color: colors.inkSecondary }}>
+              {L("در چهار گام پروفایل حرفه‌ای بسازید؛ پس از بررسی مدیر در وُدّا تدریس کنید.")}
+            </span>
+          </span>
+          <Icon name="chevronL" size={20} style={{ color: colors.olive600 }} />
+        </button>
+      )}
 
       {/* پروفایل یادگیری و تعیین سطح — سطح، اهداف و کارنامهٔ یادگیری (فاز دو) */}
       <button

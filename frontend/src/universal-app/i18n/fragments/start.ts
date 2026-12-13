@@ -51,7 +51,7 @@ f["برای ادامه، یک موضوع را انتخاب کنید."] = "Pick a
 f["مشاهدهٔ اساتید این خدمت"] = "View teachers for this topic";
 f["اساتیدِ «{topic}» در دستهٔ {category}"] = "Teachers of “{topic}” in {category}";
 f["ثبت‌نام تدریس در وُدّا"] = "Register to teach on Vodda";
-f["فرم ثبت‌نام استاد در پنل وب باز می‌شود."] = "The teacher registration form opens in the web panel.";
+f["فرم چهار مرحله‌ای ثبت‌نام استاد همین‌جا باز می‌شود."] = "The 4-step teacher registration form opens right here.";
 
 /* ───────────  مشترک  ─────────── */
 f["تلاش دوباره"] = "Try again";

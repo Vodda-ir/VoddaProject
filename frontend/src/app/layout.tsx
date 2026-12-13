@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://vodda.ir';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'وُدّا · همراهِ یادگیری قرآن کریم',
   description:
     'وُدّا بستری برای اتصال آسان و مطمئن قرآنآموزان و اساتید مجرب برای جلسات آنلاین آموزش قرآن کریم است.',
