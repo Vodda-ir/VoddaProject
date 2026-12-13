@@ -68,20 +68,42 @@ curl --fail http://127.0.0.1:3421/
 
 ## Backup روزانه
 
+از دیپلوی ۲۰۲۶-۱۲، cron بکاپ **به‌صورت خودکار** در گام `[4.7/6]` خط لولهٔ دیپلوی نصب می‌شود (idempotent، مارکر `vodda-db-backup`):
+
+- هر روز ساعت ۰۳:۳۰ سرور: `ops/mysql-backup.sh` با `RETENTION_DAYS=14` از همان `.env.production` سرور.
+- اگر `ARVAN_S3_*` در `.env.production` تنظیم باشد، هر روز ساعت ۰۴:۱۰ همان بکاپ‌ها با `ops/mysql-offsite-sync.sh` به آروان Object Storage آپلود می‌شوند.
+- نصب/بررسی دستی: `crontab -l | grep vodda-db-backup`
+
+اجرای دستی یک‌باره:
+
 ```bash
-export DB_USER=vodda
-export DB_PASSWORD='...'
-export DB_NAME=vodda
+cd /www/wwwroot/vodda
+set -a && . ./.env.production && set +a
 RETENTION_DAYS=14 ./ops/mysql-backup.sh
 ```
 
-خروجی شامل فایل فشرده و فایل SHA-256 است. نمونه cron برای ساعت ۰۳:۱۵:
+خروجی شامل فایل فشرده و فایل SHA-256 است.
 
-```cron
-15 3 * * * cd /srv/vodda && DB_USER=vodda DB_PASSWORD='...' DB_NAME=vodda ./ops/mysql-backup.sh >> /var/log/vodda-backup.log 2>&1
+### تنظیم بکاپ خارج از سرور (الزامی قبل از انتشار عمومی)
+
+در باکت آروان یک باکت پرایوت بسازید و کلیدهای S3 را بگیرید، سپس در `.env.production` سرور اضافه کنید و سرویس‌ها را ری‌استارت نکنید (این کلیدها فقط cron را می‌خواند):
+
+```
+ARVAN_S3_ENDPOINT=https://s3.ir-thr-at1.arvanstorage.ir
+ARVAN_S3_BUCKET=<نام-باکت-پرایوت>
+ARVAN_S3_ACCESS_KEY=<کلید>
+ARVAN_S3_SECRET_KEY=<کلید-مخفی>
+ARVAN_S3_REGION=ir-thr-at1
+ARVAN_SYNC_DAYS=7
 ```
 
-secret را مستقیماً داخل crontab قرار ندهید؛ از فایل environment با permission محدود یا secret manager استفاده کنید.
+سپس یک بار آزمایش: `sh ops/mysql-offsite-sync.sh` — خروجی باید `{"uploaded":N,...}` بدهد و فایل در باکت زیر مسیر `vodda/` ظاهر شود.
+
+نکته‌ها:
+
+- باکت باید کاملاً پرایوت باشد؛ بکاپ دیتابیس حاوی دادهٔ کاربران است.
+- آپلود با امضای AWS SigV4 انجام می‌شود؛ به rclone یا aws-cli نیازی نیست.
+- restore آزمایش‌نشده قابل اعتماد نیست — ماهی یک‌بار restore را روی محیط staging تمرین کنید.
 
 حداقل یک نسخه backup باید خارج از همان سرور، ترجیحاً در object storage با versioning و retention، نگهداری شود. کپی محلی به‌تنهایی در برابر خرابی دیسک یا حذف سرور کافی نیست.
 

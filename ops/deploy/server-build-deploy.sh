@@ -477,6 +477,33 @@ else
   info "transport demo image not built — nginx conf skipped"
 fi
 
+# ── ۴.۷) بکاپ روزانه دیتابیس + همگام‌سازی خارج از سرور (آروان) ──
+# نصب idempotent cron: هر روز ۰۳:۳۰ بکاپ تراکنش-سازگار با RETENTION_DAYS=14؛
+# اگر ARVAN_S3_* در .env.production تنظیم باشد، ۰۴:۱۰ همان بکاپ‌ها به آروان
+# Object Storage آپلود می‌شوند (بکاپ هرگز فقط روی خود سرور نماند).
+# تا پیش از این گام، بکاپ فقط در runbook مستند بود و روی سرور واقعاً نصب نبود.
+step "[4.7/6] DB backup cron (daily) + offsite sync (if configured)"
+mkdir -p "$BASE_DIR/ops" "$BASE_DIR/backups"
+install -m 0700 "$REPO_DIR/ops/mysql-backup.sh" "$BASE_DIR/ops/mysql-backup.sh"
+if [ -f "$REPO_DIR/ops/mysql-offsite-sync.sh" ]; then
+  install -m 0700 "$REPO_DIR/ops/mysql-offsite-sync.sh" "$BASE_DIR/ops/mysql-offsite-sync.sh"
+fi
+CRON_TMP=$(mktemp)
+crontab -l 2>/dev/null | grep -v "vodda-db-backup" > "$CRON_TMP" || true
+{
+  echo "# vodda-db-backup (auto — server-build-deploy)"
+  echo "30 3 * * * sh -c 'cd $BASE_DIR && set -a && . ./.env.production && set +a && RETENTION_DAYS=14 sh $BASE_DIR/ops/mysql-backup.sh >> $BASE_DIR/backups/backup.log 2>&1' # vodda-db-backup"
+} >> "$CRON_TMP"
+if grep -qE '^ARVAN_S3_ENDPOINT=' "$BASE_DIR/.env.production" 2>/dev/null \
+  && grep -qE '^ARVAN_S3_ACCESS_KEY=' "$BASE_DIR/.env.production" 2>/dev/null; then
+  echo "10 4 * * * sh -c 'cd $BASE_DIR && set -a && . ./.env.production && set +a && sh $BASE_DIR/ops/mysql-offsite-sync.sh >> $BASE_DIR/backups/offsite-sync.log 2>&1' # vodda-db-backup" >> "$CRON_TMP"
+  crontab "$CRON_TMP" && info "backup cron installed (daily 03:30) + offsite sync to Arvan (daily 04:10)"
+else
+  crontab "$CRON_TMP" && info "backup cron installed (daily 03:30, local-only)"
+  warn "ARVAN_S3_* missing in .env.production — offsite backup NOT active. Add keys per docs/production-runbook.md"
+fi
+rm -f "$CRON_TMP"
+
 # ── ۵) health check با rollback خودکار ──────────────────────
 step "[5/6] Health check (auto-rollback armed)"
 if [ "$INJECT_FAILURE" = "1" ]; then
