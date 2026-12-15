@@ -231,6 +231,45 @@ export function navigateApp(
   emitRouteChange();
 }
 
+/* ── مسیر بازگشت (returnTo) ──
+ * قیف ثبت‌نام استاد (و هر لینک عمیق دیگری) پیش از این مقصد کاربرِ مهمان را به
+ * ورود می‌فرستاد و بعد از OTP مسیر مقصد گم می‌شد — متقاضی در خانهٔ اپ رها
+ * می‌شد و فرم ثبت‌نام هرگز دیده نمی‌شد. مقصد قبل از پرتاب به ورود در
+ * sessionStorage ذخیره و پس از ورود موفق (یا تکمیل پروفایل) مصرف می‌شود. */
+const RETURN_ROUTE_STORAGE_KEY = "vodda-app-return-to";
+
+/** مسیر درون‌اپ فعلی (پس از برداشتن basePath) — برای ذخیرهٔ returnTo. */
+export function currentAppRoutePath(
+  config: UniversalAppConfig = defaultUniversalAppConfig,
+): string {
+  if (typeof window === "undefined") return "/";
+  return stripBasePath(window.location.pathname, config).replace(/\/+$/, "") || "/";
+}
+
+/** مقصد کاربر را برای بازگشتِ پس از ورود ذخیره می‌کند (idempotent — آخرین مقصد). */
+export function setReturnRoute(path: string) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(RETURN_ROUTE_STORAGE_KEY, path);
+  } catch {
+    /* حالت ناشناس/حافظهٔ محدود — بدون returnTo ادامه می‌دهیم */
+  }
+}
+
+/** ذخیره‌شده را می‌خواند و پاک می‌کند؛ نبود یا مسیر ورود = null. */
+export function popReturnRoute(): string | null {
+  if (typeof window === "undefined") return null;
+  let value: string | null = null;
+  try {
+    value = window.sessionStorage.getItem(RETURN_ROUTE_STORAGE_KEY);
+    if (value) window.sessionStorage.removeItem(RETURN_ROUTE_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+  if (!value || !value.startsWith("/") || value === "/login") return null;
+  return value;
+}
+
 export function navigateAppRoute(
   name: StaticAppRouteName,
   config?: UniversalAppConfig,

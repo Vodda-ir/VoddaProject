@@ -5,7 +5,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import type { UniversalAppConfig } from "../../config";
 import { usePlatform } from "../../platform/context";
 import type { AuthUser } from "../../platform/types";
-import { navigateApp } from "../../router";
+import { navigateApp, popReturnRoute, resolveAppRoute } from "../../router";
 import { Avatar, Icon, LoadingState, colors, radii, typography } from "../../ui";
 import { useAppearance } from "../../ui/appearance";
 import { messageOf } from "../../ui/errorMessage";
@@ -164,6 +164,18 @@ export function ProfileCompletionScreen({ config }: ProfileCompletionScreenProps
       // باگ avatar-upload — همگام‌سازی بلافاصلهٔ avatar_url در کش کاربر و همهٔ منوها.
       announceAvatarUpdated(updated.avatar_url, updated.updated_at);
       showToast(L(avatar ? "پروفایل و تصویر شما ذخیره شد" : "پروفایل ذخیره شد"));
+      if (onboarding) {
+        // ورود اول حساب تازه — اگر قیف (مثل ثبت‌نام استاد) کاربر را اینجا آورده،
+        // پس از تکمیل پروفایل به همان مقصد برمی‌گردیم؛ وگرنه مسیر پیش‌فرض نقش.
+        const returnTo = popReturnRoute();
+        if (returnTo) {
+          const resolved = resolveAppRoute(returnTo, config);
+          if (resolved.name !== "not-found" && resolved.name !== "login" && resolved.name !== "profile-edit") {
+            navigateApp(returnTo, config, { replace: true });
+            return;
+          }
+        }
+      }
       navigateApp(onboarding ? defaultRouteForUser(updated) : "/profile", config, { replace: true });
     } catch (saveError) {
       setError(messageOf(saveError, "ذخیره پروفایل انجام نشد. دوباره تلاش کنید."));

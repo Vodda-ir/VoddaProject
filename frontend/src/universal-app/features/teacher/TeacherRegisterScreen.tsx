@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { UniversalAppConfig } from "../../config";
 import { asRecord, type ApiEnvelope } from "../../platform/api";
 import { usePlatform } from "../../platform/context";
-import { navigateApp, appUrl } from "../../router";
+import { navigateApp, appUrl, setReturnRoute } from "../../router";
 import {
   Button,
   Card,
@@ -317,7 +317,16 @@ export function TeacherRegisterScreen({ config }: { config: UniversalAppConfig }
         <p style={{ margin: 0, fontSize: 12.5, color: colors.inkSecondary, lineHeight: 1.9 }}>
           {L("با شمارهٔ موبایل خود وارد شوید و سپس فرم چهار مرحله‌ای ثبت‌نام استاد را کامل کنید.")}
         </p>
-        <Button onClick={() => navigateApp("/login", config, { replace: true })}>{L("ورود به حساب")}</Button>
+        <Button
+          onClick={() => {
+            // مقصد را صریح ذخیره می‌کنیم تا پس از ورود با OTP، همین‌جا برگردیم —
+            // گارد سراسری هم ذخیره می‌کند؛ این هم برای سازگاری رانتایم بومی است.
+            setReturnRoute("/t/register");
+            navigateApp("/login", config, { replace: true });
+          }}
+        >
+          {L("ورود به حساب")}
+        </Button>
       </Card>
     );
   }

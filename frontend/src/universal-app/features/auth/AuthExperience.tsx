@@ -6,7 +6,14 @@ import type { FormEvent, ReactNode } from "react";
 import type { UniversalAppConfig } from "../../config";
 import { usePlatform } from "../../platform/context";
 import type { AuthUser } from "../../platform/types";
-import { navigateApp, type AppRouteName } from "../../router";
+import {
+  navigateApp,
+  popReturnRoute,
+  resolveAppRoute,
+  setReturnRoute,
+  currentAppRoutePath,
+  type AppRouteName,
+} from "../../router";
 import { Button, Card, Icon, colors, digitsOnly, shadows, spacing, typography } from "../../ui";
 import { useAppearance } from "../../ui/appearance";
 import { messageOf } from "../../ui/errorMessage";
@@ -34,6 +41,17 @@ const teacherOnlyRoutes = new Set<AppRouteName>([
 
 export function defaultRouteForUser(user: AuthUser) {
   return user.role === "teacher" ? "/t" : "/";
+}
+
+/* مصرفِ returnTo ذخیره‌شده — فقط اگر مسیر معتبر و برای این نقش مجاز باشد؛
+ * در غیر این صورت null تا مسیر پیش‌فرض نقش استفاده شود. */
+function consumeReturnRoute(user: AuthUser, config: UniversalAppConfig): string | null {
+  const returnTo = popReturnRoute();
+  if (!returnTo) return null;
+  const resolved = resolveAppRoute(returnTo, config);
+  if (resolved.name === "not-found" || resolved.name === "login") return null;
+  if (!canAccessAppRoute(user, resolved.name)) return null;
+  return returnTo;
 }
 
 export function canAccessAppRoute(user: AuthUser, routeName: AppRouteName) {
@@ -192,6 +210,9 @@ export function SessionBootstrap({ routeName, config, children }: SessionBootstr
 
     if (!sessionUser) {
       if (routeName !== "login") {
+        // قبل از پرتاب به ورود، مقصد ذخیره می‌شود تا پس از OTP به همان صفحه برگردیم
+        // (قیف ثبت‌نام استاد و لینک‌های عمیق — باگ «پس از ورود فرم ثبت‌نام دیده نمی‌شد»).
+        setReturnRoute(currentAppRoutePath(config));
         navigateApp("/login", config, { replace: true });
       }
       return;
@@ -203,6 +224,12 @@ export function SessionBootstrap({ routeName, config, children }: SessionBootstr
     }
 
     if (routeName === "login") {
+      // نشست بازیابی‌شده روی صفحهٔ ورود — اول مسیر بازگشت ذخیره‌شده، بعد مسیر پیش‌فرض نقش.
+      const returnTo = consumeReturnRoute(sessionUser, config);
+      if (returnTo) {
+        navigateApp(returnTo, config, { replace: true });
+        return;
+      }
       navigateApp(defaultRouteForUser(sessionUser), config, { replace: true });
       return;
     }
@@ -343,9 +370,14 @@ export function LoginScreen({ config }: LoginScreenProps) {
     setError(null);
     try {
       const result = await platform.verifyOtp(mobile, code);
-      navigateApp(result.needProfile ? "/profile/edit" : defaultRouteForUser(result.user), config, {
-        replace: true,
-      });
+      if (result.needProfile) {
+        // حساب تازه بدون پروفایل — اول پروفایل کامل می‌شود؛ returnTo ذخیره می‌ماند
+        // و در پایان «تکمیل پروفایل» مصرف می‌شود.
+        navigateApp("/profile/edit", config, { replace: true });
+        return;
+      }
+      const returnTo = consumeReturnRoute(result.user, config);
+      navigateApp(returnTo ?? defaultRouteForUser(result.user), config, { replace: true });
     } catch (verifyError) {
       setError(messageOf(verifyError, t("error_generic")));
     } finally {
