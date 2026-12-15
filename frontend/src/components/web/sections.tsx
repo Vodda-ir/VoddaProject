@@ -382,7 +382,7 @@ export function Hero() {
 
           <p className="landing-hero-more">
             <Icon name="award" size={14} />
-            استاد هستید؟ <Link href="/panel/teacher/register">در وُدّا تدریس کنید</Link>
+            استاد هستید؟ <Link href="/teaching">در وُدّا تدریس کنید</Link>
           </p>
 
           <div className="landing-trust-row">
@@ -623,7 +623,7 @@ export function Footer() {
     ['جستجوی استاد', '/search'],
     ['همهٔ خدمات', '/catalog'],
     ['اپ وُدّا', '/app'],
-    ['استاد شوید', '/panel/teacher/register'],
+    ['تدریس در وُدّا', '/teaching'],
     ['ورود', '/panel/login'],
   ];
   const companyLinks = [

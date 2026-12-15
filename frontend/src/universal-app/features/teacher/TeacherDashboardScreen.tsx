@@ -249,6 +249,9 @@ type TeacherSummary = {
   rating: number;
   reviews: number;
   sessions: number;
+  /* وضعیت بررسی پروفایل استاد (pending/approved/rejected) — برای بنر برجستهٔ داشبورد. */
+  status: string;
+  rejectReason: string;
 };
 
 type TeacherSession = {
@@ -343,6 +346,10 @@ function parseTeacherSummary(value: unknown): TeacherSummary | null {
     rating: asNumber(teacher?.rating),
     reviews: asNumber(teacher?.reviews),
     sessions: asNumber(teacher?.sessions),
+    // وضعیت و آخرین دلیل رد از /me می‌آید تا استادِ ردشده در همان نگاه اول داشبورد
+    // دلیل رد را ببیند و به صفحهٔ اصلاح برود — بدون نیاز به بازکردن صفحهٔ پروفایل.
+    status: asString(teacher?.status, "approved"),
+    rejectReason: asString(teacher?.reject_reason),
   };
 }
 
@@ -553,6 +560,66 @@ export function TeacherDashboardScreen({ config }: { config: UniversalAppConfig 
         </button>
         <NotificationsBell config={config} />
       </div>
+
+      {/* بنر وضعیت بررسی پروفایل — در اولین نگاه داشبورد. استادِ ردشده دلیل رد را
+          همان‌جا می‌بیند و مستقیم به صفحهٔ پروفایل برای اصلاح و ارسال دوباره می‌رود؛
+          استادِ تازه‌ثبت‌نام‌شده هم می‌داند پروفایلش در صف بررسی است. */}
+      {teacher?.status === "rejected" ? (
+        <div
+          role="alert"
+          style={{
+            padding: 16,
+            borderRadius: 20,
+            border: "1px solid rgba(166,81,81,.3)",
+            background: "linear-gradient(150deg,#fff 0%, #fdf1f1 75%)",
+            display: "grid",
+            gap: 10,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+            <span style={{ width: 36, height: 36, borderRadius: 12, display: "grid", placeItems: "center", background: "rgba(166,81,81,.12)", color: colors.danger, flex: "0 0 36px" }}>
+              <Icon name="info" size={18} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <strong style={{ fontSize: 13, fontWeight: 800, display: "block", color: colors.ink }}>
+                {L("پروفایل شما تأیید نشد")}
+              </strong>
+              <span style={{ fontSize: 11.5, color: colors.inkSecondary, lineHeight: 1.9, display: "block", marginTop: 3 }}>
+                {teacher.rejectReason
+                  ? `${L("دلیل ثبت‌شده: ")}${teacher.rejectReason}`
+                  : L("دلیل ثبت‌شده‌ای موجود نیست؛ از پشتیبانی پیگیری کنید.")}
+              </span>
+            </div>
+          </div>
+          <Button onClick={() => navigateApp("/t/profile", config)}>
+            {L("اصلاح پروفایل و ارسال دوباره برای بررسی")}
+          </Button>
+        </div>
+      ) : null}
+      {teacher?.status === "pending" ? (
+        <div
+          role="status"
+          style={{
+            padding: 13,
+            borderRadius: 18,
+            border: "1px solid var(--olive-200, rgba(76,90,54,.25))",
+            background: "linear-gradient(150deg,#fff 0%, #f6f7ef 75%)",
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+          }}
+        >
+          <span style={{ width: 32, height: 32, borderRadius: 10, display: "grid", placeItems: "center", background: "rgba(76,90,54,.10)", color: colors.olive700, flex: "0 0 32px" }}>
+            <Icon name="clock" size={16} />
+          </span>
+          <span style={{ fontSize: 12, color: colors.inkSecondary, lineHeight: 1.9, minWidth: 0 }}>
+            <strong style={{ color: colors.ink, display: "block", fontSize: 12.5, fontWeight: 800 }}>
+              {L("پروفایل شما در انتظار بررسی است")}
+            </strong>
+            {L("پس از تأیید، پروفایل شما در جست‌وجوی عمومی وُدّا برای قرآن‌آموزان نمایش داده می‌شود.")}
+          </span>
+        </div>
+      ) : null}
 
       <CityLocator />
 

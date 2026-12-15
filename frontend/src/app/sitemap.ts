@@ -8,6 +8,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://vodda.ir';
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes = [
     '',
+    '/teaching',
     '/about',
     '/faq',
     '/contact',
