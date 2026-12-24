@@ -304,6 +304,9 @@ type PaymentOrderStore interface {
 	Create(ctx context.Context, o *PaymentOrder) error
 	ByResNum(ctx context.Context, resNum string) (*PaymentOrder, error)
 	ByID(ctx context.Context, id uint) (*PaymentOrder, error)
+	// ByIdempotencyKey returns the order created for this idempotency key,
+	// or ErrNotFound when the user has not created one yet.
+	ByIdempotencyKey(ctx context.Context, userID uint, key string) (*PaymentOrder, error)
 	// BindBankToken stores the freshly minted gateway token on the pending
 	// order BEFORE the token is exposed to the purchaser (Monafaseh
 	// semantics — the callback must echo this exact token).

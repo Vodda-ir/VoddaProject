@@ -417,7 +417,7 @@ const (
 // "topup" credits the wallet, "booking" funds a Session whose ID is RefID.
 type PaymentOrder struct {
         ID         uint          `gorm:"primaryKey" json:"id"`
-        UserID     uint          `gorm:"index" json:"user_id"`
+        UserID     uint          `gorm:"index;uniqueIndex:idx_payment_orders_user_idem,priority:1" json:"user_id"`
         Gateway    string        `gorm:"size:24;default:saman;index" json:"gateway"`
         OrderType  string        `gorm:"size:16;default:topup;index" json:"order_type"`
         RefID      uint          `gorm:"index" json:"ref_id"`
@@ -433,6 +433,10 @@ type PaymentOrder struct {
         // round-trip. Only validated "/app..." paths are stored (universal
         // app); empty keeps the legacy panel landing for old clients.
         ReturnPath string    `gorm:"size:255;default:''" json:"return_path"`
+        // IdempotencyKey prevents duplicate top-up orders when a client
+        // retries; NULL keeps the composite unique index valid for legacy
+        // rows.
+        IdempotencyKey *string `gorm:"size:128;uniqueIndex:idx_payment_orders_user_idem,priority:2" json:"-"`
         CreatedAt  time.Time `gorm:"index" json:"created_at"`
         UpdatedAt  time.Time `json:"updated_at"`
 }
