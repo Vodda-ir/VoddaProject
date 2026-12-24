@@ -247,6 +247,9 @@ func (h *Handler) SearchTeachers(c *gin.Context) {
                 value := g == "true" || g == "1"
                 f.Female = &value
         }
+        if v := c.Query("available_only"); v == "true" || v == "1" {
+                f.AvailableOnly = true
+        }
         teachers, total, err := h.Teacher.Search(c, f)
         if err != nil {
                 fail(c, err)

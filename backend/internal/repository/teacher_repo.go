@@ -110,9 +110,13 @@ func (r *teacherRepo) List(ctx context.Context, f domain.TeacherFilter) ([]domai
 	}
 
 	limit, offset := normalizedPage(f.Limit, f.Offset, 20, 100)
+	order := "teachers.rating desc, teachers.sessions desc"
+	if f.PrioritizeAvailable {
+		order = "teachers.available desc, " + order
+	}
 	var teachers []domain.Teacher
 	err := q.Preload("User").Preload("Services", "active = ?", true).Preload("Samples").
-		Order("teachers.rating desc, teachers.sessions desc").
+		Order(order).
 		Limit(limit).Offset(offset).Find(&teachers).Error
 	if err != nil {
 		return nil, 0, err
