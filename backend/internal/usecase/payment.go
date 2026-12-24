@@ -148,7 +148,23 @@ func gatewayNotReadyErr() error {
 
 // CreateTopup opens a pending order and mints the Sep payment token that the
 // frontend posts to OnlinePG (Monafaseh create semantics).
-func (uc *PaymentUsecase) CreateTopup(ctx context.Context, userID uint, amount int64, returnPath string) (*TopupResult, error) {
+func (uc *PaymentUsecase) CreateTopup(ctx context.Context, userID uint, amount int64, returnPath, idempKey string) (result *TopupResult, err error) {
+	idempKey = strings.TrimSpace(idempKey)
+	if idempKey != "" {
+		if existing, lookupErr := uc.payments.ByIdempotencyKey(ctx, userID, idempKey); lookupErr == nil {
+			return &TopupResult{ResNum: existing.ResNum, Token: existing.Token, Amount: existing.Amount}, nil
+		}
+		// Racing retries: the unique index rejects the loser, so return the
+		// order that won instead of failing the retry.
+		defer func() {
+			if err != nil && strings.Contains(err.Error(), "Duplicate entry") {
+				if existing, lookupErr := uc.payments.ByIdempotencyKey(ctx, userID, idempKey); lookupErr == nil {
+					result = &TopupResult{ResNum: existing.ResNum, Token: existing.Token, Amount: existing.Amount}
+					err = nil
+				}
+			}
+		}()
+	}
 	if !uc.GatewayReady() {
 		return nil, domain.ErrForbidden
 	}
@@ -174,6 +190,9 @@ func (uc *PaymentUsecase) CreateTopup(ctx context.Context, userID uint, amount i
 		Amount:     amount,
 		Status:     domain.PaymentPending,
 		ReturnPath: sanitizeReturnPath(returnPath),
+	}
+	if idempKey != "" {
+		order.IdempotencyKey = &idempKey
 	}
 	if err := uc.payments.Create(ctx, order); err != nil {
 		return nil, err

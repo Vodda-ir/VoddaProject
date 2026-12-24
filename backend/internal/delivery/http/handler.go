@@ -768,7 +768,12 @@ func (h *Handler) WalletTopup(c *gin.Context) {
                 fail(c, domain.ErrValidation)
                 return
         }
-        result, err := h.Payment.CreateTopup(c, userID(c), in.Amount, in.ReturnTo)
+        idemKey := strings.TrimSpace(c.GetHeader("Idempotency-Key"))
+        if len(idemKey) > 128 {
+                fail(c, domain.ErrValidation)
+                return
+        }
+        result, err := h.Payment.CreateTopup(c, userID(c), in.Amount, in.ReturnTo, idemKey)
         if err != nil {
                 fail(c, err)
                 return

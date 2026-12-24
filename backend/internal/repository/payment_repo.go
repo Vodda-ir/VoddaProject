@@ -35,6 +35,14 @@ func (r *paymentRepo) ByID(ctx context.Context, id uint) (*domain.PaymentOrder, 
 	return &order, nil
 }
 
+func (r *paymentRepo) ByIdempotencyKey(ctx context.Context, userID uint, key string) (*domain.PaymentOrder, error) {
+	var order domain.PaymentOrder
+	if err := r.db.WithContext(ctx).Where("user_id = ? AND idempotency_key = ?", userID, key).First(&order).Error; err != nil {
+		return nil, recordError(err)
+	}
+	return &order, nil
+}
+
 // BindBankToken stores the freshly minted gateway token on the pending order
 // before the token is exposed to the purchaser (Monafaseh semantics).
 func (r *paymentRepo) BindBankToken(ctx context.Context, id uint, token string) error {
