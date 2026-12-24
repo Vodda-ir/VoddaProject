@@ -97,12 +97,31 @@ type BookInput struct {
 	// learner-provided address in InPersonAddress. Ignored for online modes.
 	InPersonPlace   string
 	InPersonAddress string
+	// IdempotencyKey makes retried booking requests return the original
+	// session instead of creating a duplicate booking or charge.
+	IdempotencyKey string
 }
 
 // Book creates a booking: the wallet method charges the learner's wallet up
 // front; the gateway method reserves the slot and hands the learner to the
 // Saman Sep payment page, activating the session after settlement.
-func (uc *SessionUsecase) Book(ctx context.Context, learnerID uint, in BookInput) (*BookResult, error) {
+func (uc *SessionUsecase) Book(ctx context.Context, learnerID uint, in BookInput) (result *BookResult, err error) {
+	if key := strings.TrimSpace(in.IdempotencyKey); key != "" {
+		in.IdempotencyKey = key
+		if existing, lookupErr := uc.sessions.ByIdempotencyKey(ctx, learnerID, key); lookupErr == nil {
+			return &BookResult{Session: existing}, nil
+		}
+		// Two retries racing each other: the unique index rejects the loser,
+		// so return the booking that won instead of failing the retry.
+		defer func() {
+			if err != nil && strings.Contains(err.Error(), "Duplicate entry") {
+				if existing, lookupErr := uc.sessions.ByIdempotencyKey(ctx, learnerID, in.IdempotencyKey); lookupErr == nil {
+					result = &BookResult{Session: existing}
+					err = nil
+				}
+			}
+		}()
+	}
 	uc.cancelExpiredAwaiting(ctx)
 	uc.expireStaleInstantPending(ctx)
 
@@ -224,6 +243,9 @@ func (uc *SessionUsecase) Book(ctx context.Context, learnerID uint, in BookInput
 		Instant:     in.Instant,
 		ViaDispatch: in.ViaDispatch,
 		Mode:        svc.Mode,
+	}
+	if in.IdempotencyKey != "" {
+		s.IdempotencyKey = &in.IdempotencyKey
 	}
 	// snapshot محل برگزاری حضوری — نشانی استاد یا نشانی واردهٔ قرآن‌آموز
 	if inPerson {

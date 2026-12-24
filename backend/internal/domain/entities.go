@@ -287,7 +287,7 @@ type WorkTime struct {
 // Session is a booked/held session between a learner and teacher.
 type Session struct {
         ID          uint          `gorm:"primaryKey" json:"id"`
-        LearnerID   uint          `gorm:"index" json:"learner_id"`
+        LearnerID   uint          `gorm:"index;uniqueIndex:idx_sessions_learner_idem,priority:1" json:"learner_id"`
         TeacherID   uint          `gorm:"index" json:"teacher_id"`
         ServiceID   uint          `gorm:"index" json:"service_id"`
         Title       string        `gorm:"size:160" json:"service"`
@@ -333,6 +333,10 @@ type Session struct {
         BaleCallProposedAt *time.Time `json:"bale_call_proposed_at,omitempty"`
         BaleCallAnsweredAt *time.Time `json:"bale_call_answered_at,omitempty"`
         Rated              bool       `gorm:"default:false" json:"rated"`
+        // IdempotencyKey prevents duplicate bookings when a client retries
+        // the same request; NULL keeps the composite unique index valid for
+        // legacy rows.
+        IdempotencyKey     *string    `gorm:"size:128;uniqueIndex:idx_sessions_learner_idem,priority:2" json:"-"`
         CreatedAt          time.Time  `json:"created_at"`
         UpdatedAt          time.Time  `json:"updated_at"`
 

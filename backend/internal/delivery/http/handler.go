@@ -550,6 +550,11 @@ func (h *Handler) Book(c *gin.Context) {
                 fail(c, domain.ErrValidation)
                 return
         }
+        idemKey := strings.TrimSpace(c.GetHeader("Idempotency-Key"))
+        if len(idemKey) > 128 {
+                fail(c, domain.ErrValidation)
+                return
+        }
         result, err := h.Session.Book(c, userID(c), usecase.BookInput{
                 TeacherID:       in.TeacherID,
                 ServiceID:       in.ServiceID,
@@ -560,6 +565,7 @@ func (h *Handler) Book(c *gin.Context) {
                 Instant:         in.Instant,
                 InPersonPlace:   in.InPersonPlace,
                 InPersonAddress: in.InPersonAddress,
+                IdempotencyKey:  idemKey,
         })
         if err != nil {
                 fail(c, err)

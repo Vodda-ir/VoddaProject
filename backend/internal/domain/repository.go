@@ -117,6 +117,9 @@ type SessionRepository interface {
 	Create(ctx context.Context, s *Session) error
 	Update(ctx context.Context, s *Session) error
 	ByID(ctx context.Context, id uint) (*Session, error)
+	// ByIdempotencyKey returns the booking created for this idempotency key,
+	// or ErrNotFound when the learner has not booked with it yet.
+	ByIdempotencyKey(ctx context.Context, learnerID uint, key string) (*Session, error)
 	ForLearner(ctx context.Context, learnerID uint, when string) ([]Session, error)
 	ForTeacher(ctx context.Context, teacherID uint, statuses []SessionStatus) ([]Session, error)
 	List(ctx context.Context, status SessionStatus, limit, offset int) ([]Session, int64, error)
