@@ -34,6 +34,18 @@ func (r *sessionRepo) ByID(ctx context.Context, id uint) (*domain.Session, error
 	return &s, err
 }
 
+func (r *sessionRepo) ByIdempotencyKey(ctx context.Context, learnerID uint, key string) (*domain.Session, error) {
+	var s domain.Session
+	err := r.db.WithContext(ctx).
+		Preload("Teacher").Preload("Teacher.User").
+		Where("learner_id = ? AND idempotency_key = ?", learnerID, key).
+		First(&s).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, domain.ErrNotFound
+	}
+	return &s, err
+}
+
 func (r *sessionRepo) ForLearner(ctx context.Context, learnerID uint, when string) ([]domain.Session, error) {
 	q := r.db.WithContext(ctx).
 		Preload("Teacher").Preload("Teacher.User").
