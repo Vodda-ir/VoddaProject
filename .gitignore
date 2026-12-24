@@ -83,3 +83,6 @@ data/
 backend/tmp/
 monafaseh/.next/
 monafaseh/db/
+/db/custom.db
+/flutter-app.zip
+.zscripts/dev.pid
