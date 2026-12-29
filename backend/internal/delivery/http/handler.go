@@ -247,6 +247,15 @@ func (h *Handler) SearchTeachers(c *gin.Context) {
                 value := g == "true" || g == "1"
                 f.Female = &value
         }
+        // The universal app sends "available"; "available_only" is kept as an
+        // alias for API consumers.
+        available := c.Query("available")
+        if available == "" {
+                available = c.Query("available_only")
+        }
+        if available == "true" || available == "1" {
+                f.AvailableOnly = true
+        }
         teachers, total, err := h.Teacher.Search(c, f)
         if err != nil {
                 fail(c, err)

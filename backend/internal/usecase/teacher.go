@@ -42,6 +42,9 @@ func (uc *TeacherUsecase) WithSessions(s domain.SessionRepository) *TeacherUseca
 func (uc *TeacherUsecase) Search(ctx context.Context, f domain.TeacherFilter) ([]domain.Teacher, int64, error) {
         f.Status = domain.TeacherApproved
         f.PublicOnly = true
+        // Available teachers float to the top of public search results;
+        // rating and session count remain the secondary ordering.
+        f.PrioritizeAvailable = true
         return uc.teachers.List(ctx, f)
 }
 

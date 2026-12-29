@@ -23,6 +23,9 @@ type TeacherFilter struct {
 	// OfficialServiceID keeps only teachers that publish an active service
 	// bound to this official catalog entry (topic browsing / فراخوان).
 	OfficialServiceID uint
+	// PrioritizeAvailable ranks currently-available teachers first in public
+	// search results, before the rating/session-count ordering.
+	PrioritizeAvailable bool
 }
 
 // UserListFilter narrows the admin account listing.
