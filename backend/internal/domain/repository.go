@@ -23,6 +23,9 @@ type TeacherFilter struct {
 	// OfficialServiceID keeps only teachers that publish an active service
 	// bound to this official catalog entry (topic browsing / فراخوان).
 	OfficialServiceID uint
+	// PrioritizeAvailable ranks currently-available teachers first in public
+	// search results, before the rating/session-count ordering.
+	PrioritizeAvailable bool
 }
 
 // UserListFilter narrows the admin account listing.
@@ -117,6 +120,9 @@ type SessionRepository interface {
 	Create(ctx context.Context, s *Session) error
 	Update(ctx context.Context, s *Session) error
 	ByID(ctx context.Context, id uint) (*Session, error)
+	// ByIdempotencyKey returns the booking created for this idempotency key,
+	// or ErrNotFound when the learner has not booked with it yet.
+	ByIdempotencyKey(ctx context.Context, learnerID uint, key string) (*Session, error)
 	ForLearner(ctx context.Context, learnerID uint, when string) ([]Session, error)
 	ForTeacher(ctx context.Context, teacherID uint, statuses []SessionStatus) ([]Session, error)
 	List(ctx context.Context, status SessionStatus, limit, offset int) ([]Session, int64, error)
@@ -304,6 +310,9 @@ type PaymentOrderStore interface {
 	Create(ctx context.Context, o *PaymentOrder) error
 	ByResNum(ctx context.Context, resNum string) (*PaymentOrder, error)
 	ByID(ctx context.Context, id uint) (*PaymentOrder, error)
+	// ByIdempotencyKey returns the order created for this idempotency key,
+	// or ErrNotFound when the user has not created one yet.
+	ByIdempotencyKey(ctx context.Context, userID uint, key string) (*PaymentOrder, error)
 	// BindBankToken stores the freshly minted gateway token on the pending
 	// order BEFORE the token is exposed to the purchaser (Monafaseh
 	// semantics — the callback must echo this exact token).
